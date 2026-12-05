@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { X, History, Search, Printer, Receipt as ReceiptIcon, PauseCircle, FileText, Undo2, Trash2, ArrowDownToLine, Repeat2 } from 'lucide-react';
+import { X, History, Search, Printer, Receipt as ReceiptIcon, PauseCircle, FileText, Undo2, Trash2, ArrowDownToLine, Repeat2, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/client';
 import useApi from '../../hooks/useApi';
 import { useDebounced, Spinner } from '../ui';
+import { CancelInvoiceModal } from './SmallModals';
 import { tk, num, todayStr, fmtDateTime, fmtDate, cls } from '../../utils/format';
 
 const TABS = [['sales', 'Sales'], ['held', 'Held'], ['quotation', 'Quotations'], ['returns', 'Returns']];
@@ -20,6 +21,7 @@ const ago = (d) => {
 export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPrintSale, onRetrieve, onPrintQuotation, shift, heldCount, quoteReload }) {
   const [tab, setTab] = useState(initialTab);
   const [q, setQ] = useState('');
+  const [cancelling, setCancelling] = useState(null);
   const dq = useDebounced(q, 250);
   useEffect(() => { if (open) setTab(initialTab); }, [open, initialTab]);
 
@@ -57,6 +59,7 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
 
   return (
     <>
+      <CancelInvoiceModal sale={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); sales.reload(); todaySum.reload(); }} />
       <div className={cls('fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[2px] transition-opacity duration-300', open ? 'opacity-100' : 'pointer-events-none opacity-0')} onClick={onClose} />
       <aside className={cls('fixed inset-y-0 right-0 z-50 flex w-full max-w-[28rem] flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out dark:bg-slate-900', open ? 'translate-x-0' : 'translate-x-full')} aria-hidden={!open}>
         <div className="border-b border-slate-200 px-5 pb-3 pt-4 dark:border-slate-800">
@@ -87,11 +90,14 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
             const ex = Boolean(s.exchange_return_id);
             return (
               <Item key={s.id} icon={ex ? Repeat2 : ReceiptIcon}
-                tone={ex ? 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' : due ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30'}
+                tone={s.status === 'cancelled' ? 'bg-slate-100 text-slate-400 dark:bg-slate-800' : ex ? 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' : due ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30'}
                 title={s.invoice_no} sub={[s.customer_name || 'Walk-in', ex ? 'Exchange' : Number(s.paid_amount) <= 0 && due ? 'Credit sale' : s.pay_methods, `${num(s.item_count)} item${Number(s.item_count) === 1 ? '' : 's'}`, ago(s.sale_date)].filter(Boolean).join(' · ')} amount={tk(s.grand_total)}
-                badge={s.status === 'returned' ? 'Returned' : ex ? 'Exchange' : due ? `Due ${tk(s.due_amount)}` : 'Paid'}
-                badgeTone={s.status === 'returned' ? 'bg-slate-100 text-slate-500 dark:bg-slate-800' : ex ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : due ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'}>
+                badge={s.status === 'cancelled' ? 'Cancelled' : s.status === 'returned' ? 'Returned' : ex ? 'Exchange' : due ? `Due ${tk(s.due_amount)}` : 'Paid'}
+                badgeTone={s.status === 'returned' || s.status === 'cancelled' ? 'bg-slate-100 text-slate-500 dark:bg-slate-800' : ex ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : due ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'}>
                 <button type="button" title="Print receipt" aria-label="Print receipt" className={iconBtn} onClick={() => onPrintSale(s.id)}><Printer className="h-4 w-4" /></button>
+                {s.status === 'completed' && !ex && String(s.sale_date).slice(0, 10) === today && (
+                  <button type="button" title="Cancel invoice" aria-label="Cancel invoice" className={cls(iconBtn, 'hover:bg-rose-50 hover:text-rose-600')} onClick={() => setCancelling(s)}><XCircle className="h-4 w-4" /></button>
+                )}
               </Item>
             );
           }) : <Empty text={dq ? 'No sale found.' : 'No sales yet today.'} />)}
@@ -117,7 +123,7 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
 
         <div className="grid grid-cols-3 gap-2 border-t border-slate-200 p-4 dark:border-slate-800">
           <Stat label="Today" value={tk(todaySum.data?.summary?.amount || 0)} />
-          <Stat label="Bills" value={num(todaySum.data?.summary?.total || 0)} />
+          <Stat label="Bills" value={num(todaySum.data?.summary?.bills ?? todaySum.data?.summary?.total ?? 0)} />
           <Stat label="Cash in drawer" value={shift ? tk(shift.expected_cash) : 'No shift'} />
         </div>
       </aside>

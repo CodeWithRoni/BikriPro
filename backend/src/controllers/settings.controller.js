@@ -45,11 +45,7 @@ export const uploadLogo = asyncHandler(async (req, res) => {
 });
 
 // ---------- Security PIN (protects reset/restore) ----------
-async function verifyPin(pin) {
-  const hash = await settings.get('security_pin_hash');
-  if (!hash) throw badRequest('Set a security PIN first in Shop Setup → Security');
-  if (!pin || !(await bcrypt.compare(String(pin), hash))) throw forbidden('Wrong security PIN');
-}
+const { verifyPin } = settings;
 
 export const setPin = asyncHandler(async (req, res) => {
   requireFields(req.body, ['new_pin', 'password']);

@@ -120,7 +120,7 @@ create index if not exists idx_sales_salesperson on public.sales (salesperson_id
 -- Money for staff advances leaves the cash drawer too
 alter table public.account_transactions drop constraint if exists account_transactions_ref_type_check;
 alter table public.account_transactions add constraint account_transactions_ref_type_check
-  check (ref_type in ('sale','sale_return','purchase','purchase_return','collection','supplier_payment','expense','transfer','deposit','withdraw','opening','staff_advance'));
+  check (ref_type in ('sale','sale_return','sale_cancel','purchase','purchase_return','collection','supplier_payment','expense','transfer','deposit','withdraw','opening','staff_advance'));
 
 do $$
 declare t text;

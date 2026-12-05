@@ -112,10 +112,24 @@ function createWindow() {
   win.loadFile(path.join(WEB_DIR, 'index.html'));
   if (isDev) win.webContents.openDevTools({ mode: 'detach' });
 
-  // External links open in the normal browser
+  // The customer display (a second window for a screen facing the customer) opens inside the app;
+  // other links open in the normal browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.includes('#/customer-display')) {
+      return { action: 'allow', overrideBrowserWindowOptions: { title: 'BikriPro — Customer display', autoHideMenuBar: true, backgroundColor: '#0b1220', width: 1024, height: 700 } };
+    }
     if (/^https?:/.test(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  // Cash drawer on a serial / USB-serial port (Shop Setup → Receipt): the app may use serial ports,
+  // and "choose a port" picks the first one offered (BikriPro remembers it afterwards).
+  const ses = win.webContents.session;
+  ses.setPermissionCheckHandler(() => true);
+  ses.setDevicePermissionHandler((details) => details.deviceType === 'serial');
+  ses.on('select-serial-port', (event, portList, _wc, callback) => {
+    event.preventDefault();
+    callback(portList[0] ? portList[0].portId : '');
   });
 }
 

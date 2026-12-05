@@ -135,7 +135,7 @@ export const notifications = asyncHandler(async (req, res) => {
   const [openShift] = await query(`SELECT COUNT(*) AS n FROM cash_sessions WHERE ${sc} AND status = 'open' AND opened_at < bp_today()`);
   if (Number(openShift.n)) push('cash', 'warning', `${openShift.n} shift(s) still open from an earlier day`, 'Close them in Day Closing.', '/day-closing');
   if (big > 0) {
-    const bigs = await query(`SELECT invoice_no, grand_total FROM sales WHERE ${sc} AND DATE(sale_date) = bp_today() AND grand_total >= ? ORDER BY grand_total DESC LIMIT 3`, [big]);
+    const bigs = await query(`SELECT invoice_no, grand_total FROM sales WHERE ${sc} AND status <> 'cancelled' AND DATE(sale_date) = bp_today() AND grand_total >= ? ORDER BY grand_total DESC LIMIT 3`, [big]);
     for (const b of bigs) push('sale', 'good', `Big sale ${b.invoice_no}`, `৳${money(b.grand_total)} today.`, '/sales');
   }
   const [online] = await query(`SELECT COUNT(*) FILTER (WHERE status = 'new') AS fresh, COUNT(*) FILTER (WHERE status IN ('confirmed','packed')) AS to_ship,
@@ -178,7 +178,7 @@ export const ownerSummary = asyncHandler(async (req, res) => {
   const [mExp] = await query("SELECT COALESCE(SUM(amount),0) AS amount FROM expenses WHERE expense_date >= date_trunc('month', bp_today())");
   const cash = await query(`SELECT a.type, ROUND(SUM(${BAL}), 2) AS balance FROM accounts a WHERE a.is_active GROUP BY a.type`, [t]);
   const hourly = await query("SELECT EXTRACT(HOUR FROM sale_date)::int AS hour, SUM(grand_total) AS sales FROM sales WHERE status <> 'cancelled' AND DATE(sale_date) = bp_today() GROUP BY 1 ORDER BY 1");
-  const top = await query(`SELECT si.product_name, SUM(si.qty - si.returned_qty) AS qty, SUM(si.line_total) AS sales FROM sale_items si JOIN sales s ON s.id = si.sale_id
+  const top = await query(`SELECT si.product_name, SUM(si.qty - si.returned_qty) AS qty, SUM(si.line_total) AS sales FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled'
     WHERE s.status <> 'cancelled' AND DATE(s.sale_date) = bp_today() GROUP BY 1 ORDER BY 3 DESC LIMIT 5`);
   res.json({
     today: todayS, yesterday: yest,

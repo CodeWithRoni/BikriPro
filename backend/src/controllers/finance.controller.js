@@ -1,6 +1,7 @@
 /**
  * Cash, Bank & MFS accounts · Supplier Payments · Customer Collections · Expenses
  */
+import * as loyalty from '../services/loyalty.service.js';
 import { query, one, transaction } from '../config/db.js';
 import { addRange, orderBy, scopeFilter } from '../utils/filters.js';
 import { asyncHandler, requireFields, badRequest, notFound, paging, money, today } from '../utils/http.js';
@@ -177,6 +178,7 @@ export const createCollection = asyncHandler(async (req, res) => {
       'INSERT INTO customer_collections (receipt_no, customer_id, sale_id, account_id, amount, collection_date, next_payment_date, trx_ref, note, user_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
       [no, cust.id, b.sale_id || null, b.account_id, amount, date, b.next_payment_date || null, b.trx_ref || null, b.note || null, req.user.id]);
     await recordTxn(conn, { accountId: b.account_id, direction: 'in', amount, refType: 'collection', refId: r.insertId, note: `${no} — ${cust.name}`, date, userId: req.user.id });
+    await loyalty.earnOnCollection(conn, { customerId: cust.id, saleId: b.sale_id || null, amount, note: `Earned on ${no}` });
     if (waive > 0) {
       await conn.query(
         "INSERT INTO ledger_adjustments (party_type, party_id, effect, reason, amount, ref_type, ref_id, note, adj_date, user_id) VALUES ('customer', ?, 'deduction', 'round_off', ?, 'collection', ?, ?, ?, ?)",

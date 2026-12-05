@@ -20,6 +20,23 @@ async function mainBranch() {
   return r?.id || null;
 }
 
+/**
+ * Cashiers never see buying prices or profit: these keys are removed from every answer they get
+ * (products, invoices, dashboard …), whatever the endpoint.
+ */
+const COST_KEYS = new Set(['purchase_price', 'cost_price', 'cost_total', 'unit_cost', 'cost', 'cogs', 'last_cost', 'avg_cost',
+  'old_purchase_price', 'new_purchase_price', 'gross_profit', 'net_profit', 'profit', 'margin', 'margin_percent',
+  'stock_value', 'returns_cost', 'ret_cost', 'below_cost']);
+function stripCost(v) {
+  if (Array.isArray(v)) return v.map(stripCost);
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    const out = {};
+    for (const [k, x] of Object.entries(v)) if (!COST_KEYS.has(k)) out[k] = stripCost(x);
+    return out;
+  }
+  return v;
+}
+
 /** Verify Bearer JWT and attach req.user = { id, name, username, role }. */
 async function authenticate(req, res, next) {
   try {
@@ -35,6 +52,10 @@ async function authenticate(req, res, next) {
     const user = await one('SELECT id, name, username, role, is_active, branch_id FROM users WHERE id = ?', [payload.sub]);
     if (!user || !user.is_active) throw new HttpError(401, 'Account disabled');
     req.user = user;
+    if (user.role === 'cashier') {
+      const send = res.json.bind(res);
+      res.json = (body) => send(stripCost(body));
+    }
     // Branch: staff work in their own branch; an admin may switch (X-Branch-Id: <id> | all)
     const own = user.branch_id || (await mainBranch());
     let branchId = own;

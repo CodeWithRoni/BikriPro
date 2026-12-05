@@ -35,7 +35,7 @@ async function shiftMovements(conn, s, until = null) {
     [s.user_id, s.opened_at, until, until]);
   const byMethod = await q(
     `SELECT sp.method, COALESCE(SUM(sp.amount),0) AS amount FROM sale_payments sp JOIN sales x ON x.id = sp.sale_id
-     WHERE x.user_id = ? AND x.sale_date >= ? AND (?::timestamp IS NULL OR x.sale_date <= ?::timestamp)
+     WHERE x.status <> 'cancelled' AND x.user_id = ? AND x.sale_date >= ? AND (?::timestamp IS NULL OR x.sale_date <= ?::timestamp)
      GROUP BY sp.method ORDER BY amount DESC`,
     [s.user_id, s.opened_at, until, until]);
   return {

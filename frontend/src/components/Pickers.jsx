@@ -72,10 +72,16 @@ export function ProductPicker({ onPick, placeholder = 'Search product, SKU or sc
   const [hi, setHi] = useState(0);
   const dq = useDebounced(q, 200);
   const ref = useRef(null);
+  // "3*" before a barcode (or name) adds 3 pieces at once: 3*8901234, 2x shirt
+  const split = (text) => {
+    const m = /^\s*(\d+(?:\.\d+)?)\s*[*xX×]\s*(.+)$/.exec(text);
+    return m && Number(m[1]) > 0 ? { qty: Number(m[1]), term: m[2].trim() } : { qty: 1, term: text.trim() };
+  };
 
   useEffect(() => {
-    if (!dq.trim()) { setList([]); return; }
-    api.get('/products', { params: { q: dq, limit: 20 } }).then((r) => { setList(r.data.data); setHi(0); }).catch(() => {});
+    const { term } = split(dq);
+    if (!term) { setList([]); return; }
+    api.get('/products', { params: { q: term, limit: 20 } }).then((r) => { setList(r.data.data); setHi(0); }).catch(() => {});
   }, [dq]);
 
   useEffect(() => {
@@ -84,14 +90,14 @@ export function ProductPicker({ onPick, placeholder = 'Search product, SKU or sc
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
-  const pick = (p) => { onPick(p); setQ(''); setList([]); setOpen(false); };
+  const pick = (p) => { onPick(p, split(q).qty); setQ(''); setList([]); setOpen(false); };
 
   const onKey = async (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, list.length - 1)); }
     if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
     if (e.key === 'Enter') {
       e.preventDefault();
-      const code = q.trim();
+      const code = split(q).term;
       if (!code) return;
       try {
         const { data } = await api.get(`/products/lookup/${encodeURIComponent(code)}`);

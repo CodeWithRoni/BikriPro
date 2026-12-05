@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Receipt as ReceiptIcon, Search, Printer, Eye, Download } from 'lucide-react';
+import { Receipt as ReceiptIcon, Search, Printer, Eye, Download, XCircle } from 'lucide-react';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
 import { PageHeader, Pagination, Modal, Empty, Badge, useDebounced, PageLoader } from '../components/ui';
 import FilterBar, { useFilters, toParams, Sum, METHODS } from '../components/FilterBar';
 import { Receipt, printNode } from '../components/receipt/Receipt';
 import ShareReceipt from '../components/ShareReceipt';
+import { CancelInvoiceModal } from '../components/pos/SmallModals';
 import { tk, num, fmtDateTime, fmtDate, monthStart, todayStr, downloadCsv } from '../utils/format';
 
 const INIT = { status: '', pay: '', method: '', account_id: '', customer_id: null, amount: { min: '', max: '' }, walk_in: false };
@@ -19,9 +20,11 @@ export default function Sales() {
   const [f, set, reset] = useFilters(INIT, () => setPage(1));
   const dq = useDebounced(q);
   const df = useDebounced(f, 350);
-  const { data, loading } = useApi('/sales', { from: from || undefined, to: to || undefined, q: dq || undefined, page, sort, ...toParams(df) });
+  const { data, loading, reload } = useApi('/sales', { from: from || undefined, to: to || undefined, q: dq || undefined, page, sort, ...toParams(df) });
   const [view, setView] = useState(null);
   const [printSale, setPrintSale] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
+  const canCancel = (s) => s && s.status === 'completed' && !s.exchange_return_id && String(s.sale_date).slice(0, 10) === todayStr();
 
   const open = async (id) => setView((await api.get(`/sales/${id}`)).data);
   const statusTone = { completed: 'green', returned: 'rose', partial_return: 'amber', cancelled: 'slate' };
@@ -41,7 +44,7 @@ export default function Sales() {
           { key: 'account_id', label: 'Received in', type: 'account' },
           { key: 'amount', label: 'Invoice total (৳)', type: 'range' },
           { key: 'pay', label: 'Payment', type: 'segment', options: [['paid', 'Fully paid'], ['due', 'Has due'], ['overdue', 'Overdue']] },
-          { key: 'status', label: 'Status', type: 'segment', options: [['completed', 'Completed'], ['partial_return', 'Partly returned'], ['returned', 'Returned']] },
+          { key: 'status', label: 'Status', type: 'segment', options: [['completed', 'Completed'], ['partial_return', 'Partly returned'], ['returned', 'Returned'], ['cancelled', 'Cancelled']] },
           { key: 'walk_in', label: 'Walk-in only', type: 'toggle' },
         ]}
         summary={data?.summary && <>
@@ -76,11 +79,16 @@ export default function Sales() {
       )}
 
       <Modal open={!!view} onClose={() => setView(null)} title={`Invoice ${view?.invoice_no || ''}`} size="sm"
-        footer={<button type="button" className="btn-primary" onClick={() => { setPrintSale(view); printNode(); }}><Printer className="h-4 w-4" /> Print</button>}>
+        footer={<>
+          {canCancel(view) && <button type="button" className="btn-secondary mr-auto !text-rose-600" onClick={() => setCancelling(view)}><XCircle className="h-4 w-4" /> Cancel invoice</button>}
+          <button type="button" className="btn-primary" onClick={() => { setPrintSale(view); printNode(); }}><Printer className="h-4 w-4" /> Print</button>
+        </>}>
+        {view?.status === 'cancelled' && <p className="mb-3 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancelled {fmtDateTime(view.cancelled_at)} by {view.cancelled_by_name || '—'}: {view.cancel_reason}</p>}
         <div className="flex justify-center rounded-xl bg-slate-100 p-3 dark:bg-slate-800"><div className="bg-white shadow"><Receipt sale={view} /></div></div>
         {view?.returns?.length > 0 && <p className="mt-3 text-sm text-amber-600">Returns: {view.returns.map((r) => `${r.return_no} (${tk(r.total_amount)}${r.exchange_credit > 0 ? ', exchanged' : ''})`).join(', ')}</p>}
         {view && <div className="mt-3"><p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Send receipt</p><ShareReceipt sale={view} compact /></div>}
       </Modal>
+      <CancelInvoiceModal sale={cancelling} onClose={() => setCancelling(null)} onDone={(d) => { setCancelling(null); setView(d); reload(); }} />
       <div className="print-area hidden print:block"><Receipt sale={printSale} /></div>
     </div>
   );

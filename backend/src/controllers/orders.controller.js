@@ -171,7 +171,7 @@ export const suggestions = asyncHandler(async (req, res) => {
   const rows = await query(
     `WITH sold AS (
         SELECT si.variant_id, SUM(si.qty - si.returned_qty) AS qty
-        FROM sale_items si JOIN sales s ON s.id = si.sale_id
+        FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled'
         WHERE s.status <> 'cancelled' AND s.sale_date >= bp_now() - make_interval(days => ?) GROUP BY si.variant_id),
       ordered AS (
         SELECT i.variant_id, SUM(GREATEST(i.qty - i.received_qty, 0)) AS qty FROM purchase_order_items i

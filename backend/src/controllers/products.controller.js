@@ -205,11 +205,11 @@ export const posGrid = asyncHandler(async (req, res) => {
   const active = 'p.is_active = true AND v.is_active = true';
   const [recent, best, favorite] = await Promise.all([
     query(`SELECT ${PRODUCT_COLS}, ${VARIANT_COLS} ${join}
-      JOIN (SELECT si.variant_id, MAX(s.sale_date) AS last_sold FROM sale_items si JOIN sales s ON s.id = si.sale_id
+      JOIN (SELECT si.variant_id, MAX(s.sale_date) AS last_sold FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled'
             GROUP BY si.variant_id ORDER BY last_sold DESC LIMIT 24) r ON r.variant_id = v.id
       WHERE ${active} ORDER BY r.last_sold DESC`),
     query(`SELECT ${PRODUCT_COLS}, ${VARIANT_COLS}, bs.sold ${join}
-      JOIN (SELECT si.variant_id, SUM(si.qty - si.returned_qty) AS sold FROM sale_items si JOIN sales s ON s.id = si.sale_id
+      JOIN (SELECT si.variant_id, SUM(si.qty - si.returned_qty) AS sold FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled'
             WHERE s.sale_date >= (bp_today() - 90) GROUP BY si.variant_id ORDER BY sold DESC LIMIT 24) bs ON bs.variant_id = v.id
       WHERE ${active} ORDER BY bs.sold DESC`),
     query(`SELECT ${PRODUCT_COLS}, ${VARIANT_COLS} ${join} WHERE ${active} AND p.is_favorite = true ORDER BY p.name LIMIT 48`),

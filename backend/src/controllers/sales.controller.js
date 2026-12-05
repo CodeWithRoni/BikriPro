@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { query, one, transaction } from '../config/db.js';
 import { addRange, orderBy, scopeFilter } from '../utils/filters.js';
-import { asyncHandler, requireFields, badRequest, notFound, paging, money, today } from '../utils/http.js';
+import { asyncHandler, requireFields, badRequest, notFound, forbidden, paging, money, today } from '../utils/http.js';
 import { logActivity } from '../utils/activity.js';
 import { nextNumber } from '../utils/numbering.js';
 import { adjustStock } from '../services/stock.service.js';
@@ -9,6 +9,8 @@ import { recordTxn, methodFor } from '../services/accounts.service.js';
 import * as loyalty from '../services/loyalty.service.js';
 import * as settings from '../services/settings.service.js';
 import { sendSaleSms, sendSms, render } from '../services/sms.service.js';
+import { activeOffers, computeOffers } from '../utils/offers.js';
+import { HttpError } from '../utils/http.js';
 
 /**
  * POST /sales — complete a POS invoice.
@@ -26,11 +28,16 @@ const newToken = () => crypto.randomBytes(12).toString('base64url');
  * Write one sale inside an open transaction. `exchange` = { credit, returnId } when the sale
  * is the "new items" half of an exchange: the returned goods' value pays for it first.
  */
-async function createSaleTx(conn, req, b, { exchange = null } = {}) {
+async function createSaleTx(conn, req, b, { exchange = null, online = false } = {}) {
   if (!Array.isArray(b.items) || !b.items.length) throw badRequest('Cart is empty');
   const cfg = await loyalty.getConfig();
   const s = await settings.getAll();
   const vatPercent = Number(s.vat_percent) || 0;
+  // "Open a shift before selling" (Shop Setup) — checked here too, not only on the screen
+  if (!online && s.shift_required === '1') {
+    const open = await conn.one("SELECT id FROM cash_sessions WHERE user_id = ? AND status = 'open' LIMIT 1", [req.user.id]);
+    if (!open) throw badRequest('Open your shift first (Day Closing)');
+  }
   {
     // ---- customer ----
     let customer = null;
@@ -60,6 +67,25 @@ async function createSaleTx(conn, req, b, { exchange = null } = {}) {
       const offerDiscount = it.offer_id ? Math.min(money(it.offer_discount || 0), discount) : 0;
       lines.push({ v, qty, unitPrice, discount, lineTotal, offerId: offerDiscount > 0 ? it.offer_id : null, offerDiscount, label: [v.size, v.color].filter(Boolean).join(' / ') || null });
     }
+    // ---- offers: the POS works them out; the server checks it claims no more than the running offers give ----
+    let billOfferDiscount = b.bill_offer_id ? Math.min(money(b.bill_offer_discount || 0), money(b.invoice_discount || 0)) : 0;
+    if (!online && (lines.some((l) => l.offerDiscount > 0) || billOfferDiscount > 0)) {
+      const running = await activeOffers(conn);
+      const meta = await conn.q('SELECT v.id, p.id AS product_id, p.category_id, p.brand_id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id IN (?)', [lines.map((l) => l.v.id)]);
+      const byId = Object.fromEntries(meta.map((m) => [Number(m.id), m]));
+      const cartItems = lines.map((l) => ({ ...byId[Number(l.v.id)], variant_id: Number(l.v.id), qty: l.qty, unit_price: l.unitPrice, discount: money(l.discount - l.offerDiscount) }));
+      const expected = computeOffers(cartItems, running, { manualInvoiceDiscount: money(money(b.invoice_discount || 0) - billOfferDiscount) });
+      for (const l of lines) {
+        if (!l.offerDiscount) continue;
+        const ok = expected.lines[Number(l.v.id)];
+        if (!ok || Number(ok.offer_id) !== Number(l.offerId) || l.offerDiscount > ok.amount + 0.01) {
+          throw badRequest(`The offer on ${l.v.product_name} has changed or ended. Refresh the POS and try again.`);
+        }
+      }
+      if (billOfferDiscount > 0 && (!expected.bill || Number(expected.bill.offer_id) !== Number(b.bill_offer_id) || billOfferDiscount > expected.bill.amount + 0.01)) {
+        throw badRequest('The bill offer has changed or ended. Refresh the POS and try again.');
+      }
+    }
     const subtotal = money(lines.reduce((t, l) => t + l.qty * l.unitPrice, 0));
     const itemDiscount = money(lines.reduce((t, l) => t + l.discount, 0));
     const invoiceDiscount = money(b.invoice_discount || 0);
@@ -78,6 +104,33 @@ async function createSaleTx(conn, req, b, { exchange = null } = {}) {
       if (pointsRedeemed > Number(customer.loyalty_points)) throw badRequest(`Customer only has ${customer.loyalty_points} points`);
       if (pointsRedeemed < cfg.minRedeem) throw badRequest(`Minimum ${cfg.minRedeem} points needed to redeem`);
       pointsValue = loyalty.valueOf(pointsRedeemed, cfg);
+    }
+
+    // ---- cashier limits: discount above the shop's limit, or selling below cost, needs the security PIN ----
+    if (!online && req.user.role === 'cashier') {
+      const needs = [];
+      const limit = s.cashier_max_discount === '' || s.cashier_max_discount === null || s.cashier_max_discount === undefined ? null : Number(s.cashier_max_discount);
+      const wholesale = b.price_mode === 'wholesale';
+      const base = (l) => {
+        const listPrice = wholesale && l.v.wholesale_price !== null ? Number(l.v.wholesale_price) : l.v.retail_price !== null ? Number(l.v.retail_price) : l.unitPrice;
+        return Math.max(listPrice, 0);
+      };
+      const baseTotal = lines.reduce((t, l) => t + base(l) * l.qty, 0);
+      const manual = lines.reduce((t, l) => t + Math.max(base(l) - l.unitPrice, 0) * l.qty + (l.discount - l.offerDiscount), 0)
+        + (invoiceDiscount - billOfferDiscount) + Math.max(roundOff, 0);
+      if (limit !== null && !Number.isNaN(limit) && baseTotal > 0 && (manual / baseTotal) * 100 > limit + 0.01) {
+        needs.push(`discount ${money((manual / baseTotal) * 100)}% is above the cashier limit of ${limit}%`);
+      }
+      const shareBase = lines.reduce((t, l) => t + l.lineTotal, 0) || 1;
+      for (const l of lines) {
+        const net = (l.lineTotal - (invoiceDiscount * l.lineTotal) / shareBase) / l.qty;
+        if (Number(l.v.purchase_price) > 0 && net < Number(l.v.purchase_price) - 0.005) needs.push(`${l.v.product_name} would sell below its cost`);
+      }
+      if (needs.length) {
+        if (!b.approval_pin) throw new HttpError(403, `Manager approval needed: ${needs.join('; ')}.`, { approval_required: true, reasons: needs });
+        await settings.verifyPin(b.approval_pin);
+        b.approved = needs;
+      }
     }
 
     const delivery = money(b.delivery_charge || 0); // online orders: delivery charged to the customer
@@ -112,16 +165,16 @@ async function createSaleTx(conn, req, b, { exchange = null } = {}) {
     // ---- write invoice ----
     const invoiceNo = await nextNumber(conn, 'sale');
     const costTotal = money(lines.reduce((t, l) => t + l.qty * Number(l.v.purchase_price), 0));
-    const billOfferDiscount = b.bill_offer_id ? Math.min(money(b.bill_offer_discount || 0), invoiceDiscount) : 0;
     const offerDiscount = money(lines.reduce((t, l) => t + l.offerDiscount, 0) + billOfferDiscount);
     const r = await conn.q(
       `INSERT INTO sales (invoice_no, customer_id, user_id, subtotal, item_discount, invoice_discount, vat_amount, round_off,
         points_redeemed, points_value, grand_total, paid_amount, change_amount, due_amount, next_payment_date, cost_total, note,
-        bill_offer_id, offer_discount, exchange_credit, exchange_return_id, public_token, salesperson_id, delivery_charge)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        bill_offer_id, offer_discount, exchange_credit, exchange_return_id, public_token, salesperson_id, delivery_charge, client_ref)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [invoiceNo, customer?.id || null, req.user.id, subtotal, itemDiscount, invoiceDiscount, vat, roundOff,
         pointsRedeemed, pointsValue, grandTotal, paid, change, due, due > 0 ? b.next_payment_date : null, costTotal, b.note || null,
-        billOfferDiscount > 0 ? b.bill_offer_id : null, offerDiscount, credit, exchange?.returnId || null, newToken(), b.salesperson_id || null, delivery]
+        billOfferDiscount > 0 ? b.bill_offer_id : null, offerDiscount, credit, exchange?.returnId || null, newToken(), b.salesperson_id || null, delivery,
+        b.client_ref ? String(b.client_ref).slice(0, 64) : null]
     );
     const saleId = r.insertId;
 
@@ -152,23 +205,47 @@ async function createSaleTx(conn, req, b, { exchange = null } = {}) {
     let pointsEarned = 0;
     if (customer && !customer.is_walk_in) {
       if (pointsRedeemed) await loyalty.applyPoints(conn, { customerId: customer.id, saleId, type: 'redeem', points: -pointsRedeemed, note: `Redeemed on ${invoiceNo}` });
-      pointsEarned = loyalty.pointsFor(grandTotal, cfg);
+      // Points only for what is paid now (cash, card, MFS, exchange credit); a due earns its points when it is collected
+      pointsEarned = loyalty.pointsFor(Math.min(paid, grandTotal), cfg);
       if (pointsEarned) await loyalty.applyPoints(conn, { customerId: customer.id, saleId, type: 'earn', points: pointsEarned, note: `Earned on ${invoiceNo}` });
       await conn.query('UPDATE sales SET points_earned = ? WHERE id = ?', [pointsEarned, saleId]);
       await conn.query('UPDATE customers SET total_purchase = total_purchase + ? WHERE id = ?', [grandTotal, customer.id]);
     }
 
-    if (b.hold_id) await conn.query('DELETE FROM held_invoices WHERE id = ?', [b.hold_id]);
+    if (b.hold_id) await conn.query("DELETE FROM held_invoices WHERE id = ? AND kind = 'hold'", [b.hold_id]);
+    if (b.quote_id) await conn.query("UPDATE held_invoices SET converted_sale_id = ? WHERE id = ? AND kind = 'quotation'", [saleId, b.quote_id]);
     return { saleId, invoiceNo, grandTotal, credit };
   }
 }
 
 export { createSaleTx, returnTx, loadSale };
 
+/** A checkout the POS already sent (same client_ref): its invoice, or null. */
+async function alreadySaved(b) {
+  if (!b.client_ref) return null;
+  const row = await one('SELECT id FROM sales WHERE client_ref = ?', [String(b.client_ref).slice(0, 64)]);
+  return row ? loadSale(row.id) : null;
+}
+/** Run a checkout once: a retry with the same client_ref (or one racing it) gets the first invoice back. */
+async function once(b, fn) {
+  const first = await alreadySaved(b);
+  if (first) return { duplicate: first };
+  try {
+    return await fn();
+  } catch (e) {
+    if (e.code === '23505' && /client_ref/.test(e.constraint || e.detail || '')) {
+      const dup = await alreadySaved(b);
+      if (dup) return { duplicate: dup };
+    }
+    throw e;
+  }
+}
+
 export const create = asyncHandler(async (req, res) => {
   const b = req.body;
-  const result = await transaction((conn) => createSaleTx(conn, req, b));
-  await logActivity(req, 'sales', 'create', result.saleId, { invoice: result.invoiceNo });
+  const result = await once(b, () => transaction((conn) => createSaleTx(conn, req, b)));
+  if (result.duplicate) return res.status(200).json(result.duplicate);
+  await logActivity(req, 'sales', 'create', result.saleId, { invoice: result.invoiceNo, ...(b.approved ? { approved: b.approved } : {}) });
   const sale = await loadSale(result.saleId);
 
   // SMS after commit — a slow gateway must never block or roll back the sale
@@ -191,7 +268,8 @@ async function bigSaleAlert(sale) {
 
 async function loadSale(id) {
   const sale = await one(
-    `SELECT s.*, u.name AS cashier, e.name AS salesperson FROM sales s LEFT JOIN users u ON u.id = s.user_id LEFT JOIN employees e ON e.id = s.salesperson_id WHERE s.id = ?`, [id]);
+    `SELECT s.*, u.name AS cashier, e.name AS salesperson, cu.name AS cancelled_by_name FROM sales s LEFT JOIN users u ON u.id = s.user_id
+     LEFT JOIN employees e ON e.id = s.salesperson_id LEFT JOIN users cu ON cu.id = s.cancelled_by WHERE s.id = ?`, [id]);
   if (!sale) return null;
   sale.items = await query('SELECT * FROM sale_items WHERE sale_id = ? ORDER BY id', [id]);
   sale.payments = await query(
@@ -241,7 +319,10 @@ export const list = asyncHandler(async (req, res) => {
   if (qs.q) { where.push('(s.invoice_no ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)'); const l = `%${qs.q}%`; params.push(l, l, l); }
   const base = `FROM sales s LEFT JOIN customers c ON c.id = s.customer_id LEFT JOIN users u ON u.id = s.user_id WHERE ${where.join(' AND ')}`;
   const order = orderBy(qs.sort, { oldest: 's.id ASC', amount_desc: 's.grand_total DESC, s.id DESC', amount_asc: 's.grand_total ASC, s.id DESC', due_desc: 's.due_amount DESC, s.id DESC' }, 's.id DESC');
-  const [sum] = await query(`SELECT COUNT(*) AS total, COALESCE(SUM(s.grand_total),0) AS amount, COALESCE(SUM(s.paid_amount),0) AS paid, COALESCE(SUM(s.due_amount),0) AS due ${base}`, params);
+  // totals leave cancelled invoices out (they stay in the list, marked)
+  const [sum] = await query(`SELECT COUNT(*) AS total, COALESCE(SUM(s.grand_total) FILTER (WHERE s.status <> 'cancelled'),0) AS amount,
+    COALESCE(SUM(s.paid_amount) FILTER (WHERE s.status <> 'cancelled'),0) AS paid, COALESCE(SUM(s.due_amount),0) AS due,
+    COUNT(*) FILTER (WHERE s.status <> 'cancelled') AS bills ${base}`, params);
   const rows = await query(
     `SELECT s.id, s.invoice_no, s.sale_date, s.grand_total, s.paid_amount, s.due_amount, s.next_payment_date, s.status, s.exchange_return_id, s.offer_discount,
             c.name AS customer_name, c.phone AS customer_phone, u.name AS cashier,
@@ -263,6 +344,8 @@ export const hold = asyncHandler(async (req, res) => {
   const lines = money(cart.items.reduce((t, i) => t + Number(i.qty) * Number(i.unit_price) - Number(i.discount || 0), 0));
   const total = req.body.total !== undefined && req.body.total !== null && req.body.total !== '' ? money(req.body.total) : lines;
   const out = await transaction(async (conn) => {
+    // Holding a cart that came from an earlier hold replaces it (any cashier of the branch may, they had it open)
+    if (kind === 'hold' && req.body.replace_id) await removeHeld(conn, req, req.body.replace_id, { loaded: true });
     const ref = await nextNumber(conn, kind === 'quotation' ? 'quotation' : 'hold');
     const r = await conn.q('INSERT INTO held_invoices (hold_ref, user_id, customer_id, cart_json, item_count, total, note, kind, valid_until) VALUES (?,?,?,?,?,?,?,?,?)',
       [ref, req.user.id, customer_id, JSON.stringify(cart), cart.items.length, total, note, kind, kind === 'quotation' ? (req.body.valid_until || null) : null]);
@@ -274,7 +357,7 @@ export const hold = asyncHandler(async (req, res) => {
 
 /** GET /sales/held?kind=hold|quotation — parked carts / quotations of this branch */
 export const listHeld = asyncHandler(async (req, res) => {
-  const where = ['h.kind = ?'];
+  const where = ['h.kind = ?', 'h.converted_sale_id IS NULL'];
   const params = [req.query.kind === 'quotation' ? 'quotation' : 'hold'];
   scopeFilter(where, params, 'h.branch_id');
   if (req.query.q) { where.push('(h.hold_ref ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)'); const l = `%${req.query.q}%`; params.push(l, l, l); }
@@ -293,8 +376,23 @@ export const getHeld = asyncHandler(async (req, res) => {
   res.json(h);
 });
 
+/**
+ * Remove a held bill / quotation. A cashier may remove only their own; managers any in the branch they
+ * work in (admins in every branch). `loaded`: the cart was retrieved into this POS, so it is being replaced.
+ */
+async function removeHeld(conn, req, id, { loaded = false } = {}) {
+  const h = await conn.one('SELECT id, user_id, branch_id, kind FROM held_invoices WHERE id = ?', [id]);
+  if (!h) return;
+  const role = req.user.role;
+  const sameBranch = role === 'admin' || !req.branchId || Number(h.branch_id) === Number(req.branchId);
+  const mine = Number(h.user_id) === Number(req.user.id);
+  if (!sameBranch || (role === 'cashier' && !mine && !loaded)) throw forbidden('You can remove only your own held bills');
+  await conn.query('DELETE FROM held_invoices WHERE id = ?', [id]);
+}
+
 export const deleteHeld = asyncHandler(async (req, res) => {
-  await query('DELETE FROM held_invoices WHERE id = ?', [req.params.id]);
+  await transaction((conn) => removeHeld(conn, req, req.params.id));
+  await logActivity(req, 'sales', 'delete_held', Number(req.params.id));
   res.json({ message: 'Held invoice removed' });
 });
 
@@ -309,13 +407,16 @@ export const deleteHeld = asyncHandler(async (req, res) => {
  * (recorded in refund_amount + exchange_credit so the customer's balance is unchanged)
  * and the caller uses it on the new sale.
  */
-async function returnTx(conn, req, b, { exchange = false } = {}) {
+async function returnTx(conn, req, b, { exchange = false, withDelivery = false } = {}) {
   {
     const sale = await conn.one('SELECT * FROM sales WHERE id = ? FOR UPDATE', [b.sale_id]);
     if (!sale) throw notFound('Invoice not found');
+    if (sale.status === 'cancelled') throw badRequest('This invoice was cancelled');
     const items = await conn.q('SELECT * FROM sale_items WHERE sale_id = ?', [sale.id]);
     const linesSum = items.reduce((t, i) => t + Number(i.line_total), 0) || 1;
-    const ratio = Number(sale.grand_total) / linesSum; // spreads invoice discount / VAT / round-off
+    // spreads invoice discount / VAT / round-off over the items; the delivery charge is a service, not refunded with goods
+    // (except when an online order comes back undelivered: then nothing was delivered and it all goes back)
+    const ratio = (Number(sale.grand_total) - (withDelivery ? 0 : Number(sale.delivery_charge || 0))) / linesSum;
 
     let total = 0;
     let cost = 0;
@@ -422,7 +523,7 @@ export const getReturn = asyncHandler(async (req, res) => {
 export const exchange = asyncHandler(async (req, res) => {
   requireFields(req.body, ['sale_id', 'return_items', 'items']);
   const b = req.body;
-  const result = await transaction(async (conn) => {
+  const result = await once(b, () => transaction(async (conn) => {
     const ret = await returnTx(conn, req, { sale_id: b.sale_id, items: b.return_items, reason: b.reason || 'Exchange' }, { exchange: true });
     const customerId = b.customer_id || ret.sale.customer_id || null;
     const sale = await createSaleTx(conn, req, { ...b, customer_id: customerId }, { exchange: { credit: ret.total, returnId: ret.id } });
@@ -444,11 +545,55 @@ export const exchange = asyncHandler(async (req, res) => {
     await conn.query('UPDATE sale_returns SET exchange_sale_id = ?, exchange_credit = ?, refund_amount = ?, account_id = ? WHERE id = ?',
       [sale.saleId, sale.credit, refundAmount, accountId, ret.id]);
     return { saleId: sale.saleId, invoiceNo: sale.invoiceNo, returnNo: ret.return_no, leftover };
-  });
+  }));
+  if (result.duplicate) return res.status(200).json(result.duplicate);
   await logActivity(req, 'sales', 'exchange', result.saleId, { invoice: result.invoiceNo, return: result.returnNo });
   const sale = await loadSale(result.saleId);
   if (b.send_sms !== false && sale.customer) sendSaleSms(sale, sale.customer).catch((e) => console.error('[sms]', e.message));
   res.status(201).json({ ...sale, exchange_leftover: result.leftover });
+});
+
+// ---------- Cancel ----------
+/**
+ * POST /sales/:id/cancel { reason, pin } — undo a wrong invoice on the day it was made.
+ * Needs the shop's security PIN and a reason. Goods go back to stock, the money taken is booked out of
+ * the same accounts (for the same cashier's drawer), loyalty points and the customer's totals are undone.
+ * Invoices with returns, exchanges, collections or an online order are corrected with a return instead.
+ */
+export const cancel = asyncHandler(async (req, res) => {
+  const reason = String(req.body?.reason || '').trim();
+  if (reason.length < 3) throw badRequest('Write why the invoice is cancelled');
+  await settings.verifyPin(req.body?.pin);
+  const out = await transaction(async (conn) => {
+    const sale = await conn.one('SELECT *, (DATE(sale_date) = bp_today()) AS is_today FROM sales WHERE id = ? FOR UPDATE', [req.params.id]);
+    if (!sale) throw notFound('Invoice not found');
+    if (sale.status === 'cancelled') throw badRequest('This invoice is already cancelled');
+    if (sale.status !== 'completed') throw badRequest('This invoice has returns — use Sales Return instead');
+    if (!sale.is_today) throw badRequest("Only today's invoices can be cancelled — use Sales Return for older ones");
+    if (sale.exchange_return_id) throw badRequest('This invoice is part of an exchange — use Sales Return instead');
+    if (await conn.one('SELECT 1 FROM customer_collections WHERE sale_id = ? LIMIT 1', [sale.id])) throw badRequest('A due collection was taken on this invoice — use Sales Return instead');
+    if (await conn.one('SELECT 1 FROM online_orders WHERE sale_id = ? LIMIT 1', [sale.id])) throw badRequest('This invoice belongs to an online order — return the order instead');
+
+    const items = await conn.q('SELECT variant_id, qty FROM sale_items WHERE sale_id = ?', [sale.id]);
+    for (const it of items) {
+      if (it.variant_id) await adjustStock(conn, it.variant_id, Number(it.qty), { allowNegative: true, branchId: sale.branch_id });
+    }
+    const pays = await conn.q('SELECT account_id, amount FROM sale_payments WHERE sale_id = ?', [sale.id]);
+    for (const p of pays) {
+      await recordTxn(conn, { accountId: p.account_id, direction: 'out', amount: Number(p.amount), refType: 'sale_cancel', refId: sale.id,
+        note: `Cancelled ${sale.invoice_no}`, date: today(), userId: sale.user_id });
+    }
+    if (sale.customer_id) {
+      if (Number(sale.points_earned) > 0) await loyalty.applyPoints(conn, { customerId: sale.customer_id, saleId: sale.id, type: 'reverse', points: -Number(sale.points_earned), note: `Cancelled ${sale.invoice_no}` });
+      if (Number(sale.points_redeemed) > 0) await loyalty.applyPoints(conn, { customerId: sale.customer_id, saleId: sale.id, type: 'adjust', points: Number(sale.points_redeemed), note: `Points back — ${sale.invoice_no} cancelled` });
+      await conn.query('UPDATE customers SET total_purchase = GREATEST(total_purchase - ?, 0) WHERE id = ?', [sale.grand_total, sale.customer_id]);
+    }
+    await conn.query(`UPDATE sales SET status = 'cancelled', due_amount = 0, next_payment_date = NULL, cancelled_at = bp_now(), cancelled_by = ?, cancel_reason = ?
+      WHERE id = ?`, [req.user.id, reason.slice(0, 300), sale.id]);
+    return { id: sale.id, invoice_no: sale.invoice_no, refunded: money(pays.reduce((t, p) => t + Number(p.amount), 0)) };
+  });
+  await logActivity(req, 'sales', 'cancel', out.id, { invoice: out.invoice_no, reason });
+  res.json({ ...(await loadSale(out.id)), refunded: out.refunded });
 });
 
 // ---------- Shareable receipt ----------
@@ -466,16 +611,24 @@ export const publicReceipt = asyncHandler(async (req, res) => {
   if (!/^[A-Za-z0-9_-]{12,40}$/.test(token)) throw notFound('Receipt not found');
   const row = await one('SELECT id FROM sales WHERE public_token = ?', [token]);
   if (!row) throw notFound('Receipt not found');
-  const sale = await loadSale(row.id);
+  const full = await loadSale(row.id);
   const st = await settings.getAll();
-  delete sale.public_token;
-  if (sale.customer) sale.customer = { name: sale.customer.name, is_walk_in: sale.customer.is_walk_in, loyalty_points: sale.customer.loyalty_points };
-  sale.payments = sale.payments.map((p) => ({ method: p.method, amount: p.amount, account_name: p.account_name }));
+  // Only what the paper receipt shows — never cost prices, profit, internal ids or notes
+  const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+  const sale = pick(full, ['invoice_no', 'sale_date', 'status', 'subtotal', 'item_discount', 'invoice_discount', 'vat_amount', 'round_off',
+    'points_redeemed', 'points_value', 'points_earned', 'grand_total', 'paid_amount', 'change_amount', 'due_amount', 'next_payment_date',
+    'delivery_charge', 'exchange_credit', 'offer_discount', 'cashier', 'salesperson']);
+  sale.items = full.items.map((i) => pick(i, ['id', 'product_name', 'variant_label', 'qty', 'returned_qty', 'unit_price', 'discount', 'line_total']));
+  sale.payments = full.payments.map((p) => ({ method: p.method, amount: p.amount, account_name: p.account_name }));
+  sale.customer = full.customer ? { name: full.customer.name, is_walk_in: full.customer.is_walk_in, loyalty_points: full.customer.loyalty_points } : null;
+  sale.returns = (full.returns || []).map((r) => pick(r, ['return_no', 'return_date', 'total_amount', 'refund_amount']));
+  if (full.exchange) sale.exchange = pick(full.exchange, ['return_no', 'invoice_no', 'total_amount', 'cash_refund', 'items']);
   res.json({
     sale,
     shop: {
       shop_name: st.shop_name, shop_address: st.shop_address, shop_phone: st.shop_phone, shop_logo: st.shop_logo,
       shop_bin: st.shop_bin, invoice_footer: st.invoice_footer, currency_symbol: st.currency_symbol, receipt_width_mm: st.receipt_width_mm,
+      receipt_language: st.receipt_language, receipt_format: st.receipt_format, vat_percent: st.vat_percent,
     },
   });
 });

@@ -51,7 +51,7 @@ export const dashboard = asyncHandler(async (req, res) => {
      GROUP BY DATE(sale_date) ORDER BY day`);
   const bestSellers = await query(
     `SELECT si.product_name, si.variant_label, SUM(si.qty - si.returned_qty) AS qty, SUM(si.line_total) AS amount
-     FROM sale_items si JOIN sales s ON s.id = si.sale_id AND (@SCOPE IS NULL OR s.branch_id = @SCOPE) WHERE s.sale_date >= (bp_today() - 30)
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled' AND (@SCOPE IS NULL OR s.branch_id = @SCOPE) WHERE s.sale_date >= (bp_today() - 30)
      GROUP BY si.product_name, si.variant_label ORDER BY qty DESC LIMIT 5`);
   const lowStock = await query(
     `SELECT p.name, v.sku, v.size, v.color, bp_stock(v.id, @SCOPE), v.low_stock_alert FROM product_variants v JOIN products p ON p.id = v.product_id
@@ -62,6 +62,7 @@ export const dashboard = asyncHandler(async (req, res) => {
   const birthdays = await query(
     `SELECT id, name, phone FROM customers WHERE is_active = true AND dob IS NOT NULL AND to_char(dob, 'MM-DD') = to_char(bp_today(), 'MM-DD')`);
 
+  if (req.user.role === 'cashier') delete stock.value; // buying prices are for managers
   res.json({
     today: { ...todaySales, collections: todayCollections.amount, expenses: todayExpenses.amount },
     month: monthSales,
@@ -112,7 +113,7 @@ export const profit = asyncHandler(async (req, res) => {
   const byCategory = await query(
     `SELECT COALESCE(c.name,'Uncategorised') AS category, SUM(si.line_total) AS sales, SUM(si.qty * si.cost_price) AS cost,
             SUM(si.line_total - si.qty * si.cost_price) AS profit
-     FROM sale_items si JOIN sales s ON s.id = si.sale_id AND (@SCOPE IS NULL OR s.branch_id = @SCOPE) LEFT JOIN product_variants v ON v.id = si.variant_id
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled' AND (@SCOPE IS NULL OR s.branch_id = @SCOPE) LEFT JOIN product_variants v ON v.id = si.variant_id
      LEFT JOIN products p ON p.id = v.product_id LEFT JOIN categories c ON c.id = p.category_id
      WHERE s.status <> 'cancelled' AND DATE(s.sale_date) BETWEEN ? AND ? GROUP BY category ORDER BY profit DESC`, [from, to]);
   res.json({ from, to, summary, daily: rows, by_category: byCategory });
@@ -128,7 +129,7 @@ const REPORTS = {
   product_sales: async ({ from, to }) => query(
     `SELECT si.product_name, si.variant_label, v.sku, SUM(si.qty) AS qty_sold, SUM(si.returned_qty) AS qty_returned,
             SUM(si.line_total) AS amount, SUM(si.line_total - si.qty * si.cost_price) AS profit
-     FROM sale_items si JOIN sales s ON s.id = si.sale_id AND (@SCOPE IS NULL OR s.branch_id = @SCOPE) LEFT JOIN product_variants v ON v.id = si.variant_id
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled' AND (@SCOPE IS NULL OR s.branch_id = @SCOPE) LEFT JOIN product_variants v ON v.id = si.variant_id
      WHERE DATE(s.sale_date) BETWEEN ? AND ? GROUP BY si.variant_id, si.product_name, si.variant_label, v.sku ORDER BY qty_sold DESC`, [from, to]),
   purchases: async ({ from, to }) => query(
     `SELECT p.invoice_no, p.purchase_date, s.name AS supplier, p.grand_total, p.paid_amount, p.due_amount
@@ -156,11 +157,11 @@ const REPORTS = {
      WHERE e.expense_date BETWEEN ? AND ? ORDER BY e.expense_date`, [from, to]),
   cashier_sales: async ({ from, to }) => query(
     `SELECT u.name AS cashier, COUNT(*) AS invoices, SUM(s.grand_total) AS total, SUM(s.paid_amount) AS collected
-     FROM sales s LEFT JOIN users u ON u.id = s.user_id WHERE DATE(s.sale_date) BETWEEN ? AND ? GROUP BY u.id, u.name ORDER BY total DESC`, [from, to]),
+     FROM sales s LEFT JOIN users u ON u.id = s.user_id WHERE s.status <> 'cancelled' AND DATE(s.sale_date) BETWEEN ? AND ? GROUP BY u.id, u.name ORDER BY total DESC`, [from, to]),
   payment_methods: async ({ from, to }) => query(
     `SELECT a.name AS account, a.type, sp.method, COUNT(*) AS payments, SUM(sp.amount) AS amount
      FROM sale_payments sp JOIN sales s ON s.id = sp.sale_id JOIN accounts a ON a.id = sp.account_id
-     WHERE DATE(s.sale_date) BETWEEN ? AND ? GROUP BY a.id, a.name, a.type, sp.method ORDER BY amount DESC`, [from, to]),
+     WHERE s.status <> 'cancelled' AND DATE(s.sale_date) BETWEEN ? AND ? GROUP BY a.id, a.name, a.type, sp.method ORDER BY amount DESC`, [from, to]),
   sms_logs: async ({ from, to }) => query(
     `SELECT l.created_at, l.purpose, l.phone, c.name AS customer, l.status, l.message FROM sms_logs l LEFT JOIN customers c ON c.id = l.customer_id
      WHERE DATE(l.created_at) BETWEEN ? AND ? ORDER BY l.id DESC LIMIT 1000`, [from, to]),

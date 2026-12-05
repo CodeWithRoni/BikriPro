@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
-import { Settings as SettingsIcon, Save, Upload, Download, ShieldAlert, UserPlus, Pencil, Gift, MessageSquare, Store, Users, Database, KeyRound, Send, Cake, Crown } from 'lucide-react';
+import { Settings as SettingsIcon, Save, Upload, Download, ShieldAlert, UserPlus, Pencil, Gift, MessageSquare, Store, Users, Database, KeyRound, Send, Cake, Crown, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { fileUrl } from '../api/client';
 import useApi from '../hooks/useApi';
@@ -10,6 +10,7 @@ import { PageHeader, Tabs, Field, Modal, Badge, Spinner } from '../components/ui
 import { fmtDateTime, tk, cls } from '../utils/format';
 import { processLogo, blobName } from '../utils/image';
 import Select from '../components/ui/Select';
+import { chooseDrawerPort, kickDrawer, serialSupported } from '../utils/drawer';
 
 const TABS = [['shop', 'Shop info'], ['loyalty', 'Loyalty'], ['sms', 'SMS'], ['owner', 'Owner alerts'], ['users', 'Users'], ['security', 'Security PIN'], ['data', 'Backup & Reset']];
 
@@ -37,6 +38,7 @@ export default function Settings() {
       <PageHeader icon={SettingsIcon} title="Shop Setup" />
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'shop' && <ShopInfo s={s} bind={bind} toggle={toggle} save={save} onLogo={reload} />}
+      {tab === 'shop' && <div className="mt-4"><ReceiptTill bind={bind} save={save} s={s} /></div>}
       {tab === 'loyalty' && (
         <Section icon={Gift} title="Customer loyalty points" onSave={() => save(['loyalty_enabled', 'loyalty_spend_per_point', 'loyalty_point_value', 'loyalty_min_redeem_points'])}>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="accent-ocean-600" {...toggle('loyalty_enabled')} /> Loyalty program enabled</label>
@@ -65,6 +67,40 @@ export default function Settings() {
       {tab === 'security' && <PinTab pinSet={data?.security_pin_set} onDone={reload} />}
       {tab === 'data' && <DataTab />}
     </div>
+  );
+}
+
+/** Receipt language / Mushak-6.3, cashier discount limit, cash drawer. */
+function ReceiptTill({ s, bind, save }) {
+  const testDrawer = async () => {
+    try { toast((await kickDrawer()) ? 'Drawer pulse sent' : 'Choose the port first', { icon: '🗄️' }); } catch (e) { toast.error(e.message); }
+  };
+  return (
+    <Section icon={Printer} title="Receipt & till" onSave={() => save(['receipt_language', 'receipt_format', 'cashier_max_discount', 'cash_drawer'])}>
+      <Field label="Receipt language" hint="Bangla prints labels and numbers in Bangla">
+        <Select className="input" {...bind('receipt_language')}><option value="en">English</option><option value="bn">বাংলা (Bangla)</option></Select>
+      </Field>
+      <Field label="Receipt layout" hint="Mushak-6.3: the VAT tax invoice (seller & buyer BIN, VAT on every line) — for VAT-registered shops">
+        <Select className="input" {...bind('receipt_format')}><option value="standard">Standard receipt</option><option value="mushak">Mushak-6.3 tax invoice (মূসক-৬.৩)</option></Select>
+      </Field>
+      <Field label="Cashier discount limit (%)" hint="Price cuts, discounts and round-off a cashier may give on a bill. More — or selling below cost — needs the security PIN. Empty = no limit.">
+        <input type="number" min="0" max="100" className="input" placeholder="No limit" {...bind('cashier_max_discount')} />
+      </Field>
+      <Field label="Cash drawer" hint={s.cash_drawer === 'serial' ? 'Opens after a sale paid in cash. Works in Chrome, Edge and the desktop app.' : s.cash_drawer === 'printer' ? "Turn on “open cash drawer” in the receipt printer's own settings." : 'No drawer, or it is opened by hand.'}>
+        <Select className="input" {...bind('cash_drawer')}>
+          <option value="off">No drawer / open by hand</option>
+          <option value="printer">Opened by the receipt printer (printer setting)</option>
+          <option value="serial">BikriPro opens it (serial / USB-serial port)</option>
+        </Select>
+      </Field>
+      {s.cash_drawer === 'serial' && (
+        <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <button type="button" className="btn-secondary" disabled={!serialSupported()} onClick={() => chooseDrawerPort().then(() => toast.success('Port chosen on this computer')).catch((e) => e.name !== 'NotFoundError' && toast.error(e.message))}>Choose drawer / printer port</button>
+          <button type="button" className="btn-secondary" disabled={!serialSupported()} onClick={testDrawer}>Test: open the drawer</button>
+          {!serialSupported() && <span className="text-xs text-rose-600">This browser cannot reach serial ports — use Chrome, Edge or the desktop app.</span>}
+        </div>
+      )}
+    </Section>
   );
 }
 

@@ -45,12 +45,12 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={Banknote} label="Today's sales" value={tk(d.today.amount)} sub={`${d.today.invoices} invoices`} />
-        <StatCard icon={TrendingUp} tone="green" label="Today's gross profit" value={tk(d.today.gross_profit)} />
+        {d.today.gross_profit !== undefined && <StatCard icon={TrendingUp} tone="green" label="Today's gross profit" value={tk(d.today.gross_profit)} />}
         <StatCard icon={HandCoins} tone="violet" label="Today's collection" value={tk(d.today.collections)} sub={`Expenses ${tk(d.today.expenses)}`} />
         <StatCard icon={ShoppingBag} tone="ocean" label="This month" value={tk(d.month.amount)} sub={`${d.month.invoices} invoices`} />
         <StatCard onClick={() => navigate('/collection')} icon={Wallet} tone="rose" label="Receivable (customers)" value={tk(d.receivable.amount)} sub={`${d.receivable.customers || 0} customers owe`} />
         <StatCard onClick={() => navigate('/payment')} icon={Wallet} tone="amber" label="Payable (suppliers)" value={tk(d.payable)} sub="Click to pay suppliers" />
-        <StatCard icon={Boxes} label="Stock value" value={tk(d.stock.value)} sub={`${num(d.stock.qty)} pcs · ${d.stock.skus} SKUs`} />
+        <StatCard icon={Boxes} label={d.stock.value !== undefined ? 'Stock value' : 'Stock'} value={d.stock.value !== undefined ? tk(d.stock.value) : `${num(d.stock.qty)} pcs`} sub={d.stock.value !== undefined ? `${num(d.stock.qty)} pcs · ${d.stock.skus} SKUs` : `${d.stock.skus} SKUs`} />
         <StatCard icon={Gift} tone="violet" label="Loyalty points" value={num(d.loyalty.outstanding_points)} sub={`${d.loyalty.members || 0} members`} />
       </div>
 

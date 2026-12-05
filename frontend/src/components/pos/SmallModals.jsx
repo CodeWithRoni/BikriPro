@@ -70,3 +70,33 @@ export function QuotationModal({ open, onClose, total, customer, onSave }) {
     </Modal>
   );
 }
+
+/**
+ * Cancel a wrong invoice (today only): reason + the shop's security PIN.
+ * Goods go back to stock and the money taken is booked out again.
+ */
+export function CancelInvoiceModal({ sale, onClose, onDone }) {
+  const [reason, setReason] = useState('');
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (sale) { setReason(''); setPin(''); } }, [sale]);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const { data } = await api.post(`/sales/${sale.id}/cancel`, { reason, pin });
+      toast.success(`${data.invoice_no} cancelled${data.refunded > 0 ? ` — give back ${tk(data.refunded)}` : ''}`);
+      onDone?.(data);
+    } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open={Boolean(sale)} onClose={onClose} title={`Cancel invoice ${sale?.invoice_no || ''}?`} size="sm"
+      footer={<><button type="button" className="btn-secondary" onClick={onClose}>Keep it</button>
+        <button type="button" className="btn-danger" disabled={busy || reason.trim().length < 3 || pin.length < 4} onClick={go}>Cancel invoice</button></>}>
+      <div className="space-y-3 text-sm">
+        <p className="text-slate-500">The items go back to stock and the money taken ({tk(sale?.paid_amount)}) is booked out of the same accounts — give it back to the customer. Loyalty points are undone. This cannot be reversed.</p>
+        <Field label="Why is it cancelled?"><input className="input" autoFocus value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. wrong items entered" /></Field>
+        <Field label="Security PIN"><input className="input tracking-[.3em]" type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /></Field>
+      </div>
+    </Modal>
+  );
+}

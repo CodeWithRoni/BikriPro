@@ -9,6 +9,7 @@ import { PausedScreen } from './components/Subscription';
 
 const ProductSetup = lazy(() => import('./pages/ProductSetup'));
 const PublicReceipt = lazy(() => import('./pages/PublicReceipt'));
+const CustomerDisplay = lazy(() => import('./pages/CustomerDisplay'));
 
 const pages = {
   '/pos': lazy(() => import('./pages/POS')),
@@ -54,6 +55,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/r/:token" element={<Suspense fallback={<PageLoader />}><PublicReceipt /></Suspense>} />
+      <Route path="/customer-display" element={<Suspense fallback={<PageLoader />}><CustomerDisplay /></Suspense>} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<Navigate to="/pos" replace />} />
         {NAV.filter((n) => canSee(role, n.minRole)).map((n) => {

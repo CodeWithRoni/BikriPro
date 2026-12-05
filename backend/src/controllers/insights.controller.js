@@ -29,7 +29,7 @@ export const sizeColour = asyncHandler(async (req, res) => {
     return query(
       `SELECT COALESCE(NULLIF(v.${col}, ''), '(none)') AS name, SUM(si.qty - si.returned_qty) AS qty,
               ROUND(SUM((si.line_total / NULLIF(si.qty, 0)) * (si.qty - si.returned_qty)), 2) AS revenue
-       FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN product_variants v ON v.id = si.variant_id JOIN products p ON p.id = v.product_id
+       FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled' JOIN product_variants v ON v.id = si.variant_id JOIN products p ON p.id = v.product_id
        WHERE s.status <> 'cancelled' AND DATE(s.sale_date) BETWEEN ? AND ? ${cat}
        GROUP BY 1 HAVING SUM(si.qty - si.returned_qty) > 0 ORDER BY qty DESC`, params);
   };
@@ -56,7 +56,7 @@ export const deadStock = asyncHandler(async (req, res) => {
   const rows = await query(
     `WITH last_sale AS (
        SELECT si.variant_id, MAX(s.sale_date) AS last_sold, SUM(si.qty - si.returned_qty) AS sold_total
-       FROM sale_items si JOIN sales s ON s.id = si.sale_id WHERE s.status <> 'cancelled' GROUP BY si.variant_id),
+       FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled' WHERE s.status <> 'cancelled' GROUP BY si.variant_id),
      first_in AS (
        SELECT variant_id, MIN(p.created_at) AS since FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id GROUP BY variant_id)
      SELECT v.id AS variant_id, p.name, v.sku, v.size, v.color, c.name AS category, v.stock_qty, v.purchase_price, v.retail_price,
@@ -98,7 +98,7 @@ async function periodStats(from, to) {
      FROM sales WHERE status <> 'cancelled' AND DATE(sale_date) BETWEEN ? AND ? GROUP BY 1, 2 ORDER BY 1`, [from, from, to]);
   const cats = await query(
     `SELECT COALESCE(pc.name, c.name, 'Uncategorised') AS category, ROUND(SUM((si.line_total / NULLIF(si.qty,0)) * (si.qty - si.returned_qty)), 2) AS sales
-     FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN product_variants v ON v.id = si.variant_id LEFT JOIN products p ON p.id = v.product_id
+     FROM sale_items si JOIN sales s ON s.id = si.sale_id AND s.status <> 'cancelled' LEFT JOIN product_variants v ON v.id = si.variant_id LEFT JOIN products p ON p.id = v.product_id
      LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN categories pc ON pc.id = c.parent_id
      WHERE s.status <> 'cancelled' AND DATE(s.sale_date) BETWEEN ? AND ? GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, [from, to]);
   const net = money(Number(t.sales) - Number(r.value));

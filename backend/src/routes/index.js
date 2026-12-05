@@ -92,6 +92,7 @@ r.get('/sales/returns', sales.listReturns);
 r.get('/sales/returns/:id', sales.getReturn);
 r.post('/sales/returns', M, sales.createReturn);
 r.post('/sales/exchange', M, sales.exchange);
+r.post('/sales/:id/cancel', sales.cancel);
 r.post('/sales/:id/share', sales.share);
 r.post('/sales/:id/sms-receipt', sales.smsReceipt);
 r.get('/sales/:id', sales.get);

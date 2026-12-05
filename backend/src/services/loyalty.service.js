@@ -29,4 +29,19 @@ async function applyPoints(conn, { customerId, saleId = null, type, points, note
 
 const valueOf = (points, cfg) => money(points * cfg.pointValue);
 
-export { getConfig, pointsFor, applyPoints, valueOf };
+/**
+ * Points for money collected later against a due (credit sales earn only on what is paid at the till).
+ * Added to the invoice's points_earned when the collection names one, so a later return reverses them too.
+ */
+async function earnOnCollection(conn, { customerId, saleId = null, amount, note }) {
+  const cfg = await getConfig();
+  const c = await conn.one('SELECT is_walk_in FROM customers WHERE id = ?', [customerId]);
+  if (!c || c.is_walk_in) return 0;
+  const points = pointsFor(Number(amount), cfg);
+  if (!points) return 0;
+  await applyPoints(conn, { customerId, saleId, type: 'earn', points, note });
+  if (saleId) await conn.query('UPDATE sales SET points_earned = points_earned + ? WHERE id = ?', [points, saleId]);
+  return points;
+}
+
+export { getConfig, pointsFor, applyPoints, valueOf, earnOnCollection };

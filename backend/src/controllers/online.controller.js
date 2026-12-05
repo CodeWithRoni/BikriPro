@@ -8,6 +8,7 @@
  *   COD (clears the due) and an Expense for the courier charge.
  * - Returned (customer refused): a Sales Return puts the goods back and cancels the due.
  */
+import * as loyalty from '../services/loyalty.service.js';
 import { query, one, transaction } from '../config/db.js';
 import { asyncHandler, requireFields, badRequest, notFound, paging, money, today } from '../utils/http.js';
 import { addRange, orderBy, scopeFilter } from '../utils/filters.js';
@@ -158,7 +159,7 @@ export const setStatus = asyncHandler(async (req, res) => {
         invoice_discount: Number(o.discount), delivery_charge: Number(o.delivery_charge),
         payments: Number(o.advance_paid) > 0 ? [{ account_id: o.advance_account_id, amount: Number(o.advance_paid), trx_ref: o.advance_ref }] : [],
         next_payment_date: cod > 0 ? today() : null, note: `Online order ${o.order_no} (${o.source})`,
-      });
+      }, { online: true });
       await set(`status = 'shipped', shipped_at = bp_now(), sale_id = ?, customer_id = ?, cod_amount = ?, cod_status = ?, courier = COALESCE(?, courier),
                  tracking_no = COALESCE(?, tracking_no), courier_charge = COALESCE(?, courier_charge)`,
         [sale.saleId, cust.id, cod, cod > 0 ? 'pending' : 'none', b.courier || null, b.tracking_no || null, b.courier_charge === undefined || b.courier_charge === '' ? null : money(b.courier_charge)]);
@@ -173,7 +174,7 @@ export const setStatus = asyncHandler(async (req, res) => {
       const ret = await returnTx(conn, req, {
         sale_id: o.sale_id, reason: `Online order ${o.order_no} returned`, refund_amount: Number(o.advance_paid) > 0 && b.refund_advance ? Number(o.advance_paid) : 0,
         account_id: o.advance_account_id, items: items.map((i) => ({ sale_item_id: i.id, qty: Number(i.qty) - Number(i.returned_qty), restock: true })),
-      });
+      }, { withDelivery: true });
       await set("status = 'returned', return_id = ?, cod_status = 'none'", [ret.id]);
       if (money(b.return_charge) > 0) await bookCourierCharge(conn, req, o, money(b.return_charge), b.charge_account_id || o.advance_account_id, 'return charge');
       return { return_no: ret.return_no };
@@ -216,6 +217,7 @@ export const settle = asyncHandler(async (req, res) => {
         [no, o.customer_id, o.sale_id, b.account_id, amount, b.date || today(), o.tracking_no, `COD ${o.order_no} via ${o.courier || 'courier'}`, req.user.id]);
       await recordTxn(conn, { accountId: b.account_id, direction: 'in', amount, refType: 'collection', refId: col.insertId, note: `COD ${o.order_no}`, date: b.date || today(), userId: req.user.id });
       await conn.query('UPDATE sales SET due_amount = GREATEST(due_amount - ?, 0) WHERE id = ?', [amount, o.sale_id]);
+      await loyalty.earnOnCollection(conn, { customerId: o.customer_id, saleId: o.sale_id, amount, note: `Earned on ${no}` });
       await bookCourierCharge(conn, req, o, charge, b.account_id);
       await conn.query("UPDATE online_orders SET cod_status = 'settled', settled_amount = ?, settled_at = bp_now(), settle_account_id = ?, courier_charge = ?, status = CASE WHEN status = 'shipped' THEN 'delivered' ELSE status END, delivered_at = COALESCE(delivered_at, bp_now()), updated_at = bp_now() WHERE id = ?",
         [money(amount - charge), b.account_id, charge, o.id]);

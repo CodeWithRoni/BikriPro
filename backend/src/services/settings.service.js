@@ -1,4 +1,6 @@
+import bcrypt from 'bcryptjs';
 import { query } from '../config/db.js';
+import { badRequest, forbidden } from '../utils/http.js';
 import { currentTenant, tenantKey } from '../utils/context.js';
 
 /** Defaults are returned for any key not yet saved in the settings table. */
@@ -36,6 +38,12 @@ const DEFAULTS = {
   big_sale_amount: '0',              // bills at or above this are highlighted (0 = off)
   big_sale_sms: '0',                 // 1 = SMS the owner on a big sale
   online_default_delivery: '60',     // delivery charge suggested on a new online order
+  // POS controls
+  cashier_max_discount: '10',        // % of the bill a cashier may give off (price cuts, discounts, round-off); more needs the security PIN; '' = no limit
+  // Receipt
+  receipt_language: 'en',            // en | bn (Bangla labels and digits)
+  receipt_format: 'standard',        // standard | mushak (Mushak-6.3 tax invoice for VAT-registered shops)
+  cash_drawer: 'off',                // off | printer (the printer driver opens it) | serial (BikriPro sends the kick code)
 };
 
 // Keys never sent to the client
@@ -93,4 +101,11 @@ async function appSecret(key) {
   return row.setting_value;
 }
 
-export { DEFAULTS, SECRET_KEYS, getAll, get, setMany, setSecret, appSecret };
+/** Check the shop's security PIN (owner / manager approval). Throws 403 when wrong. */
+async function verifyPin(pin) {
+  const hash = await get('security_pin_hash');
+  if (!hash) throw badRequest('Set a security PIN first in Shop Setup → Security');
+  if (!pin || !(await bcrypt.compare(String(pin), hash))) throw forbidden('Wrong security PIN');
+}
+
+export { DEFAULTS, SECRET_KEYS, getAll, get, setMany, setSecret, appSecret, verifyPin };

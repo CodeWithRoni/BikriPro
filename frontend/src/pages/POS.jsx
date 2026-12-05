@@ -4,7 +4,7 @@ import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import {
   Pause, UserPlus, Printer, X, Repeat2, Coins, Undo2, History, Wallet, Maximize, Minimize, ArrowLeftRight,
-  CalendarDays, FileText, BookOpen, Layers, Banknote, ShoppingCart, Pencil, UserRound, ChevronUp, Tag,
+  CalendarDays, FileText, BookOpen, Layers, Banknote, ShoppingCart, Pencil, UserRound, ChevronUp, Tag, MonitorSmartphone,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -25,12 +25,17 @@ import { Kbd, TotalCell } from '../components/pos/parts';
 import { POS_PILL, POS_BTN } from '../components/layout/AppLayout';
 import { computeOffers } from '../utils/offers';
 import { tk, num, variantLabel, cls } from '../utils/format';
+import { postToDisplay, openDisplay } from '../utils/customerDisplay';
+import { kickDrawer } from '../utils/drawer';
 
 // ---------------- cart state ----------------
 const EMPTY = {
   items: [], customer: null, salesperson: '', invoiceDiscount: '', roundOff: '', pointsRedeem: '', note: '',
-  holdId: null, noOffers: false, exchange: null, leftover: 'cash', priceMode: 'retail',
+  holdId: null, quoteId: null, noOffers: false, exchange: null, leftover: 'cash', priceMode: 'retail', ref: '',
 };
+/** One id per checkout: a retried request (slow network) gives back the same invoice instead of a second one. */
+const newRef = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+const fresh = () => ({ ...EMPTY, ref: newRef() });
 const priceFor = (item, mode) => (mode === 'wholesale' && item.wholesale_price !== null && item.wholesale_price !== undefined && item.wholesale_price !== ''
   ? item.wholesale_price : item.retail_price ?? '');
 
@@ -39,26 +44,36 @@ function reducer(state, a) {
     case 'add': {
       const p = a.product;
       const i = state.items.findIndex((x) => x.variant_id === p.variant_id);
-      if (i >= 0) return { ...state, items: state.items.map((x, j) => (j === i ? { ...x, qty: Number(x.qty) + 1 } : x)) };
+      const addQty = Number(a.qty) > 0 ? Number(a.qty) : 1;
+      if (i >= 0) return { ...state, items: state.items.map((x, j) => (j === i ? { ...x, qty: Number(x.qty) + addQty } : x)) };
       const item = {
         variant_id: p.variant_id, name: p.name, label: variantLabel(p), sku: p.sku, image_path: p.image_path,
         product_id: p.product_id, category_id: p.category_id, brand_id: p.brand_id, low_alert: p.low_stock_alert, size: p.size, color: p.color,
-        retail_price: p.retail_price, wholesale_price: p.wholesale_price, stock: p.stock_qty, qty: 1, discount: '',
+        retail_price: p.retail_price, wholesale_price: p.wholesale_price, stock: p.stock_qty, qty: addQty, discount: '',
       };
       return { ...state, items: [...state.items, { ...item, unit_price: priceFor(item, state.priceMode) }] };
     }
     case 'set': return { ...state, items: state.items.map((x) => (x.variant_id === a.id ? { ...x, [a.key]: a.value } : x)) };
     case 'qty': return { ...state, items: state.items.map((x) => (x.variant_id === a.id ? { ...x, qty: Math.max(1, Number(x.qty) + a.delta) } : x)) };
     case 'remove': return { ...state, items: state.items.filter((x) => x.variant_id !== a.id) };
-    case 'field': return { ...state, [a.key]: a.value };
+    // a different customer: points typed for the previous one no longer apply
+    case 'field': return a.key === 'customer' && a.value?.id !== state.customer?.id ? { ...state, customer: a.value, pointsRedeem: '' } : { ...state, [a.key]: a.value };
     case 'priceMode': return { ...state, priceMode: a.mode, items: state.items.map((x) => ({ ...x, unit_price: priceFor(x, a.mode) })) };
-    case 'load': return { ...EMPTY, ...a.cart };
-    case 'clear': return EMPTY;
+    case 'load': return { ...EMPTY, ...a.cart, ref: newRef() };
+    case 'clear': return fresh();
     default: return state;
   }
 }
 
-const loadSaved = () => { try { return { ...EMPTY, ...JSON.parse(localStorage.getItem('bp_pos_cart')) }; } catch { return EMPTY; } };
+// Each user keeps their own cart on this device (the next cashier never continues someone else's bill)
+const cartKey = (userId) => `bp_pos_cart_${userId || 'x'}`;
+const loadSaved = (userId) => {
+  try { localStorage.removeItem('bp_pos_cart'); } catch { /* older shared key */ }
+  try {
+    const c = { ...EMPTY, ...JSON.parse(localStorage.getItem(cartKey(userId))) };
+    return c.ref ? c : { ...c, ref: newRef() };
+  } catch { return fresh(); }
+};
 const n = (v) => Number(v) || 0;
 const r2 = (x) => Math.round(x * 100) / 100;
 
@@ -67,7 +82,22 @@ export default function POS() {
   const user = useSelector((s) => s.auth.user);
   const role = user?.role;
   const isManager = role === 'manager' || role === 'admin';
-  const [cart, dispatch] = useReducer(reducer, undefined, loadSaved);
+  const [cart, rawDispatch] = useReducer(reducer, user?.id, loadSaved);
+  const allowNegative = settings.allow_negative_stock === '1';
+  /** Stops the cashier going over the stock here (unless Shop Setup allows selling below zero). */
+  const dispatch = (a) => {
+    if (!allowNegative && (a.type === 'qty' || (a.type === 'set' && a.key === 'qty'))) {
+      const it = cart.items.find((x) => x.variant_id === a.id);
+      const want = a.type === 'qty' ? n(it?.qty) + a.delta : n(a.value);
+      if (it && it.stock !== undefined && it.stock !== null && want > n(it.stock) && want > n(it.qty)) {
+        toast.error(`Only ${num(Math.max(n(it.stock), 0))} of ${it.name} in stock here`);
+        if (a.type === 'set') rawDispatch({ ...a, value: String(Math.max(n(it.stock), 1)) });
+        return;
+      }
+    }
+    rawDispatch(a);
+  };
+  const [approval, setApproval] = useState(null); // { reasons, print, override } — manager PIN needed
   const [payments, setPayments] = useState([]); // [{account_id, amount, trx_ref}]
   const [dueDate, setDueDate] = useState('');
   const [busy, setBusy] = useState(false);
@@ -102,7 +132,7 @@ export default function POS() {
   const accList = (accounts.data?.data || []).filter((a) => a.is_active);
   const cashAcc = accList.find((a) => a.type === 'cash');
 
-  useEffect(() => { localStorage.setItem('bp_pos_cart', JSON.stringify(cart)); }, [cart]);
+  useEffect(() => { localStorage.setItem(cartKey(user?.id), JSON.stringify(cart)); }, [cart, user?.id]);
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(id); }, []);
   useEffect(() => {
     const onFs = () => setFull(Boolean(document.fullscreenElement));
@@ -141,13 +171,32 @@ export default function POS() {
       change: Math.max(r2(tendered - net), 0), due: Math.max(r2(net - tendered), 0), qty: cart.items.reduce((s, i) => s + n(i.qty), 0),
     };
   }, [cart, payments, settings, offers]);
+  // Customer display (second screen): mirror the cart; after a sale "thank you" stays until the next item
+  const lastDone = useRef(null);
+  useEffect(() => {
+    if (!cart.items.length && lastDone.current) { postToDisplay({ done: lastDone.current, items: [] }); return; }
+    lastDone.current = null;
+    postToDisplay({
+      customer: cart.customer && !cart.customer.is_walk_in ? cart.customer.name : null,
+      items: cart.items.map((i) => {
+        const off = offers.lines[i.variant_id]?.amount || 0;
+        return { name: i.name, label: i.label, qty: n(i.qty), price: n(i.unit_price), saved: r2(n(i.discount) + off), total: r2(n(i.qty) * n(i.unit_price) - n(i.discount) - off) };
+      }),
+      qty: t.qty, subtotal: r2(t.subtotal), discount: r2(t.subtotal - t.lines + t.billDiscount + n(cart.roundOff)), vat: t.vat, total: t.net,
+    });
+  }, [cart, offers, t]);
   const cartQty = useMemo(() => Object.fromEntries(cart.items.map((i) => [i.variant_id, n(i.qty)])), [cart.items]);
 
   // ---------- actions ----------
-  const add = (p) => {
+  const add = (p, qty = 1) => {
+    const inCart = n(cart.items.find((x) => x.variant_id === p.variant_id)?.qty);
+    if (!allowNegative && inCart + n(qty) > n(p.stock_qty)) {
+      toast.error(n(p.stock_qty) <= 0 ? `${p.name} is out of stock here` : `Only ${num(p.stock_qty)} of ${p.name} in stock here`);
+      return;
+    }
     if (p.retail_price === null && !(cart.priceMode === 'wholesale' && p.wholesale_price !== null)) toast('No selling price set — type it in the cart', { icon: '⚠️' });
     if (n(p.stock_qty) <= 0) toast(`${p.name} is out of stock here`, { icon: '📦' });
-    dispatch({ type: 'add', product: p });
+    rawDispatch({ type: 'add', product: p, qty });
     setSelected(p.variant_id);
   };
   const reset = () => {
@@ -162,8 +211,7 @@ export default function POS() {
   const hold = async () => {
     if (!cart.items.length) return toast.error('Cart is empty');
     try {
-      const { data } = await api.post('/sales/hold', { cart, customer_id: cart.customer?.id || null, note: cart.note || null, total: t.net });
-      if (cart.holdId) await api.delete(`/sales/held/${cart.holdId}`);
+      const { data } = await api.post('/sales/hold', { cart, customer_id: cart.customer?.id || null, note: cart.note || null, total: t.net, replace_id: cart.holdId || undefined });
       toast.success(`${data.hold_ref} held — serve the next customer`);
       reset(); held.reload();
     } catch (e) { toast.error(e.message); }
@@ -210,7 +258,7 @@ export default function POS() {
       const { data } = await api.get(`/sales/held/${h.id}`);
       if (cart.items.length && !window.confirm('Replace the current cart?')) return;
       const { quote, ...c } = data.cart;
-      dispatch({ type: 'load', cart: { ...c, holdId: data.kind === 'hold' ? h.id : null } });
+      dispatch({ type: 'load', cart: { ...c, holdId: data.kind === 'hold' ? h.id : null, quoteId: data.kind === 'quotation' ? h.id : null } });
       setPayments([]); setDrawer(null);
       toast.success(`${h.hold_ref} loaded`);
     } catch (e) { toast.error(e.message); }
@@ -224,7 +272,7 @@ export default function POS() {
   };
   const openPay = (mode = 'pay') => { if (validate()) setPayMode(mode); };
 
-  const complete = async (print, override) => {
+  const complete = async (print, override, approvalPin) => {
     if (busy || !validate()) return;
     const pays = override || payments;
     const tendered = pays.reduce((s, p) => s + n(p.amount), 0);
@@ -244,7 +292,8 @@ export default function POS() {
         invoice_discount: n(cart.invoiceDiscount) + t.billOffer, bill_offer_id: offers.bill?.offer_id || null, bill_offer_discount: t.billOffer,
         round_off: n(cart.roundOff), points_redeem: n(cart.pointsRedeem), salesperson_id: cart.salesperson || null,
         payments: pays.filter((p) => n(p.amount) > 0).map((p) => ({ ...p, amount: n(p.amount) })),
-        next_payment_date: due > 0.009 ? dueDate : null, note: cart.note || null, hold_id: cart.holdId, send_sms: sendSms,
+        next_payment_date: due > 0.009 ? dueDate : null, note: cart.note || null, hold_id: cart.holdId, quote_id: cart.quoteId || null, send_sms: sendSms,
+        price_mode: cart.priceMode, client_ref: cart.ref, approval_pin: approvalPin || undefined,
       };
       const { data } = cart.exchange
         ? await api.post('/sales/exchange', {
@@ -254,8 +303,19 @@ export default function POS() {
         : await api.post('/sales', body);
       toast.success(cart.exchange ? `Exchange done — ${data.invoice_no}` : `${data.invoice_no} completed`);
       reset(); setPayMode(null); setSheet(false); reloadAll();
+      setApproval(null);
+      lastDone.current = { total: data.grand_total, paid: data.paid_amount, change: data.change_amount, due: data.due_amount };
+      postToDisplay({ done: lastDone.current, items: [] });
+      // Cash drawer on a serial port (Shop Setup → Receipt): open it when cash was taken
+      if (settings.cash_drawer === 'serial' && pays.some((p) => n(p.amount) > 0 && accList.find((a) => a.id === p.account_id)?.type === 'cash')) {
+        kickDrawer().then((ok) => { if (!ok) toast('Cash drawer: choose its port in Shop Setup → Receipt', { icon: '🗄️' }); }).catch((e) => toast.error(`Cash drawer: ${e.message}`));
+      }
       if (print) { setPrintSale(data); printNode(); } else setDone(data);
-    } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+    } catch (e) {
+      const d = e.response?.data?.details;
+      if (d?.approval_required) setApproval({ reasons: d.reasons || [], print, override: pays });
+      else toast.error(e.message);
+    } finally { setBusy(false); }
   };
   const quickCash = () => {
     if (!validate()) return;
@@ -276,13 +336,13 @@ export default function POS() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        if (payMode || drawer || pop || quoteOpen || expOpen || exOpen || quickAdd || done || sheet) return;
+        if (payMode || drawer || pop || quoteOpen || expOpen || exOpen || quickAdd || done || sheet || approval) return;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) && e.target.value) return; // let Esc clear a typed search first
         if (cart.items.length || cart.customer) { e.preventDefault(); clearCart(); }
         return;
       }
       if (!/^F(2|4|6|7|8|9|10)$/.test(e.key)) return;
-      if (quoteOpen || expOpen || exOpen || quickAdd || done) return;
+      if (quoteOpen || expOpen || exOpen || quickAdd || done || approval) return;
       e.preventDefault();
       if (payMode) {
         if (e.key === 'F9') complete(false);
@@ -325,6 +385,7 @@ export default function POS() {
       {isManager && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex', cart.exchange && '!border-amber-400 !text-amber-700')} onClick={() => setExOpen(true)} title="Exchange"><ArrowLeftRight className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Exchange</span></button>}
       {isManager && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex')} onClick={() => setExpOpen(true)} title="Add expense"><Wallet className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Expense</span></button>}
       <Link to="/day-closing" className={cls(POS_BTN, 'hidden sm:inline-flex')} title={shiftOn ? 'Close shift' : 'Open shift'}><Coins className="h-[15px] w-[15px]" /><span className="hidden xl:inline">{shiftOn ? 'Close shift' : 'Open shift'}</span></Link>
+      <button type="button" className={cls(POS_BTN, 'hidden lg:inline-flex')} title="Customer display — open it on the screen facing the customer" aria-label="Customer display" onClick={openDisplay}><MonitorSmartphone className="h-[15px] w-[15px]" /></button>
       <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex')} title={full ? 'Exit full screen' : 'Full screen'} aria-label="Full screen" onClick={toggleFull}>{full ? <Minimize className="h-[15px] w-[15px]" /> : <Maximize className="h-[15px] w-[15px]" />}</button>
     </>
   );
@@ -525,6 +586,8 @@ export default function POS() {
         )}
       </Modal>
 
+      <ApprovalModal state={approval} busy={busy} onClose={() => setApproval(null)} onApprove={(pin) => complete(approval.print, approval.override, pin)} />
+
       <ExchangeModal open={exOpen} onClose={() => setExOpen(false)}
         onPick={(ex, customer) => {
           if (cart.items.length && !cart.exchange && !window.confirm('Start an exchange? The current cart stays and becomes the new items.')) return;
@@ -536,6 +599,24 @@ export default function POS() {
 
       <div className="print-area hidden print:block"><Receipt sale={printSale} /></div>
     </div>
+  );
+}
+
+/** Manager approval: the cashier went over the discount limit or below cost — the security PIN lets it through. */
+function ApprovalModal({ state, busy, onClose, onApprove }) {
+  const [pin, setPin] = useState('');
+  useEffect(() => { if (state) setPin(''); }, [state]);
+  return (
+    <Modal open={Boolean(state)} onClose={onClose} title="Manager approval needed" size="sm"
+      footer={<><button type="button" className="btn-secondary" onClick={onClose}>Back to the bill</button>
+        <button type="button" className="btn-primary" disabled={busy || pin.length < 4} onClick={() => onApprove(pin)}>Approve &amp; complete</button></>}>
+      <div className="space-y-3 text-sm">
+        <ul className="list-disc space-y-1 pl-5 text-amber-700 dark:text-amber-300">{(state?.reasons || []).map((r) => <li key={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</li>)}</ul>
+        <p className="text-slate-500">A manager or the owner types the shop's security PIN to allow it. It is written in the activity log.</p>
+        <input className="input text-center text-lg tracking-[.4em]" type="password" inputMode="numeric" autoComplete="off" autoFocus maxLength={8} placeholder="PIN"
+          value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter' && pin.length >= 4) onApprove(pin); }} aria-label="Security PIN" />
+      </div>
+    </Modal>
   );
 }
 
