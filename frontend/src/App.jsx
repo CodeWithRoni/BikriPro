@@ -5,6 +5,7 @@ import AppLayout from './components/layout/AppLayout';
 import { PageLoader } from './components/ui';
 import { canSee, NAV } from './components/layout/nav';
 import Login from './pages/Login';
+import { PausedScreen } from './components/Subscription';
 
 const ProductSetup = lazy(() => import('./pages/ProductSetup'));
 const PublicReceipt = lazy(() => import('./pages/PublicReceipt'));
@@ -48,6 +49,8 @@ function RequireAuth({ children }) {
 export default function App() {
   const role = useSelector((s) => s.auth.user?.role);
   return (
+    <>
+    <PausedScreen />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/r/:token" element={<Suspense fallback={<PageLoader />}><PublicReceipt /></Suspense>} />
@@ -61,5 +64,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/pos" replace />} />
       </Route>
     </Routes>
+    </>
   );
 }

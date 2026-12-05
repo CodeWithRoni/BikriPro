@@ -10,6 +10,8 @@ import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { pool } from '../config/db.js';
 
+export const migrationFiles = () => fs.readdirSync(migrationsDir()).filter((f) => f.endsWith('.sql')).sort();
+
 function migrationsDir() {
   const candidates = [
     process.env.MIGRATIONS_DIR,
@@ -21,17 +23,18 @@ function migrationsDir() {
   return dir;
 }
 
-async function migrate() {
+/** Apply every migration to a database (default: this request's / the default one). */
+async function migrate(target = pool, { quiet = false } = {}) {
   const dir = migrationsDir();
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
-  const client = await pool.connect();
+  const client = await target.connect();
   try {
     await client.query("SET client_min_messages = 'warning'");
     for (const f of files) await client.query(fs.readFileSync(path.join(dir, f), 'utf8'));
   } finally {
     client.release();
   }
-  console.log(`✅ Database schema up to date (${files.length} migration file${files.length === 1 ? '' : 's'})`);
+  if (!quiet) console.log(`✅ Database schema up to date (${files.length} migration file${files.length === 1 ? '' : 's'})`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

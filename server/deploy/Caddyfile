@@ -1,0 +1,53 @@
+# /etc/caddy/Caddyfile — HTTPS for bikripro.example.com (the website), admin.… (super admin panel)
+# and every <shop>.bikripro.example.com.
+# (bikripro.example.com below is a placeholder: setup-ubuntu.sh and update.sh replace it with your domain.)
+# Certificates come from Let's Encrypt automatically. A shop's certificate is requested the first
+# time someone opens its address, and only if the BikriPro server says the shop exists.
+{
+	email {$BIKRIPRO_ADMIN_EMAIL}
+	on_demand_tls {
+		ask http://127.0.0.1:8788/internal/tls-allowed
+	}
+}
+
+(bikripro) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	handle /internal/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8788 {
+			transport http {
+				read_timeout 10m
+				write_timeout 10m
+			}
+		}
+	}
+}
+
+# The main website (plans, free-trial requests, "go to my shop").
+bikripro.example.com {
+	import bikripro
+}
+www.bikripro.example.com {
+	redir https://bikripro.example.com{uri} permanent
+}
+
+# The super admin panel (shops, plans, payments, server).
+admin.bikripro.example.com {
+	import bikripro
+}
+
+# Every shop: the BikriPro web app and its API, on the shop's own database.
+https:// {
+	tls {
+		on_demand
+	}
+	import bikripro
+}

@@ -2,18 +2,22 @@ import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import { appSecret } from '../services/settings.service.js';
 
-/** JWT signing key: JWT_SECRET env var, else a random secret kept in the database. */
-const jwtSecret = async () => env.jwtSecret || appSecret('jwt_secret');
+/**
+ * JWT signing key: JWT_SECRET env var, else a random secret kept in the database.
+ * On a multi-shop server always the shop's own secret, so a sign-in never works in another shop.
+ */
+const jwtSecret = async () => (!currentTenant() && env.jwtSecret) || appSecret('jwt_secret');
 import { one } from '../config/db.js';
 import { HttpError } from '../utils/http.js';
-import { runWithContext } from '../utils/context.js';
+import { runWithContext, currentTenant, tenantKey } from '../utils/context.js';
 
-let mainCache = { id: null, at: 0 };
+const mainCache = new Map(); // shop → { id, at }
 async function mainBranch() {
-  if (mainCache.id && Date.now() - mainCache.at < 60000) return mainCache.id;
+  const hit = mainCache.get(tenantKey());
+  if (hit?.id && Date.now() - hit.at < 60000) return hit.id;
   const r = await one('SELECT bp_main_branch() AS id');
-  mainCache = { id: r?.id || null, at: Date.now() };
-  return mainCache.id;
+  mainCache.set(tenantKey(), { id: r?.id || null, at: Date.now() });
+  return r?.id || null;
 }
 
 /** Verify Bearer JWT and attach req.user = { id, name, username, role }. */

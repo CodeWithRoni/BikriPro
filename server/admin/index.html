@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="dark light">
+<title>BikriPro admin</title>
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<style>
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'Hind Siliguri';src:url(/assets/fonts/hind-siliguri-bengali-400-normal.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD2,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1}
+@font-face{font-family:'Hind Siliguri';src:url(/assets/fonts/hind-siliguri-bengali-600-normal.woff2) format('woff2');font-weight:600 800;font-display:swap;unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD2,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1}
+/* BikriPro colours (ocean blue, as in the shop app) */
+:root,[data-theme=dark]{--rack:#0b1220;--panel:#111a2e;--panel-2:#17223a;--line:#25324d;--text:#e6edf6;--muted:#8a9bb8;--fiber:#3b8ff5;--fiber-ink:#ffffff;--aqua:#5fb3ff;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--focus:#3b8ff5;--shadow:0 10px 30px rgba(0,0,0,.35);--wash:rgba(255,255,255,.04)}
+[data-theme=light]{--rack:#f1f5fb;--panel:#ffffff;--panel-2:#f6f9fd;--line:#dbe3ee;--text:#0f1b2d;--muted:#5b6b82;--fiber:#1a7cee;--fiber-ink:#ffffff;--aqua:#0b5cc0;--ok:#15803d;--warn:#b45309;--bad:#c62828;--focus:#1a7cee;--shadow:0 10px 30px rgba(19,33,47,.12);--wash:rgba(19,33,47,.035)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--rack);color:var(--text);font:14px/1.5 Manrope,'Hind Siliguri',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--aqua)}
+[hidden]{display:none!important}
+.only-sm{display:none}
+h1{font-size:20px;font-weight:800;margin:0;letter-spacing:-.2px}
+h2{font-size:15px;font-weight:700;margin:0 0 12px}
+.muted{color:var(--muted)}.small{font-size:12px}.nowrap{white-space:nowrap}
+input,select,textarea{font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 11px;width:100%;min-width:0}
+select{cursor:pointer}
+input:disabled,select:disabled{opacity:.45;cursor:not-allowed}
+textarea{resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:9px;padding:7px 13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none;line-height:1.4}
+button:hover,.btn:hover{border-color:var(--muted)}
+button:disabled{opacity:.6;cursor:progress}
+button.primary{background:var(--fiber);border-color:var(--fiber);color:var(--fiber-ink);font-weight:700}
+button.primary:hover{filter:brightness(1.06)}
+button.ghost{background:transparent;border-color:transparent}
+button.ghost:hover{background:var(--wash);border-color:var(--line)}
+button.danger{color:var(--bad)}
+button.primary.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+button.sm,.btn.sm{padding:5px 10px;font-size:13px}
+.icon{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh;background:linear-gradient(to right,var(--panel) 235px,var(--line) 235px 236px,transparent 236px)}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:9px;padding:2px 8px 18px}
+.brand img{width:32px;height:32px;border-radius:8px}
+.brand b{font-size:18px;font-weight:800;letter-spacing:-.3px}
+.tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.6px;padding:2px 6px;border-radius:5px;background:var(--aqua);color:#04262b;line-height:1.4}
+.danger-zone{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+ul.dl{margin:4px 0 10px;padding-left:18px}ul.dl li{margin:2px 0}
+.planrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.9fr) minmax(0,1.2fr) auto;gap:10px;align-items:end}
+.planrow .rm{margin-bottom:14px;padding:8px}
+@media (max-width:520px){.planrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;border-bottom:1px solid var(--line);padding-bottom:4px;margin-bottom:10px}.planrow .field:first-child{grid-column:1/-1}}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:600;border:0;background:none;width:100%;text-align:left}
+.nav:hover{background:var(--wash);color:var(--text);border:0}
+.nav.on{background:var(--fiber);color:var(--fiber-ink)}
+.nav .count{margin-left:auto;font-size:11px;background:var(--warn);color:#241600;border-radius:99px;padding:0 7px;font-weight:700}
+.nav.on .count{background:var(--fiber-ink);color:var(--fiber)}
+.side .grow{flex:1}
+.side .foot{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;display:flex;flex-direction:column;gap:2px}
+.who{display:flex;align-items:center;gap:9px;padding:8px 11px;color:var(--muted);font-size:13px;min-width:0}
+.who span:last-child{overflow:hidden;text-overflow:ellipsis}
+.who .av{width:28px;height:28px;border-radius:50%;background:var(--panel-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text);text-transform:uppercase;flex:none}
+.main{padding:22px 28px 60px;min-width:0;max-width:1400px}
+.top{display:none}
+.scrim{display:none}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.head .sub{font-size:13px;color:var(--muted);margin-top:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.stat .lbl{font-size:12.5px;color:var(--muted);font-weight:600}
+.stat .val{font-size:26px;font-weight:800;letter-spacing:-.5px;margin:4px 0 2px;line-height:1.25;overflow-wrap:anywhere}
+.stat .note{font-size:12px;color:var(--muted)}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;line-height:1.5}
+.pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-bad{color:var(--bad)}.c-muted{color:var(--muted)}.c-aqua{color:var(--aqua)}.c-fiber{color:var(--fiber)}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:600;color:var(--muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr.link{cursor:pointer}
+tbody tr.link:hover td{background:var(--wash)}
+td.r,th.r{text-align:right}
+.tablewrap{overflow-x:auto;margin:0 -6px}
+.shopname{font-weight:700}
+.addr{font-size:12px;color:var(--aqua);text-decoration:none}
+.addr:hover{text-decoration:underline}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{padding:6px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted);border:1px solid transparent;background:none}
+.tab.on{background:var(--panel-2);color:var(--text);border-color:var(--line)}
+.tab .n{opacity:.7;margin-left:3px}
+.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.toolbar input[type=search]{width:220px}
+.toolbar select{width:auto}
+.toolbar label{display:flex;align-items:center;gap:6px}
+.empty{padding:36px 12px;text-align:center;color:var(--muted)}
+.bar-track{height:8px;border-radius:99px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden}
+.bar-fill{height:100%;border-radius:99px}
+.meter{display:grid;grid-template-columns:70px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:13px;margin:8px 0}
+.meter .r{text-align:right}
+.list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.list-row:first-of-type{border-top:0;padding-top:0}
+.kv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 14px;font-size:13.5px;margin:0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:10.5px;font-family:inherit}
+.field{margin-bottom:12px}.field label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.field .hint{font-size:12px;color:var(--muted);margin-top:4px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.suffix{display:flex;align-items:center;gap:6px}.suffix input{flex:1}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-top:4px}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
+.switch input{width:auto;accent-color:var(--fiber);transform:scale(1.25)}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);padding:22px;width:min(480px,94vw);max-height:92vh;overflow:auto;box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(4,12,20,.6)}
+dialog h2{font-size:17px}
+.btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.key{font:700 17px ui-monospace,Consolas,monospace;background:var(--panel-2);border:1px dashed var(--fiber);border-radius:10px;padding:12px;word-break:break-all;margin:10px 0;letter-spacing:.5px}
+.qr{background:#fff;border-radius:12px;padding:8px;width:196px;height:196px;margin:10px auto}
+.qr svg{width:100%;height:100%;display:block}
+.toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:min(380px,calc(100vw - 36px))}
+.toast{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:10px;padding:10px 14px;box-shadow:var(--shadow);font-weight:600;animation:in .2s ease-out;overflow-wrap:anywhere}
+.toast.bad{border-left-color:var(--bad)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.sk{background:linear-gradient(90deg,var(--panel) 25%,var(--panel-2) 50%,var(--panel) 75%);background-size:300% 100%;animation:sk 1.4s infinite;border-radius:14px;border:1px solid var(--line)}
+@keyframes sk{to{background-position:-100% 0}}
+.login{max-width:390px;margin:9vh auto;padding:0 16px}
+.login .card{padding:26px 26px 22px}
+.login .logo{display:block;width:190px;max-width:75%;margin:0 auto 4px;mix-blend-mode:multiply}
+.logo-dark{display:none}
+[data-theme=dark] .login .logo-light{display:none}
+[data-theme=dark] .logo-dark{display:flex;justify-content:center;align-items:center;gap:10px;margin-bottom:4px}
+.code-in{font:700 22px ui-monospace,Consolas,monospace;letter-spacing:8px;text-align:center}
+.loginbar{display:flex;justify-content:center;gap:6px;margin-top:14px}
+.backlink{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;margin-bottom:8px}
+.backlink:hover{color:var(--text)}
+.mt{margin-top:14px}
+.iconlink{display:inline-flex;padding:4px;border-radius:7px;color:var(--aqua)}
+.iconlink:hover{background:var(--wash)}
+@media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g21{grid-template-columns:minmax(0,1fr)}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){
+ .app{grid-template-columns:minmax(0,1fr);background:none}
+ .side{position:fixed;left:0;top:0;bottom:0;width:250px;z-index:40;transform:translateX(-105%);transition:transform .2s;box-shadow:var(--shadow);visibility:hidden}
+ .app.open .side{transform:none;visibility:visible}
+ .app.open .scrim{display:block}
+ .scrim{position:fixed;inset:0;background:rgba(4,12,20,.5);z-index:30}
+ .top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+ .top img{width:26px;height:26px;border-radius:6px}
+ .main{padding:16px 14px 50px}
+ .g2,.g3{grid-template-columns:minmax(0,1fr)}
+ .row2{grid-template-columns:1fr}
+ .kv{grid-template-columns:110px minmax(0,1fr)}
+ .toolbar input[type=search]{width:100%}
+ .hide-sm{display:none}
+ .only-sm{display:block!important}
+}
+@media (max-width:520px){.g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stat .val{font-size:20px}.card{padding:14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"><form method="dialog" id="dlgForm" novalidate></form></dialog>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{/* private mode */}}};
+const base = location.hostname.replace(/^admin\./, '');
+const METHODS = ['bKash', 'Nagad', 'Rocket', 'Bank', 'Cash', 'Other'];
+const ICONS = {
+ dash:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+ shop:'<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/>',
+ cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9v.01M18 15v.01"/>',
+ tag:'<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+ server:'<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5v.01M7 16.5v.01"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+ lang:'<path d="M4 5h8M8 3v2M5.5 11c1.5-1.5 3-4 3.5-6M6 8c1 1.5 2.5 3 4.5 4"/><path d="M12 21l4.5-10L21 21M13.5 18h6"/>',
+ out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ back:'<path d="M15 18l-6-6 6-6"/>',
+ menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+ down:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+ file:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14h6M9 17h4"/>',
+ pause:'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+ play:'<path d="M7 5l12 7-12 7z"/>',
+ edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
+ key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M17 6l3 3M15 8l2 2"/>',
+ refresh:'<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
+ sms:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+ inbox:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/>',
+ x:'<path d="M18 6L6 18M6 6l12 12"/>',
+ trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+ phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+};
+const ic = n => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+
+/* ---------- language ---------- */
+const L = {
+ en: {dashboard:'Dashboard',shops:'Shops',payments:'Payments',plans:'Plans',server:'Server',settings:'Settings',signout:'Sign out',theme_dark:'Dark theme',theme_light:'Light theme',theme:'Theme',lang_switch:'বাংলা',
+  new_shop:'New shop',active_shops:'Active shops',due_in:'Due in {n} days',paused:'Paused',this_month:'This month',new_month:'+{n} new this month',expected:'{a} expected',vs_last:'{p} vs last month',same_last:'Same as last month',no_last:'No payments last month',unpaid:'{n} unpaid',
+  income12:'Income, last 12 months',shops_growth:'Shops over 12 months',by_plan:'Shops by plan',upcoming:'Upcoming renewals',none_due:'No renewals in the next 30 days.',days_left:'{n} days left',today:'Ends today',overdue:'{n} days over',
+  backups:'Backups',nightly_copy:'Nightly server copy',no_backup_dir:'Backup folder not found on this server.',never:'Never',
+  disk:'Disk',memory:'Memory',cpu:'CPU',swap:'swap',open_server:'Details',
+  all:'All',active:'Active',due_soon:'Due soon',unpaid_t:'Unpaid',paused_t:'Paused',search_shops:'Search name, address or phone',sort_name:'Name',sort_due:'Paid until',sort_new:'Newest',sort:'Sort',
+  shop:'Shop',plan:'Plan',paid_until:'Paid until',status:'Status',actions:'Actions',no_end:'No end date',payment:'Payment',pause:'Pause',resume:'Resume',
+  st_active:'Active',st_due:'Due soon',st_grace:'Grace period',st_unpaid:'Unpaid · paused',st_paused:'Paused',
+  no_shops:'No shops yet. Create the first one with “New shop”.',no_match:'No shop matches.',
+  back_shops:'Shops',edit:'Edit',users:'Users',branches:'Branches',sales_month:'Sales this month',last_signin:'Last sign-in',last_sale:'Last sale',db_size:'Database',products:'Products',
+  not_set_up:'Owner has not signed in yet',
+  details:'Details',address:'Address',phone:'Owner phone',created:'Created',note:'Notes',save_note:'Save notes',
+  pay_history:'Payments',receipt:'Receipt',no_payments:'No payments yet.',reminders:'SMS reminders',no_reminders:'No reminders sent yet.',
+  from:'From',to:'To',method:'Paid by',any:'Any',all_shops:'All shops',export_xlsx:'Excel',total:'Total',count:'{n} payments',load_more:'Load more',date:'Date',amount:'Amount',period:'Period',
+  plan_name:'Plan name',months:'Months',price:'Price (৳)',trial_days:'Free trial (days)',warn_days:'Warn shop (days before)',grace_days:'Grace after due (days)',save:'Save',cancel:'Cancel',
+  plans_hint:'New prices apply to the next payments; past payments keep their amounts.',subs_rules:'Subscription rules',
+  refresh:'Refresh',uptime:'Up {d}',release:'Version',databases:'All databases',per_shop:'Each shop',nightly:'Nightly copy',kept:'{n} days kept',pre_update:'Copies before updates',
+  twofa:'Two-step sign-in',twofa_on:'On: you sign in with your password and a 6-digit code.',twofa_off:'Off. Turn it on so a stolen password alone cannot open this panel.',turn_on:'Turn on',turn_off:'Turn off',on:'ON',off:'OFF',
+  scan:'Scan this with Google Authenticator (or Microsoft Authenticator, Authy), then type the 6-digit code it shows.',or_key:'Or type this key:',code:'6-digit code',confirm:'Confirm',lost_phone:'Lost your phone? On the server: sudo -u bikripro bikripro admin:2fa-off <name>',
+  sms_title:'Renewal SMS to shop owners',sms_on:'Send renewal reminders',sms_days:'Days before the end',sms_days_hint:'Comma-separated, e.g. 7, 3, 1',sms_hour:'Send after (hour 0–23, Bangladesh time)',
+  gateway:'SMS gateway URL',gateway_hint:'Same as in BikriPro: https://… with {api_key}, {sender_id}, {number}, {message}',api_key:'API key',api_saved:'Saved — leave empty to keep',sender:'Sender ID',num_fmt:'Number format',intl:'8801XXXXXXXXX',local:'01XXXXXXXXX',
+  template:'Message',template_hint:'You can use {shop} {date} {days} {amount} {plan} {address}',preview:'Preview',test_to:'Send a test to',send_test:'Send test',run_now:'Send due reminders now',last_run:'Last daily run: {d}',reminders_off:'Reminders are off. Turn them on and save first.',
+  appearance:'Appearance',language:'Language',
+  username:'Username',password:'Password',signin:'Sign in',signin_sub:'Manage shops and subscriptions',no_admin:'No admin account yet. On the server run: bikripro admin:password <name>',
+  shop_name:'Shop name',first_payment:'First payment (empty = {n}-day free trial)',create_shop:'Create shop',creating:'Creating the database and the HTTPS certificate… up to half a minute.',
+  ready:'{n} is ready',setup_help:'The owner’s sign-in. Give it to the owner (phone or WhatsApp) and ask them to change the password after the first sign-in (their name at the top right → Change password).',shown_once:'Shown only now — not saved anywhere. If it is lost, make a new one from the shop page (Reset owner password).',copy:'Copy',login_user:'Username',login_pw:'Password',login_pin:'Security PIN',copied:'Copied',done:'Done',
+  record_payment:'Record payment',payment_date:'Payment date',note_tx:'Note (transaction ID etc.)',until_change:'Paid until: {a} → {b}',reopens:'The shop starts working again when you save.',save_payment:'Save payment',
+  pause_q:'Pause {n}?',resume_q:'Resume {n}?',pause_txt:'Everyone in this shop is signed out until you resume it. Their data stays safe.',resume_txt:'The shop can sign in and work again now.',resume_unpaid:'Its paid-until date has passed: without a payment it pauses itself again tonight. Record the payment instead.',
+  edit_shop:'Edit shop',fix_date:'Paid until (fix a mistake)',lifetime:'No end date (always on)',lifetime_hint:'Never paused for payment and no renewal SMS. Payments are still recorded.',always_on:'Always on',lifetime_pay:'This shop has no end date: the payment is recorded, the date stays empty.',err_until:'Choose the paid-until date, or tick “No end date”',
+  err_name:'Enter the shop name',err_addr:'Address: lower-case English letters, digits and dashes',err_amount:'Enter the amount received',err_first:'First payment: a number, or leave it empty',err_days:'Days: whole numbers from 0 to 60',setup_fee:'One-time setup fee (৳)',setup_fee_hint:'Non-refundable, paid with the first plan after the free trial. Shown on the website; 0 = not shown.',err_fee:'Setup fee: a whole number of taka, 0 to 1,000,000',fee_agreed:'Agreed to the {p} setup fee',err_plan:'Each plan needs a name, 1–60 months and a price',err_code:'Enter the 6-digit code',err_phone:'Enter a mobile number',err_login:'Enter your username and password',err_hour:'Send after: an hour from 0 to 23',
+  t_payment:'Payment saved',t_paused:'Shop paused',t_resumed:'Shop resumed',t_saved:'Saved',t_sms:'SMS: {s}',t_sent:'{n} reminder(s) sent',t_none:'No reminders due today',t_2fa_on:'Two-step sign-in is on',t_2fa_off:'Two-step sign-in is off',
+  applinks:'Website app links',applinks_hint:'The download buttons on {d}. Paste a link for each app (a file, Google Drive, Play Store …). Empty = the button does nothing.',app_ios_hint:'Empty = the button shows “Add to Home Screen” steps.',t_links:'App links saved',
+  reset_pw:'Reset owner password',reset_q:'Reset the owner password of {n}?',reset_txt:'Use this when the owner has forgotten the password of the Administrator account. A new password and a new security PIN are made and shown to you once; every device of this shop is signed out.',make_key:'Make new password',reset_ready:'New sign-in for {n}',reset_help:'Send this to the owner (phone or WhatsApp). They sign in at {a} and change the password (their name at the top right → Change password).',last_reset:'Password reset',reset_by:'by {u}',
+  danger:'Delete this shop',danger_txt:'Removes the shop for good: its database, its address and its sign-ins. Payments stay in your income history.',delete_shop:'Delete shop',del_title:'Delete {n} for good?',del_gone:'These are removed:',del_g1:'The shop’s database: products, sales, customers, users — everything',del_g2:'The address {a} (it will show “not found”)',del_g3:'Renewal SMS records',del_kept:'These are kept:',del_k1:'Its payments and receipts in your income history (marked “deleted”)',del_k2:'A last copy on the server for 7 days, in case of a mistake',del_k3:'Backup files the owner downloaded from the shop (Settings → Backup)',del_type:'Type {a} to confirm',del_pw:'Your admin password',del_code:'6-digit code from your authenticator app',del_btn:'Delete for good',deleting:'Making a last copy and deleting… this can take a minute.',err_type:'Type the shop address exactly',err_pw:'Enter your password',t_deleted:'{n} was deleted',deleted_tag:'deleted',
+  provider:'SMS company',prov_ocs:'OneCodeSoft (Bulk SMS API v3)',prov_url:'Other company (my own GET link)',ocs_base:'OneCodeSoft base URL',ocs_base_hint:'From your OneCodeSoft dashboard › API, e.g. https://sms.ocs-api.top/api',ocs_sender_hint:'Optional: empty = OneCodeSoft picks your approved Sender ID',ocs_numbers:'Numbers are sent as 8801XXXXXXXXX, as OneCodeSoft needs.',check_balance:'Check balance',balance_is:'Balance: ৳{b}{n}',balance_sms:' · about {n} SMS',err_ocs_base:'Enter the OneCodeSoft base URL (https://…)',
+  never_expire:'Never expire (no end date)',never_short:'Never expire',payment_opt:'Payment received (optional)',add_plan:'Add plan',remove_plan:'Remove plan',err_one_plan:'Keep at least one plan',new_plan_hint:'New plans appear on the website and in the shop forms after you save.',
+  trials:'Trial requests',trials_sub:'Free-trial requests from the {d} website',st_new:'New',st_done:'Shop opened',st_dismissed:'Dismissed',dismiss:'Dismiss',restore:'Restore',requested:'Requested',contact:'Contact',call:'Call',whatsapp:'WhatsApp',addr_taken:'This address is already a shop — choose another when you open it.',no_trials:'No requests here. Visitors send them from the free-trial form on {d}.',t_dismissed:'Request dismissed',t_restored:'Request moved back to New',
+  no_net:'Could not reach the server. Check the internet connection.',no_answer:'The server did not answer. Try again.',just_now:'just now',
+ },
+ bn: {dashboard:'ড্যাশবোর্ড',shops:'দোকান',payments:'পেমেন্ট',plans:'প্ল্যান',server:'সার্ভার',settings:'সেটিংস',signout:'সাইন আউট',theme_dark:'ডার্ক থিম',theme_light:'লাইট থিম',theme:'থিম',lang_switch:'English',
+  new_shop:'নতুন দোকান',active_shops:'চালু দোকান',due_in:'{n} দিনে মেয়াদ শেষ',paused:'বন্ধ',this_month:'এই মাসে',new_month:'এই মাসে +{n} নতুন',expected:'{a} আসার কথা',vs_last:'গত মাসের চেয়ে {p}',same_last:'গত মাসের সমান',no_last:'গত মাসে পেমেন্ট নেই',unpaid:'{n}টি বকেয়া',
+  income12:'আয়, গত ১২ মাস',shops_growth:'১২ মাসে দোকান',by_plan:'প্ল্যান অনুযায়ী দোকান',upcoming:'আসন্ন রিনিউ',none_due:'আগামী ৩০ দিনে কোনো রিনিউ নেই।',days_left:'{n} দিন বাকি',today:'আজ শেষ',overdue:'{n} দিন পার',
+  backups:'ব্যাকআপ',nightly_copy:'রাতের সার্ভার কপি',no_backup_dir:'এই সার্ভারে ব্যাকআপ ফোল্ডার পাওয়া যায়নি।',never:'কখনো না',
+  disk:'ডিস্ক',memory:'মেমরি',cpu:'CPU',swap:'swap',open_server:'বিস্তারিত',
+  all:'সব',active:'চালু',due_soon:'শিগগির শেষ',unpaid_t:'বকেয়া',paused_t:'বন্ধ',search_shops:'নাম, ঠিকানা বা ফোন খুঁজুন',sort_name:'নাম',sort_due:'মেয়াদ',sort_new:'নতুন আগে',sort:'সাজান',
+  shop:'দোকান',plan:'প্ল্যান',paid_until:'মেয়াদ',status:'অবস্থা',actions:'কাজ',no_end:'সীমা নেই',payment:'পেমেন্ট',pause:'বন্ধ',resume:'চালু',
+  st_active:'চালু',st_due:'শিগগির শেষ',st_grace:'বাড়তি সময়',st_unpaid:'বকেয়া · বন্ধ',st_paused:'বন্ধ',
+  no_shops:'এখনো কোনো দোকান নেই। “নতুন দোকান” দিয়ে প্রথমটি খুলুন।',no_match:'কোনো দোকান মেলেনি।',
+  back_shops:'দোকান',edit:'সম্পাদনা',users:'ব্যবহারকারী',branches:'শাখা',sales_month:'এই মাসের বিক্রি',last_signin:'শেষ লগইন',last_sale:'শেষ বিক্রি',db_size:'ডেটাবেস',products:'পণ্য',
+  not_set_up:'মালিক এখনো লগইন করেননি',
+  details:'বিস্তারিত',address:'ঠিকানা',phone:'মালিকের ফোন',created:'খোলা হয়েছে',note:'নোট',save_note:'নোট সেভ',
+  pay_history:'পেমেন্ট',receipt:'রসিদ',no_payments:'এখনো পেমেন্ট নেই।',reminders:'SMS রিমাইন্ডার',no_reminders:'এখনো কোনো রিমাইন্ডার যায়নি।',
+  from:'থেকে',to:'পর্যন্ত',method:'মাধ্যম',any:'সব',all_shops:'সব দোকান',export_xlsx:'Excel',total:'মোট',count:'{n}টি পেমেন্ট',load_more:'আরও দেখুন',date:'তারিখ',amount:'টাকা',period:'সময়কাল',
+  plan_name:'প্ল্যানের নাম',months:'মাস',price:'দাম (৳)',trial_days:'ফ্রি ট্রায়াল (দিন)',warn_days:'আগে সতর্ক করা (দিন)',grace_days:'মেয়াদের পর বাড়তি (দিন)',save:'সেভ',cancel:'বাতিল',
+  plans_hint:'নতুন দাম পরের পেমেন্ট থেকে প্রযোজ্য; আগের পেমেন্ট আগের মতোই থাকে।',subs_rules:'সাবস্ক্রিপশনের নিয়ম',
+  refresh:'রিফ্রেশ',uptime:'চালু আছে {d}',release:'ভার্সন',databases:'সব ডেটাবেস',per_shop:'প্রতিটি দোকান',nightly:'রাতের কপি',kept:'{n} দিনের রাখা',pre_update:'আপডেটের আগের কপি',
+  twofa:'দুই ধাপের লগইন',twofa_on:'চালু: পাসওয়ার্ডের সাথে ৬ অঙ্কের কোড লাগে।',twofa_off:'বন্ধ। চালু করুন, যাতে শুধু পাসওয়ার্ড চুরি হলে কেউ ঢুকতে না পারে।',turn_on:'চালু করুন',turn_off:'বন্ধ করুন',on:'চালু',off:'বন্ধ',
+  scan:'Google Authenticator (বা Microsoft Authenticator, Authy) দিয়ে এটি স্ক্যান করুন, তারপর অ্যাপের ৬ অঙ্কের কোড লিখুন।',or_key:'অথবা এই key লিখুন:',code:'৬ অঙ্কের কোড',confirm:'নিশ্চিত করুন',lost_phone:'ফোন হারালে সার্ভারে: sudo -u bikripro bikripro admin:2fa-off <name>',
+  sms_title:'দোকান মালিককে রিনিউয়ের SMS',sms_on:'রিনিউ রিমাইন্ডার পাঠান',sms_days:'মেয়াদ শেষের কত দিন আগে',sms_days_hint:'কমা দিয়ে, যেমন 7, 3, 1',sms_hour:'কখন পাঠাবে (ঘণ্টা ০–২৩, বাংলাদেশ সময়)',
+  gateway:'SMS gateway URL',gateway_hint:'BikriPro-র মতোই: https://… সাথে {api_key}, {sender_id}, {number}, {message}',api_key:'API key',api_saved:'সেভ করা আছে — রাখতে ফাঁকা রাখুন',sender:'Sender ID',num_fmt:'নম্বরের ধরন',intl:'8801XXXXXXXXX',local:'01XXXXXXXXX',
+  template:'বার্তা',template_hint:'ব্যবহার করা যায়: {shop} {date} {days} {amount} {plan} {address}',preview:'নমুনা',test_to:'টেস্ট পাঠান এই নম্বরে',send_test:'টেস্ট পাঠান',run_now:'আজকের রিমাইন্ডার এখনই পাঠান',last_run:'শেষ দৈনিক চালানো: {d}',reminders_off:'রিমাইন্ডার বন্ধ আছে। আগে চালু করে সেভ করুন।',
+  appearance:'দেখতে কেমন',language:'ভাষা',
+  username:'ইউজারনেম',password:'পাসওয়ার্ড',signin:'সাইন ইন',signin_sub:'দোকান আর সাবস্ক্রিপশন পরিচালনা',no_admin:'এখনো কোনো admin নেই। সার্ভারে চালান: bikripro admin:password <name>',
+  shop_name:'দোকানের নাম',first_payment:'প্রথম পেমেন্ট (ফাঁকা = {n} দিনের ফ্রি ট্রায়াল)',create_shop:'দোকান খুলুন',creating:'ডেটাবেস আর HTTPS সার্টিফিকেট তৈরি হচ্ছে… সর্বোচ্চ আধা মিনিট।',
+  ready:'{n} তৈরি',setup_help:'মালিকের লগইন। মালিককে দিন (ফোন বা WhatsApp) আর প্রথম লগইনের পর পাসওয়ার্ড বদলাতে বলুন (উপরে ডানে নিজের নাম → Change password)।',shown_once:'শুধু এখনই দেখাচ্ছে — কোথাও সেভ থাকে না। হারালে দোকানের পাতা থেকে নতুন বানান (মালিকের পাসওয়ার্ড রিসেট)।',copy:'কপি',login_user:'ইউজারনেম',login_pw:'পাসওয়ার্ড',login_pin:'সিকিউরিটি পিন',copied:'কপি হয়েছে',done:'ঠিক আছে',
+  record_payment:'পেমেন্ট নিন',payment_date:'পেমেন্টের তারিখ',note_tx:'নোট (ট্রানজেকশন আইডি ইত্যাদি)',until_change:'মেয়াদ: {a} → {b}',reopens:'সেভ করলেই দোকান আবার চালু হবে।',save_payment:'পেমেন্ট সেভ',
+  pause_q:'{n} বন্ধ করবেন?',resume_q:'{n} চালু করবেন?',pause_txt:'চালু না করা পর্যন্ত এই দোকানের সবাই সাইন আউট থাকবে। Data নিরাপদ থাকবে।',resume_txt:'দোকান এখনই আবার সাইন ইন করে কাজ করতে পারবে।',resume_unpaid:'মেয়াদ পার হয়ে গেছে: পেমেন্ট ছাড়া আজ রাতে আবার বন্ধ হবে। বরং পেমেন্ট নিন।',
+  edit_shop:'দোকান সম্পাদনা',fix_date:'মেয়াদ (ভুল ঠিক করতে)',lifetime:'মেয়াদ নেই (সবসময় চালু)',lifetime_hint:'পেমেন্টের জন্য কখনো বন্ধ হবে না, রিনিউয়ের SMS-ও যাবে না। পেমেন্ট নিলে হিসাব থাকবে।',always_on:'সবসময় চালু',lifetime_pay:'এই দোকানের মেয়াদ নেই: পেমেন্টের হিসাব থাকবে, তারিখ ফাঁকাই থাকবে।',err_until:'মেয়াদের তারিখ দিন, নয়তো “মেয়াদ নেই” টিক দিন',
+  err_name:'দোকানের নাম দিন',err_addr:'ঠিকানা: ছোট হাতের ইংরেজি অক্ষর, সংখ্যা আর ড্যাশ',err_amount:'পাওয়া টাকার পরিমাণ দিন',err_first:'প্রথম পেমেন্ট: সংখ্যা, নয়তো ফাঁকা রাখুন',err_days:'দিন: ০ থেকে ৬০-এর পূর্ণ সংখ্যা',setup_fee:'এককালীন সেটআপ ফি (৳)',setup_fee_hint:'ফেরতযোগ্য নয়, ফ্রি ট্রায়ালের পর প্রথম প্ল্যানের সাথে দিতে হয়। ওয়েবসাইটে দেখায়; ০ দিলে দেখাবে না।',err_fee:'সেটআপ ফি: ০ থেকে ১০,০০,০০০ টাকার পূর্ণ সংখ্যা',fee_agreed:'{p} সেটআপ ফি-তে রাজি',err_plan:'প্রতিটি প্ল্যানে নাম, ১–৬০ মাস আর দাম লাগবে',err_code:'৬ অঙ্কের কোড দিন',err_phone:'মোবাইল নম্বর দিন',err_login:'ইউজারনেম আর পাসওয়ার্ড দিন',err_hour:'কখন পাঠাবে: ০ থেকে ২৩-এর মধ্যে ঘণ্টা',
+  t_payment:'পেমেন্ট সেভ হয়েছে',t_paused:'দোকান বন্ধ হয়েছে',t_resumed:'দোকান চালু হয়েছে',t_saved:'সেভ হয়েছে',t_sms:'SMS: {s}',t_sent:'{n}টি রিমাইন্ডার গেছে',t_none:'আজ কোনো রিমাইন্ডার নেই',t_2fa_on:'দুই ধাপের লগইন চালু হয়েছে',t_2fa_off:'দুই ধাপের লগইন বন্ধ হয়েছে',
+  applinks:'ওয়েবসাইটের অ্যাপ লিংক',applinks_hint:'{d}-এর ডাউনলোড বাটন। প্রতিটা অ্যাপের লিংক দিন (ফাইল, Google Drive, Play Store …)। ফাঁকা থাকলে বাটনে চাপলে কিছু হবে না।',app_ios_hint:'ফাঁকা থাকলে বাটনে “Add to Home Screen” নির্দেশনা দেখাবে।',t_links:'অ্যাপ লিংক সেভ হয়েছে',
+  reset_pw:'মালিকের পাসওয়ার্ড রিসেট',reset_q:'{n}-এর মালিকের পাসওয়ার্ড রিসেট করবেন?',reset_txt:'মালিক Administrator অ্যাকাউন্টের পাসওয়ার্ড ভুলে গেলে এটা ব্যবহার করুন। নতুন পাসওয়ার্ড আর নতুন সিকিউরিটি পিন একবারই আপনাকে দেখানো হবে; দোকানের সব ডিভাইস থেকে সাইন আউট হয়ে যাবে।',make_key:'নতুন পাসওয়ার্ড বানান',reset_ready:'{n}-এর নতুন লগইন',reset_help:'এটা মালিককে পাঠান (ফোন বা WhatsApp)। তিনি {a}-এ লগইন করে পাসওয়ার্ড বদলে নেবেন (উপরে ডানে নিজের নাম → Change password)।',last_reset:'পাসওয়ার্ড রিসেট',reset_by:'{u} করেছেন',
+  danger:'এই দোকান মুছে ফেলুন',danger_txt:'দোকানটি স্থায়ীভাবে মুছে যাবে: ডেটাবেস, ঠিকানা আর লগইন। পেমেন্টের হিসাব আয়ের তালিকায় থাকবে।',delete_shop:'দোকান মুছুন',del_title:'{n} স্থায়ীভাবে মুছবেন?',del_gone:'যা মুছে যাবে:',del_g1:'দোকানের ডেটাবেস: পণ্য, বিক্রি, কাস্টমার, ইউজার — সবকিছু',del_g2:'ঠিকানা {a} (খুললে “দোকান নেই” দেখাবে)',del_g3:'রিনিউয়ের SMS-এর রেকর্ড',del_kept:'যা থাকবে:',del_k1:'এর পেমেন্ট আর রসিদ আপনার আয়ের হিসাবে (“মুছে ফেলা” চিহ্ন দিয়ে)',del_k2:'ভুল হলে ফেরত আনার জন্য সার্ভারে ৭ দিনের একটা শেষ কপি',del_k3:'মালিক দোকান থেকে যে ব্যাকআপ ফাইল ডাউনলোড করেছেন',del_type:'নিশ্চিত করতে লিখুন {a}',del_pw:'আপনার admin পাসওয়ার্ড',del_code:'Authenticator অ্যাপের ৬ অঙ্কের কোড',del_btn:'স্থায়ীভাবে মুছুন',deleting:'শেষ কপি রেখে মোছা হচ্ছে… এক মিনিট পর্যন্ত লাগতে পারে।',err_type:'দোকানের ঠিকানাটা হুবহু লিখুন',err_pw:'পাসওয়ার্ড দিন',t_deleted:'{n} মুছে ফেলা হয়েছে',deleted_tag:'মুছে ফেলা',
+  provider:'SMS কোম্পানি',prov_ocs:'OneCodeSoft (Bulk SMS API v3)',prov_url:'অন্য কোম্পানি (নিজের GET লিংক)',ocs_base:'OneCodeSoft base URL',ocs_base_hint:'OneCodeSoft ড্যাশবোর্ড › API থেকে, যেমন https://sms.ocs-api.top/api',ocs_sender_hint:'ঐচ্ছিক: ফাঁকা রাখলে OneCodeSoft আপনার অনুমোদিত Sender ID বেছে নেবে',ocs_numbers:'OneCodeSoft-এর নিয়মে নম্বর যাবে 8801XXXXXXXXX আকারে।',check_balance:'ব্যালান্স দেখুন',balance_is:'ব্যালান্স: ৳{b}{n}',balance_sms:' · প্রায় {n}টি SMS',err_ocs_base:'OneCodeSoft base URL দিন (https://…)',
+  never_expire:'মেয়াদ নেই (কখনো শেষ হবে না)',never_short:'মেয়াদ নেই',payment_opt:'পাওয়া টাকা (ঐচ্ছিক)',add_plan:'প্ল্যান যোগ করুন',remove_plan:'প্ল্যান বাদ দিন',err_one_plan:'অন্তত একটি প্ল্যান রাখুন',new_plan_hint:'সেভ করার পর নতুন প্ল্যান ওয়েবসাইটে আর দোকানের ফর্মে দেখাবে।',
+  trials:'ট্রায়ালের অনুরোধ',trials_sub:'{d} ওয়েবসাইট থেকে আসা ফ্রি ট্রায়ালের অনুরোধ',st_new:'নতুন',st_done:'দোকান খোলা হয়েছে',st_dismissed:'বাদ দেওয়া',dismiss:'বাদ দিন',restore:'ফিরিয়ে আনুন',requested:'অনুরোধের সময়',contact:'যোগাযোগ',call:'কল',whatsapp:'WhatsApp',addr_taken:'এই ঠিকানায় আগেই দোকান আছে — খোলার সময় অন্য ঠিকানা দিন।',no_trials:'এখানে কোনো অনুরোধ নেই। {d}-এর ফ্রি ট্রায়াল ফর্ম থেকে অনুরোধ আসে।',t_dismissed:'অনুরোধ বাদ দেওয়া হয়েছে',t_restored:'অনুরোধ আবার “নতুন”-এ এসেছে',
+  no_net:'সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট দেখুন।',no_answer:'সার্ভার উত্তর দেয়নি। আবার চেষ্টা করুন।',just_now:'এইমাত্র',
+ },
+};
+let lang = store.get('bikripro_admin_lang') === 'bn' ? 'bn' : 'en';
+const t = (k, v = {}) => String(L[lang][k] ?? L.en[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => v[x] ?? m);
+const MON = {en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],bn:['জানু','ফেব্রু','মার্চ','এপ্রি','মে','জুন','জুলাই','আগ','সেপ্টে','অক্টো','নভে','ডিসে']};
+const day = d => { if (!d) return '—'; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return m ? `${dd} ${MON[lang][m - 1]} ${y}` : '—'; };
+const tk = n => '৳' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
+const bytes = n => { n = Number(n || 0); const u = ['B','KB','MB','GB','TB']; let i = 0; while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${u[i]}`; };
+const ago = iso => {
+  if (!iso) return t('never');
+  const s = (Date.now() - Date.parse(iso)) / 1000; if (!isFinite(s)) return '—'; if (s < 90) return t('just_now');
+  const unit = s < 3600 ? [s / 60, 'minute', 'মিনিট'] : s < 129600 ? [s / 3600, 'hour', 'ঘণ্টা'] : [s / 86400, 'day', 'দিন'];
+  const n = Math.round(unit[0]); return lang === 'bn' ? `${n} ${unit[2]} আগে` : `${n} ${unit[1]}${n === 1 ? '' : 's'} ago`;
+};
+const dur = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600); return lang === 'bn' ? `${d} দিন ${h} ঘণ্টা` : `${d}d ${h}h`; };
+const dhakaToday = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
+const dhakaDate = iso => iso ? new Date(Date.parse(iso) + 6 * 3600e3).toISOString().slice(0, 10) : '';
+
+/* ---------- theme ---------- */
+let theme = store.get('bikripro_admin_theme');
+if (theme !== 'dark' && theme !== 'light') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+const applyTheme = () => { document.documentElement.dataset.theme = theme; document.documentElement.lang = lang; };
+applyTheme();
+const setTheme = v => { theme = v; store.set('bikripro_admin_theme', v); applyTheme(); };
+const setLang = v => { lang = v; store.set('bikripro_admin_lang', v); applyTheme(); };
+
+/* ---------- API ---------- */
+async function api(action, data = {}) {
+  let r;
+  try { r = await fetch('/admin/api', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-BikriPro-Admin': '1'}, body: JSON.stringify({action, ...data})}); }
+  catch { throw new Error(t('no_net')); }
+  let j; try { j = await r.json(); } catch { throw new Error(t('no_answer')); }
+  if (j.auth) { me = null; ov = null; showLogin(); throw Object.assign(new Error(j.error), {silent: true}); }
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Failed'), {need_code: j.need_code});
+  return j.data;
+}
+function toast(msg, bad = false) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (bad ? ' bad' : ''); el.textContent = msg;
+  $('#toasts').append(el); setTimeout(() => el.remove(), bad ? 6500 : 3200);
+}
+const fail = e => { if (!e?.silent) toast(e?.message || String(e), true); };
+const busy = async (btn, fn) => { if (btn) btn.disabled = true; try { return await fn(); } finally { if (btn) btn.disabled = false; } };
+
+/* ---------- state + routing ---------- */
+let me = null, ov = null, hasAdmin = true;
+const route = () => { const h = location.hash.replace(/^#\/?/, '').split('/'); return {page: h[0] || 'dashboard', arg: decodeURIComponent(h[1] || '')}; };
+window.addEventListener('hashchange', () => { if ($('#dlg').open) $('#dlg').close(); render(); });
+let lastW = innerWidth, rt;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (Math.abs(innerWidth - lastW) > 60 && route().page === 'dashboard' && me && !$('#dlg').open) { lastW = innerWidth; render(); } }, 250); });
+
+function shell() {
+  const r = route(), due = ov ? ov.totals.due_soon : 0;
+  const nav = (page, icon, label, extra = '') => `<a class="nav ${r.page === page ? 'on' : ''}" href="#/${page}" ${r.page === page ? 'aria-current="page"' : ''}>${ic(icon)}<span>${esc(label)}</span>${extra}</a>`;
+  return `<div class="app" id="app">
+  <div class="scrim" data-close></div>
+  <aside class="side" aria-label="Menu">
+    <div class="brand"><img src="/assets/bikripro-mark.png" alt=""><b>BikriPro</b><span class="tag">ADMIN</span></div>
+    ${nav('dashboard', 'dash', t('dashboard'))}
+    ${nav('shops', 'shop', t('shops'), due ? `<span class="count" title="${esc(t('due_soon'))}">${due}</span>` : '')}
+    ${nav('trials', 'inbox', t('trials'), ov?.trials_new ? `<span class="count" title="${esc(t('st_new'))}">${ov.trials_new}</span>` : '')}
+    ${nav('payments', 'cash', t('payments'))}
+    ${nav('plans', 'tag', t('plans'))}
+    ${nav('server', 'server', t('server'))}
+    ${nav('settings', 'gear', t('settings'))}
+    <div class="grow"></div>
+    <div class="foot">
+      <button type="button" class="nav" data-theme-toggle>${ic(theme === 'dark' ? 'sun' : 'moon')}<span>${theme === 'dark' ? t('theme_light') : t('theme_dark')}</span></button>
+      <button type="button" class="nav" data-lang-toggle>${ic('lang')}<span>${t('lang_switch')}</span></button>
+      <div class="who"><span class="av">${esc((me || '?').slice(0, 1))}</span><span>${esc(me || '')}</span></div>
+      <button type="button" class="nav" data-logout>${ic('out')}<span>${t('signout')}</span></button>
+    </div>
+  </aside>
+  <div style="min-width:0">
+    <div class="top"><button type="button" class="ghost" data-menu aria-label="Menu" aria-expanded="false">${ic('menu')}</button><img src="/assets/bikripro-mark.png" alt=""><b style="font-weight:800">BikriPro</b><span class="tag">ADMIN</span></div>
+    <main class="main" id="main">${skeleton()}</main>
+  </div></div>`;
+}
+function bindShell() {
+  $('[data-theme-toggle]').onclick = () => { setTheme(theme === 'dark' ? 'light' : 'dark'); render(); };
+  $('[data-lang-toggle]').onclick = () => { setLang(lang === 'en' ? 'bn' : 'en'); render(); };
+  $('[data-logout]').onclick = async () => { await api('logout').catch(() => {}); me = null; ov = null; showLogin(); };
+  const app = $('#app'), btn = $('[data-menu]');
+  btn.onclick = () => { app.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); };
+  $('[data-close]').onclick = () => { app.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); };
+}
+
+const PAGES = {dashboard: pageDashboard, shops: pageShops, trials: pageTrials, payments: pagePayments, plans: pagePlans, server: pageServer, settings: pageSettings};
+let renderSeq = 0;
+async function render() {
+  if (!me) return;
+  const r = route(), page = r.page === 'shops' && r.arg ? pageShop : PAGES[r.page] || pageDashboard;
+  const seq = ++renderSeq, scroll = window.scrollY, same = render.last === location.hash;
+  render.last = location.hash;
+  $('#root').innerHTML = shell();
+  bindShell();
+  try {
+    if (!ov) { ov = await api('overview'); if (seq !== renderSeq) return; $('#root').innerHTML = shell(); bindShell(); }
+    if (seq !== renderSeq) return;
+    await page(r.arg, seq);
+    if (same) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
+  } catch (e) {
+    if (seq !== renderSeq || e.silent) return;
+    $('#main').innerHTML = `<div class="card empty">${esc(e.message)}<div class="mt"><button type="button" data-retry>${ic('refresh')}${t('refresh')}</button></div></div>`;
+    $('[data-retry]').onclick = () => { ov = null; render(); };
+  }
+}
+const setMain = (seq, html) => { if (seq !== renderSeq) return false; $('#main').innerHTML = html; return true; };
+const skeleton = () => `<div class="sk" style="height:30px;width:220px;margin-bottom:18px;border:0"></div><div class="grid g4">${'<div class="sk" style="height:104px"></div>'.repeat(4)}</div><div class="grid g21 mt"><div class="sk" style="height:250px"></div><div class="sk" style="height:250px"></div></div>`;
+async function reload() { ov = await api('overview'); render(); }
+
+/* ---------- status ---------- */
+function statusOf(s) {
+  const warn = ov?.settings?.warn_days ?? 7;
+  if (s.status !== 'active') return s.pause_reason === 'expired' ? ['c-bad', t('st_unpaid'), 'unpaid'] : ['c-bad', t('st_paused'), 'paused'];
+  if (s.days_left === null || s.days_left === undefined) return ['c-ok', t('st_active'), 'active'];
+  if (s.days_left < 0) return ['c-bad', t('st_grace'), 'due'];
+  if (s.days_left <= warn) return ['c-warn', t('st_due'), 'due'];
+  return ['c-ok', t('st_active'), 'active'];
+}
+const pill = s => { const [c, l] = statusOf(s); return `<span class="pill ${c}">${esc(l)}</span>`; };
+const leftText = n => n === null || n === undefined ? '' : n > 0 ? t('days_left', {n}) : n === 0 ? t('today') : t('overdue', {n: -n});
+const planOf = code => ov?.plans.find(p => p.code === code);
+const planLabel = code => { const p = planOf(code); return p ? `${esc(p.label)} · ${tk(p.price)}` : '<span class="muted">—</span>'; };
+const meter = (label, pct, title = '') => {
+  const v = Math.max(0, Math.min(100, Math.round(Number(pct) || 0))), c = v >= 90 ? 'var(--bad)' : v >= 75 ? 'var(--warn)' : 'var(--ok)';
+  return `<div class="meter" title="${esc(title)}"><span class="muted">${esc(label)}</span><div class="bar-track" role="meter" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(label)}"><div class="bar-fill" style="width:${v}%;background:${c}"></div></div><span class="r">${v}%</span></div>`;
+};
+
+/* ---------- charts (plain SVG) ---------- */
+const niceStep = max => { const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag; };
+const short = v => v >= 1e6 ? +(v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? +(v / 1e3).toFixed(1) + 'k' : String(v);
+// Drawn at the card's real width so the labels stay readable on phones too.
+const chartWidth = share => { const m = $('#main'), w = (m ? m.clientWidth : 1000) - 28; const cols = innerWidth > 1100 ? share : innerWidth > 860 && share < .5 ? .5 : 1; return Math.max(260, Math.round(w * cols - 40)); };
+function barChart(series) {
+  const W = chartWidth(.62), H = 200, P = {l: 44, r: 6, t: 10, b: 24};
+  const max = Math.max(...series.map(s => s.income), 0), step = max ? niceStep(max) : 1000, top = max ? Math.ceil(max / step) * step : 4000;
+  const bw = (W - P.l - P.r) / series.length, ih = H - P.t - P.b;
+  let g = '';
+  for (let v = 0; v <= top + 1e-9; v += (max ? step : 1000)) { const y = P.t + ih * (1 - v / top); g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line)" ${v ? 'stroke-dasharray="3 4"' : ''}/><text x="${P.l - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end">${short(v)}</text>`; }
+  series.forEach((s, i) => {
+    const h = ih * (s.income / top), x = P.l + i * bw + bw * 0.18, w = bw * 0.64, last = i === series.length - 1, [yy, mm] = s.month.split('-').map(Number);
+    if (s.income > 0) g += `<rect x="${x.toFixed(1)}" y="${(H - P.b - Math.max(h, 2)).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(h, 2).toFixed(1)}" rx="4" fill="${last ? 'var(--fiber)' : 'var(--aqua)'}" opacity="${last ? 1 : .85}"><title>${MON[lang][mm - 1]} ${yy}: ${tk(s.income)} · ${s.payments}</title></rect>`;
+    if (bw >= 44 || i % 2 === (series.length - 1) % 2) g += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 7}" text-anchor="middle">${MON[lang][mm - 1]}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('income12'))}">${g}</svg>`;
+}
+function lineChart(series) {
+  const W = chartWidth(.33), H = 150, P = {l: 28, r: 10, t: 12, b: 22};
+  const max = Math.max(...series.map(s => s.shops), 0), top = Math.max(2, Math.ceil(max * 1.2));
+  const pts = series.map((s, i) => [P.l + i * (W - P.l - P.r) / Math.max(series.length - 1, 1), P.t + (H - P.t - P.b) * (1 - s.shops / top)]);
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join('');
+  const last = pts[pts.length - 1], [y0, m0] = series[0].month.split('-').map(Number), [y1, m1] = series[series.length - 1].month.split('-').map(Number);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t('shops_growth'))}">
+   <line x1="${P.l}" x2="${W - P.r}" y1="${H - P.b}" y2="${H - P.b}" stroke="var(--line)"/><line x1="${P.l}" x2="${W - P.r}" y1="${P.t}" y2="${P.t}" stroke="var(--line)" stroke-dasharray="3 4"/>
+   <text x="${P.l - 6}" y="${P.t + 4}" text-anchor="end">${top}</text><text x="${P.l - 6}" y="${H - P.b + 4}" text-anchor="end">0</text>
+   <path d="${path}L${last[0].toFixed(1)},${H - P.b}L${pts[0][0].toFixed(1)},${H - P.b}Z" fill="var(--aqua)" opacity=".13"/>
+   <path d="${path}" fill="none" stroke="var(--aqua)" stroke-width="2.4" stroke-linejoin="round"/>
+   <circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4" fill="var(--fiber)"><title>${series[series.length - 1].shops}</title></circle>
+   <text x="${P.l}" y="${H - 5}">${MON[lang][m0 - 1]} ${y0}</text><text x="${W - P.r}" y="${H - 5}" text-anchor="end">${MON[lang][m1 - 1]} ${y1}</text></svg>`;
+}
+
+/* ---------- Dashboard ---------- */
+async function pageDashboard(_, seq) {
+  const T = ov.totals, s = ov.series || [], warn = ov.settings.warn_days ?? 7;
+  const diff = T.last_month_received ? Math.round((T.month_received - T.last_month_received) / T.last_month_received * 100) : null;
+  const vs = diff === null ? `<span class="muted">${t('no_last')}</span>` : diff === 0 ? t('same_last') : `<span class="${diff > 0 ? 'up' : 'down'}">${t('vs_last', {p: (diff > 0 ? '+' : '') + diff + '%'})}</span>`;
+  const unpaid = ov.shops.filter(x => x.status !== 'active' && x.pause_reason === 'expired').length;
+  const upcoming = ov.shops.filter(x => x.status === 'active' && x.days_left !== null && x.days_left <= 30).sort((a, b) => a.days_left - b.days_left).slice(0, 7);
+  const planCounts = ov.plans.map(p => ({p, n: ov.shops.filter(x => !x.lifetime && x.plan === p.code).length})).concat(ov.shops.some(x => x.lifetime) ? [{p: {label: '∞ ' + t('never_short'), price: null}, n: ov.shops.filter(x => x.lifetime).length}] : []), pmax = Math.max(1, ...planCounts.map(x => x.n));
+  const B = ov.backups || {}, S = ov.server;
+  if (!setMain(seq, `
+  <div class="head"><div><h1>${t('dashboard')}</h1><div class="sub">${esc(location.hostname)} · ${day(dhakaToday())}</div></div>
+    <div class="actions"><button type="button" class="primary" data-new>${ic('plus')}${t('new_shop')}</button></div></div>
+  <div class="grid g4">
+    <div class="card stat"><div class="lbl">${t('active_shops')}</div><div class="val">${T.active}</div><div class="note">${T.new_this_month ? `<span class="up">${t('new_month', {n: T.new_this_month})}</span>` : '&nbsp;'}</div></div>
+    <div class="card stat"><div class="lbl">${t('due_in', {n: warn})}</div><div class="val c-warn">${T.due_soon}</div><div class="note">${T.due_soon ? t('expected', {a: tk(T.due_amount)}) : '&nbsp;'}</div></div>
+    <div class="card stat"><div class="lbl">${t('paused')}</div><div class="val c-bad">${T.paused}</div><div class="note">${unpaid ? t('unpaid', {n: unpaid}) : '&nbsp;'}</div></div>
+    <div class="card stat"><div class="lbl">${t('this_month')}</div><div class="val c-fiber">${tk(T.month_received)}</div><div class="note">${vs}</div></div>
+  </div>
+  <div class="grid g21 mt">
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2>${t('income12')}</h2><span class="muted small">${tk(s.reduce((a, x) => a + x.income, 0))}</span></div>${s.length ? barChart(s) : ''}</div>
+    <div class="card"><h2>${t('upcoming')}</h2>
+      ${upcoming.length ? upcoming.map(x => { const [c] = statusOf(x); return `<div class="list-row"><a href="#/shops/${encodeURIComponent(x.subdomain)}" style="color:inherit;text-decoration:none;min-width:0"><div class="shopname" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name)}</div><div class="small ${c}">${day(x.paid_until)} · ${leftText(x.days_left)}</div></a><button type="button" class="sm" data-pay="${esc(x.subdomain)}">${t('payment')}</button></div>`; }).join('') : `<div class="empty" style="padding:24px 8px">${t('none_due')}</div>`}
+    </div>
+  </div>
+  <div class="grid g3 mt">
+    <div class="card"><h2>${t('shops_growth')}</h2>${s.length ? lineChart(s) : ''}</div>
+    <div class="card"><h2>${t('by_plan')}</h2>${planCounts.map(x => `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:13px;gap:8px"><span>${esc(x.p.label)}${x.p.price === null ? '' : ` <span class="muted">· ${tk(x.p.price)}</span>`}</span><b>${x.n}</b></div><div class="bar-track" style="margin-top:5px"><div class="bar-fill" style="width:${x.n / pmax * 100}%;background:var(--aqua)"></div></div></div>`).join('')}</div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>${t('server')}</h2><a class="small" href="#/server">${t('open_server')}</a></div>
+      ${S ? (S.disk ? meter(t('disk'), S.disk.used_percent, `${bytes(S.disk.total - S.disk.free)} / ${bytes(S.disk.total)}`) : '') + meter(t('memory'), S.memory.used_percent, `${bytes(S.memory.total - S.memory.available)} / ${bytes(S.memory.total)}`) + meter(t('cpu'), S.cpu_percent, S.load.join(' · ')) : '<div class="muted">—</div>'}
+      <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px;font-size:13px;display:grid;gap:3px">
+       ${B.available ? `<div><span class="${B.latest ? 'c-ok' : 'c-warn'}">●</span> ${t('nightly_copy')}: ${B.latest ? day(B.latest) : t('never')}</div>` : `<div><span class="c-muted">●</span> ${t('no_backup_dir')}</div>`}
+      </div></div>
+  </div>`)) return;
+  $('[data-new]').onclick = newShop;
+  document.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => payDialog(b.dataset.pay));
+}
+
+/* ---------- Shops ---------- */
+const shopsView = {tab: 'all', q: '', sort: 'name'};
+async function pageShops(_, seq) {
+  const tabs = [['all', t('all')], ['active', t('active')], ['due', t('due_soon')], ['unpaid', t('unpaid_t')], ['paused', t('paused_t')]];
+  const kindOf = s => statusOf(s)[2];
+  const count = k => k === 'all' ? ov.shops.length : ov.shops.filter(s => kindOf(s) === k).length;
+  const draw = () => {
+    const q = shopsView.q.trim().toLowerCase();
+    const list = ov.shops.filter(s => (shopsView.tab === 'all' || kindOf(s) === shopsView.tab) && (!q || s.name.toLowerCase().includes(q) || s.subdomain.includes(q) || (s.phone || '').includes(q)))
+      .sort(shopsView.sort === 'due' ? (a, b) => String(a.paid_until || '9999').localeCompare(String(b.paid_until || '9999')) : shopsView.sort === 'new' ? (a, b) => String(b.created_at).localeCompare(String(a.created_at)) : (a, b) => a.name.localeCompare(b.name));
+    $('#shopTable').innerHTML = list.length ? `<div class="tablewrap"><table><thead><tr><th>${t('shop')}</th><th class="hide-sm">${t('plan')}</th><th>${t('paid_until')}</th><th>${t('status')}</th><th class="r">${t('actions')}</th></tr></thead><tbody>
+      ${list.map(s => { const [c] = statusOf(s); return `<tr class="link" data-open="${esc(s.subdomain)}"><td><div class="shopname">${esc(s.name)}</div><a class="addr" href="https://${esc(s.subdomain)}.${esc(base)}" target="_blank" rel="noopener" data-stop>${esc(s.subdomain)}.${esc(base)}</a></td>
+        <td class="hide-sm">${shopPlan(s)}</td>
+        <td class="nowrap">${s.lifetime ? `<span class="c-aqua">∞ ${t('always_on')}</span>` : s.paid_until ? day(s.paid_until) : `<span class="muted">${t('no_end')}</span>`}${s.days_left !== null && s.days_left !== undefined ? `<div class="small ${c === 'c-ok' || s.status !== 'active' ? 'muted' : c}">${leftText(s.days_left)}</div>` : ''}</td>
+        <td>${pill(s)}</td>
+        <td class="r nowrap"><button type="button" class="sm" data-pay="${esc(s.subdomain)}">${t('payment')}</button> ${s.status === 'active' ? `<button type="button" class="sm" data-pause="${esc(s.subdomain)}">${t('pause')}</button>` : `<button type="button" class="sm" data-resume="${esc(s.subdomain)}">${t('resume')}</button>`}</td></tr>`; }).join('')}
+      </tbody></table></div>` : `<div class="empty">${ov.shops.length ? t('no_match') : t('no_shops')}</div>`;
+    document.querySelectorAll('[data-open]').forEach(r => r.onclick = e => { if (!e.target.closest('button,[data-stop]')) location.hash = '#/shops/' + encodeURIComponent(r.dataset.open); });
+    document.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => payDialog(b.dataset.pay));
+    document.querySelectorAll('[data-pause]').forEach(b => b.onclick = () => pauseDialog(b.dataset.pause, true));
+    document.querySelectorAll('[data-resume]').forEach(b => b.onclick = () => pauseDialog(b.dataset.resume, false));
+    document.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === shopsView.tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  };
+  if (!setMain(seq, `<div class="head"><div><h1>${t('shops')}</h1><div class="sub">${ov.shops.length} · ${esc(base)}</div></div><div class="actions"><button type="button" class="primary" data-new>${ic('plus')}${t('new_shop')}</button></div></div>
+   <div class="card"><div class="toolbar"><div class="tabs">${tabs.map(([k, l]) => `<button type="button" class="tab" data-tab="${k}">${esc(l)}<span class="n">${count(k)}</span></button>`).join('')}</div>
+    <div class="actions"><input type="search" id="q" placeholder="${esc(t('search_shops'))}" value="${esc(shopsView.q)}" aria-label="${esc(t('search_shops'))}"><select id="sort" aria-label="${esc(t('sort'))}">${[['name', t('sort_name')], ['due', t('sort_due')], ['new', t('sort_new')]].map(([k, l]) => `<option value="${k}" ${shopsView.sort === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
+    <div id="shopTable"></div></div>`)) return;
+  $('[data-new]').onclick = newShop;
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { shopsView.tab = b.dataset.tab; draw(); });
+  $('#q').oninput = e => { shopsView.q = e.target.value; draw(); };
+  $('#sort').onchange = e => { shopsView.sort = e.target.value; draw(); };
+  draw();
+}
+
+/* ---------- One shop ---------- */
+async function pageShop(sub, seq) {
+  const d = await api('shop.detail', {subdomain: sub});
+  if (seq !== renderSeq) return;
+  const s = {...(ov.shops.find(x => x.subdomain === sub) || {}), ...d.shop};
+  const u = d.usage || {}, bad = !!u.error;
+  const stat = (lbl, val, note = '') => `<div class="card stat"><div class="lbl">${lbl}</div><div class="val" style="font-size:22px">${val}</div><div class="note">${note || '&nbsp;'}</div></div>`;
+  const [sc] = statusOf(s);
+  if (!setMain(seq, `
+  <a class="backlink" href="#/shops">${ic('back')}${t('back_shops')}</a>
+  <div class="head"><div><h1 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${esc(s.name)} ${pill(s)}</h1><div class="sub"><a class="addr" style="font-size:13px" href="https://${esc(sub)}.${esc(base)}" target="_blank" rel="noopener">${esc(sub)}.${esc(base)}</a></div></div>
+    <div class="actions"><button type="button" class="primary" data-pay>${ic('cash')}${t('record_payment')}</button>${s.status === 'active' ? `<button type="button" data-pause>${ic('pause')}${t('pause')}</button>` : `<button type="button" data-resume>${ic('play')}${t('resume')}</button>`}<button type="button" data-edit>${ic('edit')}${t('edit')}</button>${!bad ? `<button type="button" data-reset>${ic('key')}${t('reset_pw')}</button>` : ''}</div></div>
+  ${bad ? `<div class="card c-bad" style="margin-bottom:14px">${esc(u.error)}</div>` : ''}
+  <div class="grid g4">
+    ${stat(t('paid_until'), s.lifetime ? `<span class="c-aqua">∞ ${t('always_on')}</span>` : s.paid_until ? day(s.paid_until) : t('no_end'), s.days_left !== null && s.days_left !== undefined ? `<span class="${sc === 'c-ok' ? '' : sc}">${leftText(s.days_left)}</span>` : '')}
+    ${stat(t('users'), bad ? '—' : u.users, u.set_up === false ? `<span class="c-warn">${t('not_set_up')}</span>` : `${t('branches')}: ${bad ? '—' : u.branches} · ${t('products')}: ${bad ? '—' : u.products}`)}
+    ${stat(t('sales_month'), bad ? '—' : u.sales_month, bad ? '' : tk(u.sales_month_total))}
+    ${stat(t('last_signin'), bad ? '—' : u.last_seen ? ago(u.last_seen) : t('never'), u.last_sale ? `${t('last_sale')}: ${day(String(u.last_sale).slice(0, 10))}` : '')}
+  </div>
+  <div class="grid g21 mt" style="align-items:start">
+    <div class="card"><h2>${t('pay_history')}</h2>
+      ${d.payments.length ? `<div class="tablewrap"><table><thead><tr><th>${t('date')}</th><th class="r">${t('amount')}</th><th>${t('method')}</th><th class="hide-sm">${t('period')}</th><th class="r">${t('receipt')}</th></tr></thead><tbody>
+        ${d.payments.map(p => `<tr><td class="nowrap">${day(p.paid_on)}</td><td class="r nowrap"><b>${tk(p.amount)}</b></td><td>${esc(p.method)}${p.note ? `<div class="small muted">${esc(p.note)}</div>` : ''}</td><td class="hide-sm small nowrap">${p.months ? `${day(p.from_date)} → ${day(p.to_date)}` : '—'}</td><td class="r"><a class="iconlink" href="/admin/receipt/${encodeURIComponent(p.id)}" target="_blank" rel="noopener" title="${esc(t('receipt'))}" aria-label="${esc(t('receipt'))}">${ic('file')}</a></td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty">${t('no_payments')}</div>`}
+    </div>
+    <div class="grid">
+      <div class="card"><h2>${t('details')}</h2><dl class="kv">
+        <dt>${t('plan')}</dt><dd>${shopPlan(s)}</dd>
+        <dt>${t('phone')}</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : '—'}</dd>
+        <dt>${t('created')}</dt><dd>${day(dhakaDate(s.created_at))}</dd>
+        <dt>${t('db_size')}</dt><dd>${u.db_bytes ? bytes(u.db_bytes) : '—'}</dd>
+        <dt>${t('nightly')}</dt><dd>${d.nightly ? d.nightly.file ? `${day(d.nightly.latest)} · ${bytes(d.nightly.file.bytes)}` : `<span class="c-warn">${t('never')}</span>` : '—'}</dd>
+        ${d.resets?.length ? `<dt>${t('last_reset')}</dt><dd>${day(dhakaDate(d.resets[0].created_at))}<div class="small muted">${esc(t('reset_by', {u: d.resets[0].created_by || '—'}))}</div></dd>` : ''}
+      </dl></div>
+      <div class="card"><h2>${t('note')}</h2><textarea id="note" rows="4" maxlength="2000" aria-label="${esc(t('note'))}">${esc(s.note || '')}</textarea><div class="btns" style="margin-top:8px"><button type="button" data-note>${t('save_note')}</button></div></div>
+      <div class="card"><h2>${t('reminders')}</h2>${d.reminders.length ? d.reminders.map(r => `<div class="list-row small"><span>${day(dhakaDate(r.created_at))} · ${r.days_before}d</span><span class="pill ${r.status === 'sent' ? 'c-ok' : r.status === 'sending' ? 'c-muted' : 'c-bad'}" title="${esc(r.response || '')}">${esc(r.status)}</span></div>`).join('') : `<div class="muted small">${t('no_reminders')}</div>`}</div>
+      <div class="card danger-zone"><h2 class="c-bad">${t('danger')}</h2><p class="small muted" style="margin:0 0 12px">${t('danger_txt')}</p><button type="button" class="danger" data-delete>${ic('trash')}${t('delete_shop')}</button></div>
+    </div>
+  </div>`)) return;
+  $('[data-pay]').onclick = () => payDialog(sub);
+  $('[data-pause]') && ($('[data-pause]').onclick = () => pauseDialog(sub, true));
+  $('[data-resume]') && ($('[data-resume]').onclick = () => pauseDialog(sub, false));
+  $('[data-edit]').onclick = () => editDialog(sub, s);
+  $('[data-reset]') && ($('[data-reset]').onclick = () => resetDialog(sub, s));
+  $('[data-delete]').onclick = e => busy(e.currentTarget, async () => deleteDialog(sub, s, (await api('totp.status')).enabled)).catch(fail);
+  $('[data-note]').onclick = e => busy(e.currentTarget, async () => { await api('shop.note', {subdomain: sub, note: $('#note').value}); toast(t('t_saved')); }).catch(fail);
+}
+
+/* ---------- Payments ---------- */
+const payView = {from: '', to: '', method: '', subdomain: ''};
+async function pagePayments(_, seq) {
+  if (!setMain(seq, `<div class="head"><div><h1>${t('payments')}</h1><div class="sub" id="paySum">&nbsp;</div></div><div class="actions"><a id="xlsx" class="btn" href="/admin/payments.xlsx">${ic('down')}${t('export_xlsx')}</a></div></div>
+   <div class="card"><div class="toolbar" style="justify-content:flex-start">
+     <label class="small muted">${t('from')} <input type="date" id="pf" value="${esc(payView.from)}" style="width:auto"></label>
+     <label class="small muted">${t('to')} <input type="date" id="pt" value="${esc(payView.to)}" style="width:auto"></label>
+     <select id="pm" aria-label="${esc(t('method'))}"><option value="">${t('method')}: ${t('any')}</option>${METHODS.map(m => `<option ${payView.method === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+     <select id="ps" aria-label="${esc(t('shop'))}" style="max-width:240px"><option value="">${t('all_shops')}</option>${ov.shops.slice().sort((a, b) => a.name.localeCompare(b.name)).map(s => `<option value="${esc(s.subdomain)}" ${payView.subdomain === s.subdomain ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+   </div><div id="payTable"><div class="sk" style="height:160px"></div></div></div>`)) return;
+  let rows = [], reqId = 0;
+  const filters = () => ({from: $('#pf').value, to: $('#pt').value, method: $('#pm').value, subdomain: $('#ps').value});
+  const load = async (more = false) => {
+    const f = filters(), id = ++reqId; Object.assign(payView, f);
+    const r = await api('payments.list', {...f, limit: 200, offset: more ? rows.length : 0});
+    if (seq !== renderSeq || id !== reqId) return;
+    rows = more ? rows.concat(r.rows) : r.rows;
+    $('#paySum').textContent = `${t('total')}: ${tk(r.total)} · ${t('count', {n: r.count})}`;
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
+    $('#xlsx').href = '/admin/payments.xlsx' + (qs ? '?' + qs : '');
+    $('#payTable').innerHTML = rows.length ? `<div class="tablewrap"><table><thead><tr><th>${t('date')}</th><th>${t('shop')}</th><th class="r">${t('amount')}</th><th>${t('method')}</th><th class="hide-sm">${t('period')}</th><th class="r">${t('receipt')}</th></tr></thead><tbody>
+      ${rows.map(p => `<tr><td class="nowrap">${day(p.paid_on)}<div class="small muted">${esc(p.receipt)}</div></td><td>${p.deleted ? `<b>${esc(p.shop)}</b> <span class="pill c-muted">${t('deleted_tag')}</span>` : `<a href="#/shops/${encodeURIComponent(p.subdomain)}" style="color:inherit;font-weight:700;text-decoration:none">${esc(p.shop)}</a>`}${p.note ? `<div class="small muted">${esc(p.note)}</div>` : ''}</td><td class="r nowrap"><b>${tk(p.amount)}</b></td><td>${esc(p.method)}</td><td class="hide-sm small nowrap">${p.months ? `${day(p.from_date)} → ${day(p.to_date)}` : '—'}</td><td class="r"><a class="iconlink" href="/admin/receipt/${encodeURIComponent(p.id)}" target="_blank" rel="noopener" title="${esc(t('receipt'))}" aria-label="${esc(t('receipt'))}">${ic('file')}</a></td></tr>`).join('')}
+      </tbody></table></div>${rows.length < r.count ? `<div class="btns" style="justify-content:center"><button type="button" id="more">${t('load_more')}</button></div>` : ''}` : `<div class="empty">${t('no_payments')}</div>`;
+    $('#more') && ($('#more').onclick = e => busy(e.currentTarget, () => load(true)).catch(fail));
+  };
+  ['#pf', '#pt', '#pm', '#ps'].forEach(id => $(id).onchange = () => load().catch(fail));
+  await load();
+}
+
+/* ---------- Trial requests (from the website form) ---------- */
+let trialView = 'new';
+async function pageTrials(_, seq) {
+  const tabs = ['new', 'done', 'dismissed', 'all'];
+  if (!setMain(seq, `<div class="head"><div><h1>${t('trials')}</h1><div class="sub">${esc(t('trials_sub', {d: base}))}</div></div><div class="actions"><button type="button" data-reload>${ic('refresh')}${t('refresh')}</button></div></div>
+   <div class="card"><div class="toolbar" style="justify-content:flex-start"><select id="tv" aria-label="${esc(t('status'))}">${tabs.map(v => `<option value="${v}" ${trialView === v ? 'selected' : ''}>${esc(v === 'all' ? t('all') : t('st_' + v))}</option>`).join('')}</select></div>
+   <div id="trialTable"><div class="sk" style="height:160px"></div></div></div>`)) return;
+  const wa = p => 'https://wa.me/' + String(p).replace(/\D/g, '').replace(/^0/, '880');
+  const load = async () => {
+    const rows = await api('trials.list', {status: trialView});
+    if (seq !== renderSeq) return;
+    $('#trialTable').innerHTML = rows.length ? `<div class="tablewrap"><table><thead><tr><th class="hide-sm">${t('requested')}</th><th>${t('shop')}</th><th>${t('contact')}</th><th class="hide-sm">${t('status')}</th><th class="r">${t('actions')}</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td class="nowrap hide-sm">${day(dhakaDate(r.created_at))}<div class="small muted">${esc(ago(r.created_at))}</div></td>
+        <td><b>${esc(r.shop_name)}</b><div class="small muted">${esc(r.subdomain)}.${esc(base)}</div>${r.setup_fee ? `<div class="small c-ok">${esc(t('fee_agreed', {p: tk(r.setup_fee)}))}</div>` : ''}<div class="small muted only-sm">${esc(ago(r.created_at))}</div>${r.taken && r.status === 'new' ? `<div class="small c-warn">${esc(t('addr_taken'))}</div>` : ''}</td>
+        <td class="nowrap"><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a><div class="small"><a href="${esc(wa(r.phone))}" target="_blank" rel="noopener">${t('whatsapp')}</a></div></td>
+        <td class="hide-sm">${r.status === 'new' ? `<span class="pill c-fiber">${t('st_new')}</span>` : r.status === 'done' ? `<span class="pill c-ok">${t('st_done')}</span>` : `<span class="pill c-muted">${t('st_dismissed')}</span>`}${r.handled_by ? `<div class="small muted">${esc(r.handled_by)} · ${esc(ago(r.handled_at))}</div>` : ''}</td>
+        <td class="r nowrap">${r.status === 'new' ? `<button type="button" class="primary sm" data-open="${r.id}" title="${esc(t('create_shop'))}" aria-label="${esc(t('create_shop'))}">${ic('plus')}<span class="hide-sm">${t('create_shop')}</span></button> <button type="button" class="ghost sm" data-set="${r.id}" data-to="dismissed" title="${esc(t('dismiss'))}">${ic('x')}<span class="hide-sm">${t('dismiss')}</span></button>`
+          : r.status === 'dismissed' ? `<button type="button" class="sm" data-set="${r.id}" data-to="new">${t('restore')}</button>` : r.taken ? `<a class="btn sm" href="#/shops/${encodeURIComponent(r.subdomain)}">${t('details')}</a>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty">${esc(t('no_trials', {d: base}))}</div>`;
+    document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
+      const r = rows.find(x => String(x.id) === b.dataset.open);
+      newShop({name: r.shop_name, subdomain: r.taken ? '' : r.subdomain, phone: r.phone, trial_id: r.id});
+    });
+    document.querySelectorAll('[data-set]').forEach(b => b.onclick = e => busy(e.currentTarget, async () => {
+      await api('trials.set', {id: Number(b.dataset.set), status: b.dataset.to});
+      toast(b.dataset.to === 'dismissed' ? t('t_dismissed') : t('t_restored'));
+      ov = await api('overview').catch(() => ov); render();
+    }).catch(fail));
+  };
+  $('#tv').onchange = () => { trialView = $('#tv').value; load().catch(fail); };
+  $('[data-reload]').onclick = e => busy(e.currentTarget, async () => { ov = await api('overview').catch(() => ov); render(); }).catch(fail);
+  await load();
+}
+
+/* ---------- Plans ---------- */
+async function pagePlans(_, seq) {
+  const st = ov.settings;
+  const row = (p, i) => `<div class="planrow" data-code="${esc(p.code || '')}"><div class="field"><label for="l${i}">${t('plan_name')}</label><input id="l${i}" data-k="label" value="${esc(p.label)}" maxlength="40"></div><div class="field"><label for="m${i}">${t('months')}</label><input id="m${i}" data-k="months" inputmode="numeric" value="${esc(p.months)}"></div><div class="field"><label for="p${i}">${t('price')}</label><input id="p${i}" data-k="price" inputmode="decimal" value="${esc(p.price)}"></div><button type="button" class="ghost danger rm" data-rm title="${esc(t('remove_plan'))}" aria-label="${esc(t('remove_plan'))}">${ic('x')}</button></div>`;
+  if (!setMain(seq, `<div class="head"><div><h1>${t('plans')}</h1><div class="sub">${t('plans_hint')}</div></div></div>
+  <form id="planForm" novalidate><div class="grid g2" style="align-items:start">
+   <div class="card"><h2>${t('plans')}</h2><div id="planRows">${ov.plans.map(row).join('')}</div>
+    <div class="btns" style="justify-content:space-between;align-items:center;margin-top:4px"><span class="small muted" id="planNote"></span><button type="button" id="addPlan">${ic('plus')}${t('add_plan')}</button></div></div>
+   <div class="card"><h2>${t('subs_rules')}</h2>
+    <div class="field"><label for="td">${t('trial_days')}</label><input id="td" name="trial_days" inputmode="numeric" value="${st.trial_days ?? 7}"></div>
+    <div class="field"><label for="wd">${t('warn_days')}</label><input id="wd" name="warn_days" inputmode="numeric" value="${st.warn_days ?? 7}"></div>
+    <div class="field"><label for="gd">${t('grace_days')}</label><input id="gd" name="grace_days" inputmode="numeric" value="${st.grace_days ?? 3}"></div>
+    <div class="field"><label for="sf">${t('setup_fee')}</label><input id="sf" name="setup_fee" inputmode="numeric" value="${st.setup_fee ?? 0}"><span class="small muted">${t('setup_fee_hint')}</span></div></div>
+  </div><div class="err" id="planErr" role="alert"></div><div class="btns"><button class="primary" type="submit">${t('save')}</button></div></form>`)) return;
+  let n = ov.plans.length;
+  const bindRows = () => {
+    const rows = [...document.querySelectorAll('.planrow')];
+    rows.forEach(r => { const b = r.querySelector('[data-rm]'); b.disabled = rows.length === 1; b.onclick = () => { r.remove(); $('#planErr').textContent = ''; bindRows(); }; });
+  };
+  bindRows();
+  $('#addPlan').onclick = () => {
+    $('#planRows').insertAdjacentHTML('beforeend', row({code: '', label: '', months: '', price: ''}, n++));
+    $('#planNote').textContent = t('new_plan_hint');
+    bindRows(); $('#planRows').lastElementChild.querySelector('input').focus();
+  };
+  $('#planForm').oninput = () => { $('#planErr').textContent = ''; };
+  $('#planForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), err = $('#planErr'); err.textContent = '';
+    const plans = [...document.querySelectorAll('.planrow')].map(r => {
+      const v = k => r.querySelector(`[data-k=${k}]`).value.trim();
+      return {code: r.dataset.code || undefined, label: v('label'), months: Number(v('months')), price: v('price') === '' ? NaN : Number(v('price').replace(/,/g, ''))};
+    });
+    if (!plans.length) { err.textContent = t('err_one_plan'); return; }
+    if (plans.some(p => !p.label || !Number.isInteger(p.months) || p.months < 1 || p.months > 60 || !(p.price >= 0))) { err.textContent = t('err_plan'); return; }
+    const settings = {trial_days: Number(f.get('trial_days')), warn_days: Number(f.get('warn_days')), grace_days: Number(f.get('grace_days'))};
+    if (['trial_days', 'warn_days', 'grace_days'].some(k => String(f.get(k)).trim() === '' || !Number.isInteger(settings[k]) || settings[k] < 0 || settings[k] > 60)) { err.textContent = t('err_days'); return; }
+    settings.setup_fee = Number(String(f.get('setup_fee')).replace(/,/g, '').trim() || 0);
+    if (!Number.isInteger(settings.setup_fee) || settings.setup_fee < 0 || settings.setup_fee > 1000000) { err.textContent = t('err_fee'); return; }
+    await busy(e.submitter, async () => { await api('plans.save', {plans}); await api('settings.save', {settings}); toast(t('t_saved')); await reload(); }).catch(er => { err.textContent = er.message; });
+  };
+}
+
+/* ---------- Server ---------- */
+async function pageServer(_, seq) {
+  const d = await api('server');
+  const S = d.status, B = d.disk;
+  if (!setMain(seq, `<div class="head"><div><h1>${t('server')}</h1><div class="sub">${esc(S.hostname)} · ${t('uptime', {d: dur(S.uptime)})}</div></div><div class="actions"><button type="button" data-refresh>${ic('refresh')}${t('refresh')}</button></div></div>
+  <div class="grid g4">
+    <div class="card stat"><div class="lbl">${t('disk')}</div><div class="val">${S.disk ? S.disk.used_percent + '%' : '—'}</div><div class="note">${S.disk ? `${bytes(S.disk.total - S.disk.free)} / ${bytes(S.disk.total)}` : ''}</div></div>
+    <div class="card stat"><div class="lbl">${t('memory')}</div><div class="val">${S.memory.used_percent}%</div><div class="note">${bytes(S.memory.total - S.memory.available)} / ${bytes(S.memory.total)}${S.memory.swap_total ? ` · ${t('swap')} ${bytes(S.memory.swap_total - S.memory.swap_free)}` : ''}</div></div>
+    <div class="card stat"><div class="lbl">${t('cpu')}</div><div class="val">${S.cpu_percent}%</div><div class="note">${S.cpus} CPU · ${S.load.join(' · ')}</div></div>
+    <div class="card stat"><div class="lbl">${t('databases')}</div><div class="val">${bytes(S.databases_bytes)}</div><div class="note">PostgreSQL ${esc(S.postgres)} · Node ${esc(S.node)}</div></div>
+  </div>
+  <div class="grid g21 mt" style="align-items:start">
+    <div class="card"><h2>${t('per_shop')}</h2>${d.shops.length ? `<div class="tablewrap"><table><thead><tr><th>${t('shop')}</th><th class="r">${t('db_size')}</th><th>${t('nightly')}</th></tr></thead><tbody>
+      ${d.shops.map(s => `<tr class="link" data-open="${esc(s.subdomain)}"><td><div class="shopname">${esc(s.name)}</div><div class="small muted">${esc(s.subdomain)}</div></td><td class="r nowrap">${bytes(s.db_bytes)}</td>
+        <td class="small nowrap">${!B.available ? '—' : s.nightly ? `<span class="c-ok">●</span> ${bytes(s.nightly.bytes)}` : `<span class="c-warn">● ${t('never')}</span>`}</td>
+</tr>`).join('')}
+      </tbody></table></div>` : `<div class="empty">${t('no_shops')}</div>`}</div>
+    <div class="card"><h2>${t('backups')}</h2>${B.available ? `<dl class="kv"><dt>${t('nightly_copy')}</dt><dd>${B.latest ? day(B.latest) : t('never')}<div class="small muted">${t('kept', {n: B.days_kept})}</div></dd><dt>${t('pre_update')}</dt><dd class="small">${B.pre_update.length ? B.pre_update.map(n => esc(n.replace('pre-update-', ''))).join('<br>') : '—'}</dd></dl>` : `<div class="muted">${t('no_backup_dir')}</div>`}
+      <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px" class="small"><dl class="kv"><dt>${t('release')}</dt><dd>${esc(S.release)}</dd></dl></div></div>
+  </div>`)) return;
+  $('[data-refresh]').onclick = e => busy(e.currentTarget, render);
+  document.querySelectorAll('[data-open]').forEach(r => r.onclick = () => location.hash = '#/shops/' + encodeURIComponent(r.dataset.open));
+}
+
+/* ---------- Settings ---------- */
+async function pageSettings(_, seq) {
+  const [tf, sm, al] = await Promise.all([api('totp.status'), api('sms.settings'), api('apps.links')]);
+  const APPS = [['windows', 'Windows'], ['android', 'Android'], ['ios', 'iPhone / iPad'], ['mac', 'macOS'], ['linux', 'Linux']];
+  if (!setMain(seq, `<div class="head"><div><h1>${t('settings')}</h1></div></div>
+  <div class="grid g2" style="align-items:start">
+   <div class="grid">
+    <div class="card"><h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${ic('shield')}${t('twofa')} <span class="pill ${tf.enabled ? 'c-ok' : 'c-warn'}">${tf.enabled ? t('on') : t('off')}</span></h2>
+      <p class="muted" style="margin:0 0 12px">${tf.enabled ? t('twofa_on') : t('twofa_off')}</p>
+      <button type="button" class="${tf.enabled ? 'danger' : 'primary'}" data-2fa>${tf.enabled ? t('turn_off') : t('turn_on')}</button>
+      <p class="small muted" style="margin:12px 0 0">${esc(t('lost_phone'))}</p></div>
+    <div class="card"><h2>${t('appearance')}</h2>
+      <div class="row2"><div class="field"><label for="thSel">${t('theme')}</label><select id="thSel"><option value="dark" ${theme === 'dark' ? 'selected' : ''}>${t('theme_dark')}</option><option value="light" ${theme === 'light' ? 'selected' : ''}>${t('theme_light')}</option></select></div>
+      <div class="field"><label for="lgSel">${t('language')}</label><select id="lgSel"><option value="en" ${lang === 'en' ? 'selected' : ''}>English</option><option value="bn" ${lang === 'bn' ? 'selected' : ''}>বাংলা</option></select></div></div></div>
+    <form class="card" id="appForm" novalidate><h2 style="display:flex;align-items:center;gap:8px">${ic('down')}${t('applinks')}</h2>
+      <p class="small muted" style="margin:0 0 12px">${esc(t('applinks_hint', {d: base}))}</p>
+      ${APPS.map(([k, label]) => `<div class="field"><label for="ap_${k}">${label}</label><input id="ap_${k}" name="${k}" value="${esc(al[k] || '')}" placeholder="https://…" inputmode="url" spellcheck="false" autocomplete="off">${k === 'ios' ? `<div class="hint">${esc(t('app_ios_hint'))}</div>` : ''}</div>`).join('')}
+      <div class="err" id="appErr" role="alert"></div>
+      <div class="btns"><button class="primary" type="submit">${t('save')}</button></div></form>
+   </div>
+   <form class="card" id="smsForm" novalidate><h2 style="display:flex;align-items:center;gap:8px">${ic('sms')}${t('sms_title')}</h2>
+    <label class="switch field"><input type="checkbox" name="sms_enabled" ${sm.sms_enabled ? 'checked' : ''}> ${t('sms_on')}</label>
+    <div class="row2"><div class="field"><label for="sd">${t('sms_days')}</label><input id="sd" name="sms_days" value="${esc(sm.sms_days)}"><div class="hint">${t('sms_days_hint')}</div></div>
+     <div class="field"><label for="sh">${t('sms_hour')}</label><input id="sh" name="sms_send_hour" inputmode="numeric" value="${esc(sm.sms_send_hour)}"></div></div>
+    <div class="field"><label for="sp">${t('provider')}</label><select id="sp" name="sms_provider"><option value="onecodesoft" ${sm.sms_provider === 'onecodesoft' ? 'selected' : ''}>${t('prov_ocs')}</option><option value="url" ${sm.sms_provider !== 'onecodesoft' ? 'selected' : ''}>${t('prov_url')}</option></select></div>
+    <div class="field" data-ocs><label for="sb">${t('ocs_base')}</label><input id="sb" name="sms_ocs_base" value="${esc(sm.sms_ocs_base)}" placeholder="https://sms.ocs-api.top/api" spellcheck="false" autocomplete="off" inputmode="url"><div class="hint">${esc(t('ocs_base_hint'))}</div></div>
+    <div class="field" data-url><label for="su">${t('gateway')}</label><input id="su" name="sms_url" value="${esc(sm.sms_url)}" placeholder="https://…{number}…{message}" spellcheck="false" autocomplete="off"><div class="hint">${esc(t('gateway_hint'))}</div></div>
+    <div class="row2"><div class="field"><label for="sk">${t('api_key')}</label><input id="sk" name="sms_api_key" type="password" autocomplete="new-password" placeholder="${esc(sm.sms_api_key_set ? t('api_saved') : '')}"></div>
+     <div class="field"><label for="ss">${t('sender')}</label><input id="ss" name="sms_sender_id" value="${esc(sm.sms_sender_id)}" autocomplete="off"><div class="hint" data-ocs>${esc(t('ocs_sender_hint'))}</div></div></div>
+    <div class="field" data-url><label for="sn">${t('num_fmt')}</label><select id="sn" name="sms_number_format"><option value="intl" ${sm.sms_number_format !== 'local' ? 'selected' : ''}>${t('intl')}</option><option value="local" ${sm.sms_number_format === 'local' ? 'selected' : ''}>${t('local')}</option></select></div>
+    <div class="small muted field" data-ocs>${esc(t('ocs_numbers'))}</div>
+    <div class="field"><label for="st">${t('template')}</label><textarea id="st" name="sms_template" rows="3" maxlength="480">${esc(sm.sms_template)}</textarea><div class="hint">${esc(t('template_hint'))}</div></div>
+    <div class="field"><label>${t('preview')}</label><div class="small" id="smsPrev" style="background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:9px 11px;min-height:38px;overflow-wrap:anywhere"></div></div>
+    <div class="err" id="smsErr" role="alert"></div>
+    <div class="btns" style="justify-content:space-between;align-items:center"><span class="small muted">${sm.sms_last_run ? t('last_run', {d: day(sm.sms_last_run)}) : ''}</span><button class="primary" type="submit">${t('save')}</button></div>
+    <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">
+     <div class="field"><label for="tp">${t('test_to')}</label><input id="tp" inputmode="tel" placeholder="01XXXXXXXXX" autocomplete="off"></div>
+     <div class="actions"><button type="button" data-test>${t('send_test')}</button><button type="button" data-run>${t('run_now')}</button><button type="button" data-balance data-ocs>${t('check_balance')}</button></div>
+     <div class="small" id="smsBal" style="margin-top:10px" aria-live="polite"></div>
+    </div>
+   </form>
+  </div>`)) return;
+  $('#thSel').onchange = e => { setTheme(e.target.value); render(); };
+  $('#lgSel').onchange = e => { setLang(e.target.value); render(); };
+  $('[data-2fa]').onclick = () => tf.enabled ? twofaOff() : twofaOn();
+  $('#appForm').oninput = () => { $('#appErr').textContent = ''; };
+  $('#appForm').onsubmit = async e => {
+    e.preventDefault();
+    const links = Object.fromEntries(APPS.map(([k]) => [k, $('#ap_' + k).value.trim()]));
+    await busy(e.submitter, async () => { await api('apps.save', {links}); toast(t('t_links')); }).catch(er => { $('#appErr').textContent = er.message; });
+  };
+  const form = $('#smsForm');
+  let pv = 0, timer;
+  const preview = async () => { const id = ++pv; try { const r = await api('sms.preview', {template: form.sms_template.value}); if (id === pv && $('#smsPrev')) $('#smsPrev').textContent = r.message; } catch { /* preview only */ } };
+  form.sms_template.oninput = () => { clearTimeout(timer); timer = setTimeout(preview, 350); };
+  preview();
+  form.oninput = () => { $('#smsErr').textContent = ''; };
+  // Only the fields of the chosen SMS company.
+  const showProvider = () => { const ocs = form.sms_provider.value === 'onecodesoft'; document.querySelectorAll('[data-ocs]').forEach(el => { el.hidden = !ocs; }); document.querySelectorAll('[data-url]').forEach(el => { el.hidden = ocs; }); };
+  form.sms_provider.onchange = () => { showProvider(); $('#smsBal').textContent = ''; };
+  showProvider();
+  $('[data-balance]').onclick = e => busy(e.currentTarget, async () => {
+    const r = await api('sms.balance'), box = $('#smsBal');
+    if (r.error) { box.className = 'small c-bad'; box.textContent = r.error; return; }
+    box.className = 'small c-ok';
+    box.textContent = t('balance_is', {b: Number(r.balance).toLocaleString('en-IN', {maximumFractionDigits: 2}), n: r.estimate_sms === null ? '' : t('balance_sms', {n: r.estimate_sms})});
+  }).catch(fail);
+  form.onsubmit = async e => {
+    e.preventDefault(); $('#smsErr').textContent = '';
+    const hour = Number(form.sms_send_hour.value);
+    if (String(form.sms_send_hour.value).trim() === '' || !Number.isInteger(hour) || hour < 0 || hour > 23) { $('#smsErr').textContent = t('err_hour'); return; }
+    const ocs = form.sms_provider.value === 'onecodesoft';
+    if (ocs && !/^https:\/\/\S+$/i.test(form.sms_ocs_base.value.trim())) { $('#smsErr').textContent = t('err_ocs_base'); form.sms_ocs_base.focus(); return; }
+    await busy(e.submitter, async () => {
+      await api('sms.save', {settings: {sms_enabled: form.sms_enabled.checked, sms_days: form.sms_days.value, sms_send_hour: hour, sms_provider: form.sms_provider.value,
+        ...(ocs ? {sms_ocs_base: form.sms_ocs_base.value} : {sms_url: form.sms_url.value}),
+        sms_api_key: form.sms_api_key.value, sms_sender_id: form.sms_sender_id.value, sms_number_format: form.sms_number_format.value, sms_template: form.sms_template.value}});
+      toast(t('t_saved')); render();
+    }).catch(er => { $('#smsErr').textContent = er.message; });
+  };
+  $('[data-test]').onclick = e => {
+    const phone = $('#tp').value.trim(); if (!phone) { $('#smsErr').textContent = t('err_phone'); $('#tp').focus(); return; }
+    busy(e.currentTarget, async () => { const r = await api('sms.test', {phone}); toast(t('t_sms', {s: `${r.status}${r.response ? ' — ' + r.response.slice(0, 90) : ''}`}), r.status !== 'sent'); }).catch(fail);
+  };
+  $('[data-run]').onclick = e => busy(e.currentTarget, async () => {
+    const r = await api('sms.run'); const n = r.sent?.length || 0;
+    toast(r.skipped ? t('reminders_off') : n ? t('t_sent', {n}) : t('t_none'), !!r.skipped);
+  }).catch(fail);
+}
+async function twofaOn() {
+  let r; try { r = await api('totp.begin'); } catch (e) { return fail(e); }
+  dialog(`<h2 id="dlgTitle">${t('twofa')}</h2><p class="small" style="margin:0">${t('scan')}</p><div class="qr">${r.qr}</div>
+   <p class="small muted" style="margin:4px 0 2px">${t('or_key')}</p><div class="key" style="font-size:14px;text-align:center">${esc(r.secret.replace(/(.{4})/g, '$1 ').trim())}</div>
+   <div class="field"><label for="c1">${t('code')}</label><input id="c1" name="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
+   <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary" value="ok">${t('confirm')}</button></div>`,
+  async f => { const code = String(f.get('code') || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw new Error(t('err_code')); await api('totp.confirm', {code}); toast(t('t_2fa_on')); render(); }, {focus: '#c1'});
+}
+function twofaOff() {
+  dialog(`<h2 id="dlgTitle">${t('turn_off')} · ${t('twofa')}</h2><div class="field"><label for="c2">${t('code')}</label><input id="c2" name="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
+   <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary danger" value="ok">${t('turn_off')}</button></div>`,
+  async f => { const code = String(f.get('code') || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw new Error(t('err_code')); await api('totp.disable', {code}); toast(t('t_2fa_off')); render(); });
+}
+
+/* ---------- dialogs ---------- */
+function dialog(html, submit, {after, focus} = {}) {
+  const d = $('#dlg'), f = $('#dlgForm');
+  f.innerHTML = html + `<div class="err" id="dlgErr" role="alert"></div>`;
+  f.onsubmit = async e => {
+    const btn = e.submitter;
+    if (!btn || btn.value === 'cancel') return;
+    e.preventDefault(); $('#dlgErr').textContent = '';
+    await busy(btn, async () => { const res = await submit(new FormData(f), btn.value); if (res !== 'stay' && d.open) d.close(); })
+      .catch(er => { if (er.silent) { if (d.open) d.close(); } else if ($('#dlgErr')) $('#dlgErr').textContent = er.message; });
+  };
+  f.oninput = () => { if ($('#dlgErr')) $('#dlgErr').textContent = ''; };
+  if (!d.open) d.showModal();
+  (focus ? f.querySelector(focus) : f.querySelector('input:not([type=hidden]),select,textarea'))?.focus();
+  if (after) after(f);
+}
+const NEVER = '__never';
+const planOptions = (sel, never = false) => ov.plans.map(p => `<option value="${esc(p.code)}" ${p.code === sel ? 'selected' : ''}>${esc(p.label)} · ${tk(p.price)}</option>`).join('')
+  + (never ? `<option value="${NEVER}" ${sel === NEVER ? 'selected' : ''}>∞ ${esc(t('never_expire'))}</option>` : '');
+const shopPlan = s => s.lifetime ? `<span class="c-aqua">∞ ${esc(t('never_short'))}</span>` : planLabel(s.plan);
+const methodOptions = () => METHODS.map(m => `<option>${m}</option>`).join('');
+
+function newShop(pre = {}) {
+  if (!pre || pre instanceof Event) pre = {};
+  dialog(`<h2 id="dlgTitle">${t('new_shop')}</h2>
+    <div class="field"><label for="n1">${t('shop_name')}</label><input id="n1" name="name" maxlength="120" value="${esc(pre.name || '')}"></div>
+    <div class="field"><label for="n2">${t('address')}</label><div class="suffix"><input id="n2" name="subdomain" maxlength="32" value="${esc(pre.subdomain || '')}" placeholder="fashionhouse" autocapitalize="off" autocomplete="off" spellcheck="false"><span class="muted small">.${esc(base)}</span></div></div>
+    <div class="row2"><div class="field"><label for="n3">${t('plan')}</label><select id="n3" name="plan">${planOptions(ov.plans[0]?.code, true)}</select></div><div class="field"><label for="n4">${t('phone')}</label><input id="n4" name="phone" maxlength="30" inputmode="tel" placeholder="01XXXXXXXXX" value="${esc(pre.phone || '')}"></div></div>
+    <div class="row2"><div class="field"><label for="n5" id="n5l">${t('first_payment', {n: ov.settings.trial_days ?? 7})}</label><input id="n5" name="amount" inputmode="decimal" placeholder="0"></div><div class="field"><label for="n6">${t('method')}</label><select id="n6" name="method">${methodOptions()}</select></div></div>
+    <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary" value="ok">${t('create_shop')}</button></div>`,
+  async f => {
+    const name = String(f.get('name') || '').trim(), subdomain = String(f.get('subdomain') || '').trim().toLowerCase();
+    if (!name) throw new Error(t('err_name'));
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(subdomain)) throw new Error(t('err_addr'));
+    const amount = String(f.get('amount') || '').replace(/,/g, '').trim();
+    if (amount && !(Number(amount) > 0)) throw new Error(t('err_first'));
+    const msg = $('#dlgErr'); msg.textContent = t('creating'); msg.style.color = 'var(--muted)';
+    try {
+      const r = await api('shop.create', {name, subdomain, plan: f.get('plan'), phone: f.get('phone'), amount: amount || 0, method: f.get('method'), trial_id: pre.trial_id || undefined,
+        ...(f.get('plan') === NEVER ? {plan: ov.plans[0]?.code, lifetime: true} : {})});
+      showKey(t('ready', {n: name}), `https://${r.subdomain}.${base}`, r.owner);
+      ov = await api('overview').catch(() => ov);
+      return 'stay';
+    } finally { if ($('#dlgErr')) $('#dlgErr').style.color = ''; }
+  }, {after: () => {
+    $('#n3').onchange = () => { $('#n5l').textContent = $('#n3').value === NEVER ? t('payment_opt') : t('first_payment', {n: ov.settings.trial_days ?? 7}); };
+  }});
+}
+/** The owner's sign-in, shown once (new shop, or Reset owner password). */
+function showKey(title, address, owner, help = t('setup_help')) {
+  const text = `${address}\n${t('login_user')}: ${owner.username}\n${t('login_pw')}: ${owner.password}${owner.pin ? `\n${t('login_pin')}: ${owner.pin}` : ''}`;
+  dialog(`<h2 id="dlgTitle">${esc(title)}</h2><p class="small" style="margin:0">${t('address')}: <a href="${esc(address)}" target="_blank" rel="noopener">${esc(address)}</a></p>
+    <p class="small" style="margin:10px 0 0">${esc(help)}</p>
+    <div class="key" id="theKey" style="text-align:left;font-size:16px;line-height:1.9"><div><span class="muted small">${t('login_user')}:</span> ${esc(owner.username)}</div><div><span class="muted small">${t('login_pw')}:</span> ${esc(owner.password)}</div>${owner.pin ? `<div><span class="muted small">${t('login_pin')}:</span> ${esc(owner.pin)}</div>` : ''}</div>
+    <p class="small muted" style="margin:0">${t('shown_once')}</p>
+    <div class="btns"><button type="button" id="copyKey">${t('copy')}</button><button class="primary" type="button" id="keyDone">${t('done')}</button></div>`, async () => 'stay', {focus: '#copyKey'});
+  $('#copyKey').onclick = async () => {
+    try { await navigator.clipboard.writeText(text); $('#copyKey').textContent = t('copied'); }
+    catch { const r = document.createRange(); r.selectNodeContents($('#theKey')); getSelection().removeAllRanges(); getSelection().addRange(r); }
+  };
+  $('#keyDone').onclick = () => { $('#dlg').close(); render(); };
+}
+function payDialog(sub) {
+  const s = ov.shops.find(x => x.subdomain === sub); if (!s) return;
+  const plan = planOf(s.plan) || ov.plans[0];
+  const from = s.paid_until && s.days_left >= 0 ? s.paid_until : dhakaToday();
+  const until = code => { const p = planOf(code); const [y, mo, d] = from.split('-').map(Number); const dt = new Date(Date.UTC(y, mo - 1 + p.months, d)); if (dt.getUTCDate() !== d) dt.setUTCDate(0); return dt.toISOString().slice(0, 10); };
+  dialog(`<h2 id="dlgTitle">${t('record_payment')} · ${esc(s.name)}</h2>
+    <div class="row2"><div class="field"><label for="pPlan">${t('plan')}</label><select name="plan" id="pPlan">${planOptions(plan.code)}</select></div><div class="field"><label for="pAmt">${t('amount')} (৳)</label><input name="amount" id="pAmt" inputmode="decimal" value="${esc(plan.price)}"></div></div>
+    <div class="row2"><div class="field"><label for="pM">${t('method')}</label><select id="pM" name="method">${methodOptions()}</select></div><div class="field"><label for="pD">${t('payment_date')}</label><input id="pD" name="paid_on" type="date" value="${esc(dhakaToday())}" max="${esc(dhakaToday())}"></div></div>
+    <div class="field"><label for="pN">${t('note_tx')}</label><input id="pN" name="note" maxlength="300"></div>
+    <p class="small" style="margin:4px 0 0" id="pUntil"></p>
+    ${s.status !== 'active' && s.pause_reason === 'expired' ? `<p class="small c-ok" style="margin:6px 0 0">${t('reopens')}</p>` : ''}
+    <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary" value="ok">${t('save_payment')}</button></div>`,
+  async f => {
+    const amount = String(f.get('amount') || '').replace(/,/g, '').trim();
+    if (!(Number(amount) > 0)) throw new Error(t('err_amount'));
+    await api('payment.record', {subdomain: sub, amount, method: f.get('method'), plan: f.get('plan'), paid_on: f.get('paid_on'), note: f.get('note')});
+    toast(t('t_payment')); reload().catch(fail);
+  }, {focus: '#pAmt', after: () => {
+    const show = code => { if (s.lifetime) { $('#pUntil').innerHTML = `<span class="c-aqua">∞ ${esc(t('lifetime_pay'))}</span>`; return; } $('#pUntil').innerHTML = `${esc(t('until_change', {a: s.paid_until ? day(s.paid_until) : t('no_end'), b: '§'})).replace('§', `<b>${esc(day(until(code)))}</b>`)}`; };
+    show(plan.code);
+    $('#pPlan').onchange = e => { const p = planOf(e.target.value); $('#pAmt').value = p.price; show(p.code); };
+  }});
+}
+function pauseDialog(sub, pause) {
+  const s = ov.shops.find(x => x.subdomain === sub); if (!s) return;
+  dialog(`<h2 id="dlgTitle">${esc(t(pause ? 'pause_q' : 'resume_q', {n: s.name}))}</h2><p class="small">${pause ? t('pause_txt') : t('resume_txt')}</p>
+    ${!pause && s.days_left !== null && s.days_left < -(ov.settings.grace_days ?? 3) ? `<p class="small c-warn">${t('resume_unpaid')}</p>` : ''}
+    <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary ${pause ? 'danger' : ''}" value="ok">${pause ? t('pause') : t('resume')}</button></div>`,
+  async () => { await api(pause ? 'shop.pause' : 'shop.resume', {subdomain: sub}); toast(pause ? t('t_paused') : t('t_resumed')); reload().catch(fail); });
+}
+function resetDialog(sub, s) {
+  dialog(`<h2 id="dlgTitle">${esc(t('reset_q', {n: s.name}))}</h2><p class="small" style="margin:0">${esc(t('reset_txt'))}</p>
+    <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary" value="ok">${ic('key')}${t('make_key')}</button></div>`,
+  async () => {
+    const r = await api('shop.owner_login', {subdomain: sub});
+    showKey(t('reset_ready', {n: s.name}), `https://${sub}.${base}`, r.owner, t('reset_help', {a: `${sub}.${base}`}));
+    return 'stay';
+  });
+}
+function deleteDialog(sub, s, needCode) {
+  const addr = `${sub}.${base}`;
+  dialog(`<h2 id="dlgTitle" class="c-bad">${esc(t('del_title', {n: s.name}))}</h2>
+    <div class="small"><b>${t('del_gone')}</b><ul class="dl">${[t('del_g1'), t('del_g2', {a: addr}), t('del_g3')].map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <b>${t('del_kept')}</b><ul class="dl">${[t('del_k1'), t('del_k2'), t('del_k3')].map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="field"><label for="dx1">${esc(t('del_type', {a: sub}))}</label><input id="dx1" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(sub)}"></div>
+    <div class="field"><label for="dx2">${t('del_pw')}</label><input id="dx2" name="password" type="password" autocomplete="current-password"></div>
+    ${needCode ? `<div class="field"><label for="dx3">${t('del_code')}</label><input id="dx3" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>` : ''}
+    <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary danger" value="ok">${ic('trash')}${t('del_btn')}</button></div>`,
+  async f => {
+    if (String(f.get('confirm') || '').trim().toLowerCase() !== sub) throw new Error(t('err_type'));
+    if (!f.get('password')) throw new Error(t('err_pw'));
+    if (needCode && !/^\d{6}$/.test(String(f.get('code') || '').trim())) throw new Error(t('err_code'));
+    const msg = $('#dlgErr'); msg.textContent = t('deleting'); msg.style.color = 'var(--muted)';
+    try { await api('shop.delete', {subdomain: sub, confirm: f.get('confirm'), password: f.get('password'), code: f.get('code') || ''}); }
+    finally { if ($('#dlgErr')) $('#dlgErr').style.color = ''; }
+    toast(t('t_deleted', {n: s.name}));
+    ov = await api('overview').catch(() => null);
+    location.hash = '#/shops';
+  }, {focus: '#dx1'});
+}
+function editDialog(sub, s) {
+  dialog(`<h2 id="dlgTitle">${t('edit_shop')}</h2>
+    <div class="row2"><div class="field"><label for="e1">${t('shop_name')}</label><input id="e1" name="name" value="${esc(s.name)}" maxlength="120"></div><div class="field"><label for="e2">${t('phone')}</label><input id="e2" name="phone" value="${esc(s.phone || '')}" maxlength="30" inputmode="tel"></div></div>
+    <div class="row2"><div class="field"><label for="e3">${t('plan')}</label><select id="e3" name="plan">${planOptions(s.lifetime ? NEVER : s.plan, true)}</select></div><div class="field"><label for="e4">${t('fix_date')}</label><input id="e4" name="paid_until" type="date" value="${esc(s.paid_until || '')}" ${s.lifetime ? 'disabled' : ''}></div></div>
+    <label class="switch field" style="margin-bottom:2px"><input type="checkbox" id="e5" name="lifetime" ${s.lifetime ? 'checked' : ''}> ${t('lifetime')}</label>
+    <div class="small muted">${t('lifetime_hint')}</div>
+    <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary" value="ok">${t('save')}</button></div>`,
+  async f => {
+    if (!String(f.get('name') || '').trim()) throw new Error(t('err_name'));
+    const lifetime = $('#e5').checked, until = $('#e4').value;
+    if (!lifetime && !until) throw new Error(t('err_until'));
+    await api('shop.update', {subdomain: sub, name: f.get('name'), phone: f.get('phone'), plan: f.get('plan') === NEVER ? (s.plan || ov.plans[0]?.code) : f.get('plan'), lifetime, ...(lifetime ? {} : {paid_until: until})});
+    toast(t('t_saved')); reload().catch(fail);
+  }, {after: () => {
+    $('#e3').onchange = () => { const never = $('#e3').value === NEVER; if (never !== $('#e5').checked) { $('#e5').checked = never; $('#e5').onchange({target: $('#e5')}); } };
+    $('#e5').onchange = e => {
+      if (!e.target.checked && $('#e3').value === NEVER) $('#e3').value = planOf(s.plan) ? s.plan : ov.plans[0]?.code;
+      if (e.target.checked) $('#e3').value = NEVER;
+      const d = $('#e4'); d.disabled = e.target.checked;
+      if (!e.target.checked && !d.value) { const p = planOf($('#e3').value) || ov.plans[0]; const [y, m, dd] = dhakaToday().split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1 + p.months, dd)); if (dt.getUTCDate() !== dd) dt.setUTCDate(0); d.value = dt.toISOString().slice(0, 10); }
+    };
+  }});
+}
+
+/* ---------- sign-in ---------- */
+function showLogin(needCode = false) {
+  if ($('#dlg').open) $('#dlg').close();
+  $('#root').innerHTML = `<div class="login"><div class="card">
+    <img class="logo logo-light" src="/assets/bikripro-logo.png" alt="BikriPro">
+    <div class="logo-dark"><img src="/assets/bikripro-mark.png" alt="" style="width:46px;height:46px;border-radius:10px"><b style="font-size:28px;font-weight:800;letter-spacing:-.6px">BikriPro</b></div>
+    <p style="text-align:center;margin:6px 0 20px"><span class="tag">ADMIN</span> <span class="small muted">${t('signin_sub')}</span></p>
+    ${hasAdmin ? '' : `<p class="small c-warn" style="margin:0 0 12px">${esc(t('no_admin'))}</p>`}
+    <form id="loginForm" novalidate>
+      <div class="field"><label for="lu">${t('username')}</label><input id="lu" name="username" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><label for="lp">${t('password')}</label><input id="lp" name="password" type="password" autocomplete="current-password"></div>
+      <div class="field" id="codeField" ${needCode ? '' : 'hidden'}><label for="lc">${t('code')}</label><input id="lc" name="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
+      <button class="primary" type="submit" style="width:100%;justify-content:center;padding:10px">${t('signin')}</button>
+      <div class="err" id="loginErr" role="alert"></div>
+    </form></div>
+    <div class="loginbar"><button type="button" class="ghost sm" data-th aria-label="${esc(theme === 'dark' ? t('theme_light') : t('theme_dark'))}">${ic(theme === 'dark' ? 'sun' : 'moon')}</button><button type="button" class="ghost sm" data-lg>${ic('lang')}${t('lang_switch')}</button></div></div>`;
+  const keep = () => ({u: $('#lu').value, code: !$('#codeField').hidden});
+  const redraw = () => { const k = keep(); showLogin(k.code); $('#lu').value = k.u; };
+  $('[data-th]').onclick = () => { setTheme(theme === 'dark' ? 'light' : 'dark'); redraw(); };
+  $('[data-lg]').onclick = () => { setLang(lang === 'en' ? 'bn' : 'en'); redraw(); };
+  $('#lu').focus();
+  $('#loginForm').oninput = () => { $('#loginErr').textContent = ''; };
+  $('#loginForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(e.target), err = $('#loginErr');
+    if (!String(f.get('username') || '').trim() || !f.get('password')) { err.textContent = t('err_login'); return; }
+    const code = String(f.get('code') || '').replace(/\s/g, '');
+    if (!$('#codeField').hidden && !/^\d{6}$/.test(code)) { err.textContent = t('err_code'); $('#lc').focus(); return; }
+    await busy(e.submitter, async () => {
+      const r = await api('login', {username: String(f.get('username')).trim(), password: f.get('password'), code});
+      me = r.username; ov = null; render.last = null;
+      if (!location.hash || location.hash === '#' ) history.replaceState(null, '', '#/dashboard');
+      render();
+    }).catch(er => {
+      if (er.need_code) { $('#codeField').hidden = false; $('#lc').value = ''; $('#lc').focus(); }
+      err.textContent = er.message;
+    });
+  };
+}
+
+(async () => {
+  try { const s = await api('session'); hasAdmin = s.has_admin; if (s.username) { me = s.username; render(); } else showLogin(); }
+  catch (e) { $('#root').innerHTML = `<div class="login"><div class="card c-bad">${esc(e.message)}</div></div>`; }
+})();
+</script>
+</body>
+</html>

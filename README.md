@@ -26,6 +26,8 @@
 
 ## Quick start
 
+**Many shops on your own VPS:** one Ubuntu server runs every shop at its own address (`<shop>.<your domain>`), each with its own PostgreSQL database, managed from a super admin panel (shops, plans, payments, renewals, server status). One-line install — see [`server/README.md`](server/README.md).
+
 **Cloud (live):** everything runs on Supabase — PostgreSQL, the API as an Edge Function, and photo storage — plus GitHub Pages for the website. See [`docs/SUPABASE.md`](docs/SUPABASE.md).
 
 **Development:** requires **Node.js 18+** and a PostgreSQL database (a Supabase project or a local PostgreSQL 14+).
@@ -97,6 +99,7 @@ Manual steps for each platform are in [`docs/PACKAGING.md`](docs/PACKAGING.md).
 
 ## Documentation
 
+- [server/README.md](server/README.md) — many shops on one VPS: install, super admin panel, updates, backups
 - [docs/SUPABASE.md](docs/SUPABASE.md) — Supabase setup: database, Edge Function API, storage, birthday cron, deploys
 - [docs/INSTALL.md](docs/INSTALL.md) — installing at a shop (tills, phones, printers, offline server option)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system design, database schema, API routes, business rules

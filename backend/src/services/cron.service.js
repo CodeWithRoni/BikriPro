@@ -88,15 +88,19 @@ async function runDailyJobs() {
   return { birthdays, due_reminders: dueReminders, owner_summary: owner };
 }
 
-async function startCron() {
+/**
+ * Schedule the daily jobs. `eachShop(fn)` (multi-shop server) runs them once inside every active shop;
+ * without it they run for the single shop of this server.
+ */
+async function startCron({ eachShop = null } = {}) {
   const { default: cron } = await import('node-cron');
   if (!cron.validate(env.birthdayCron)) {
     console.warn('[cron] invalid BIRTHDAY_SMS_CRON, birthday job disabled');
     return;
   }
   cron.schedule(env.birthdayCron, () => {
-    runDailyJobs()
-      .then((r) => console.log('[cron] daily jobs', r))
+    (eachShop ? eachShop(() => runDailyJobs(), 'Daily SMS jobs') : runDailyJobs())
+      .then((r) => console.log('[cron] daily jobs', JSON.stringify(r).slice(0, 2000)))
       .catch((e) => console.error('[cron] birthday job failed', e.message));
   }, { timezone: env.timezone });
   console.log(`[cron] birthday SMS scheduled "${env.birthdayCron}" (${env.timezone})`);

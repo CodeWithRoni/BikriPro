@@ -12,7 +12,7 @@
  */
 import { Pool, types } from 'pg';
 import env from './env.js';
-import { currentBranch, currentScope } from '../utils/context.js';
+import { currentBranch, currentScope, currentTenant } from '../utils/context.js';
 
 // Return numbers as JS numbers (money is numeric(14,2), counts are bigint)
 types.setTypeParser(1700, (v) => (v === null ? null : parseFloat(v))); // numeric
@@ -22,15 +22,37 @@ types.setTypeParser(1082, (v) => v);  // date
 types.setTypeParser(1114, (v) => v);  // timestamp
 types.setTypeParser(1184, (v) => v);  // timestamptz
 
-const pool = new Pool({
-  connectionString: env.db.url,
-  ssl: env.db.ssl ? { rejectUnauthorized: false } : false,
-  max: env.db.poolMax,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 15000,
-  application_name: 'bikripro-api',
-});
-pool.on('error', (e) => console.error('[db] idle client error', e.message));
+/**
+ * A connection pool. Single-shop mode uses the default pool (DATABASE_URL);
+ * on a multi-shop VPS every shop has its own small pool to its own database
+ * (createPool({ database })), picked per request from the tenant context.
+ */
+function createPool({ connectionString, database, max, appName = 'bikripro-api' } = {}) {
+  const p = database
+    ? new Pool({ database, max: max || 3, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000, application_name: appName })
+    : new Pool({
+      connectionString: connectionString || env.db.url,
+      ssl: env.db.ssl ? { rejectUnauthorized: false } : false,
+      max: max || env.db.poolMax,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 15000,
+      application_name: appName,
+    });
+  p.on('error', (e) => console.error('[db] idle client error', e.message));
+  return p;
+}
+
+// Single-shop mode only; created on first use so a multi-shop server never opens it.
+let defaultPool = null;
+const getDefaultPool = () => (defaultPool ||= createPool());
+/** The pool for this request: the shop's own database, else the default one. */
+const currentPool = () => currentTenant()?.pool || getDefaultPool();
+/** Default pool (single-shop mode), kept for scripts: pool.query / pool.connect / pool.end. */
+const pool = {
+  query: (...a) => currentPool().query(...a),
+  connect: () => currentPool().connect(),
+  end: () => (defaultPool ? defaultPool.end() : Promise.resolve()),
+};
 
 // Tables without an `id` column (no RETURNING id on insert)
 const NO_ID = new Set(['settings', 'number_sequences', 'branch_stock']);
@@ -86,7 +108,7 @@ async function run(client, sql, params) {
 }
 
 /** Run a query, return rows (with .insertId / .rowCount). */
-const query = (sql, params = []) => run(pool, sql, params);
+const query = (sql, params = []) => run(currentPool(), sql, params);
 
 /** First row or null. */
 const one = async (sql, params = []) => (await query(sql, params))[0] || null;
@@ -96,7 +118,7 @@ const one = async (sql, params = []) => (await query(sql, params))[0] || null;
  * conn.one returns the first row. Commits on success, rolls back on error.
  */
 async function transaction(fn) {
-  const client = await pool.connect();
+  const client = await currentPool().connect();
   const conn = {
     query: (sql, params) => run(client, sql, params),
     q: (sql, params) => run(client, sql, params),
@@ -119,4 +141,4 @@ async function transaction(fn) {
   }
 }
 
-export { pool, query, one, transaction, toPg };
+export { pool, createPool, currentPool, query, one, transaction, toPg };

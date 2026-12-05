@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>BikriPro — POS and shop management for clothing shops</title>
+<meta name="description" content="BikriPro runs your clothing shop: fast POS, stock by size and colour, barcode labels, dues and SMS reminders, accounts and reports. Web, desktop and mobile, daily backups, lifetime free updates. 7-day free trial.">
+<meta property="og:title" content="BikriPro">
+<meta property="og:description" content="Run your whole shop from one place. 7-day free trial.">
+<meta property="og:image" content="/assets/bikripro-logo.png">
+<link rel="icon" type="image/png" href="/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/bikripro-mark.png">
+<style>
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:Manrope;src:url(/assets/fonts/manrope-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'Hind Siliguri';src:url(/assets/fonts/hind-siliguri-bengali-400-normal.woff2) format('woff2');font-weight:400;font-display:swap;unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+25CC}
+@font-face{font-family:'Hind Siliguri';src:url(/assets/fonts/hind-siliguri-bengali-600-normal.woff2) format('woff2');font-weight:600 800;font-display:swap;unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+200C-200D,U+25CC}
+/* BikriPro colours */
+:root,[data-theme=dark]{--rack:#0b1220;--deep:#080e1a;--panel:#111a2e;--panel-2:#17223a;--line:#25324d;--text:#e6edf6;--muted:#8a9bb8;--fiber:#3b8ff5;--fiber-ink:#ffffff;--aqua:#5fb3ff;--ok:#4ade80;--bad:#f87171;--focus:#3b8ff5;--shadow:0 18px 50px rgba(0,0,0,.4)}
+[data-theme=light]{--rack:#f1f5fb;--deep:#e6edf7;--panel:#ffffff;--panel-2:#f5f8fb;--line:#d6dee7;--text:#13212f;--muted:#5d7186;--fiber:#1a7cee;--fiber-ink:#ffffff;--aqua:#0b5cc0;--ok:#15803d;--bad:#c62828;--focus:#1a7cee;--shadow:0 18px 50px rgba(19,33,47,.14)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--rack);color:var(--text);font:16px/1.6 Manrope,'Hind Siliguri',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--aqua)}
+[hidden]{display:none!important}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.3px}
+h1{font-size:clamp(30px,5vw,48px);font-weight:800}
+h2{font-size:clamp(24px,3.4vw,32px);font-weight:800}
+h3{font-size:17px;font-weight:700}
+p{margin:0}
+.muted{color:var(--muted)}.small{font-size:14px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.btn{font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);text-decoration:none;white-space:nowrap;line-height:1.3}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--fiber);border-color:var(--fiber);color:var(--fiber-ink)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.6;cursor:progress}
+.icon{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* header */
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--rack) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:18px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:800;font-size:20px;letter-spacing:-.4px}
+.brand img{width:34px;height:34px;border-radius:9px}
+nav.links{display:flex;gap:22px;margin-left:auto}
+nav.links a{color:var(--muted);text-decoration:none;font-weight:600;font-size:15px}
+nav.links a:hover{color:var(--text)}
+.tools{display:flex;gap:8px;align-items:center}
+.iconbtn{font:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:9px;height:38px;min-width:38px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px}
+.iconbtn:hover{border-color:var(--muted)}
+.menu-btn{display:none}
+nav.links a.only-sm{display:none}
+/* hero */
+.hero{padding:64px 0 72px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);color:var(--aqua);font-size:13px;font-weight:700;padding:5px 12px;border-radius:99px;margin-bottom:18px}
+.hero p.lead{font-size:18px;color:var(--muted);margin:18px 0 28px;max-width:560px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero .note{margin-top:14px;font-size:14px;color:var(--muted)}
+.hero .note b{color:var(--text)}
+/* the drawn app window */
+.window{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.window .top{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel-2)}
+.window .top i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.window .top span{margin-left:10px;font-size:12px;color:var(--muted)}
+.window .body{display:grid;grid-template-columns:120px minmax(0,1fr);min-height:300px}
+.window .side{border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:4px}
+.window .side b{display:block;font-size:12px;padding:6px 8px;border-radius:7px;color:var(--muted);font-weight:600}
+.window .side b.on{background:var(--fiber);color:var(--fiber-ink)}
+.window .main{padding:14px;display:flex;flex-direction:column;gap:10px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kpi{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.kpi small{display:block;font-size:11px;color:var(--muted)}
+.kpi b{font-size:16px}
+.bars{display:flex;align-items:flex-end;gap:7px;height:96px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.bars i{flex:1;border-radius:4px 4px 0 0;background:var(--aqua);opacity:.85}
+.bars i:last-child{background:var(--fiber);opacity:1}
+.rows{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:12px}
+.rows div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+.rows div:last-child{border:0}
+.rows em{font-style:normal;color:var(--ok);font-weight:700}
+/* sections */
+section{padding:72px 0;border-top:1px solid var(--line)}
+section.alt{background:var(--deep)}
+.sec-head{max-width:640px;margin-bottom:34px}
+.sec-head p{margin-top:10px;color:var(--muted);font-size:17px}
+.kicker{display:block;color:var(--aqua);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card .ico{width:42px;height:42px;border-radius:11px;background:var(--panel-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--fiber);margin-bottom:14px}
+.card .ico.aqua{color:var(--aqua)}
+.card p{color:var(--muted);font-size:15px;margin-top:6px}
+.safe{margin-top:16px;display:flex;align-items:center;gap:16px;padding:18px 22px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.safe .icon{width:34px;height:34px;color:var(--ok)}
+.safe b{font-size:17px}
+/* pricing */
+.plans{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.plan{position:relative;display:flex;flex-direction:column}
+.plan.best{border:2px solid var(--fiber)}
+.plan .tag{position:absolute;top:-12px;right:18px;background:var(--fiber);color:var(--fiber-ink);font-size:12px;font-weight:800;padding:3px 11px;border-radius:99px}
+.plan .price{font-size:34px;font-weight:800;margin-top:8px;letter-spacing:-.5px}
+.plan .price small{font-size:15px;font-weight:600;color:var(--muted)}
+.plan .per{color:var(--muted);font-size:14px;min-height:22px}
+.plan ul{list-style:none;padding:0;margin:18px 0 22px;display:grid;gap:8px;font-size:15px}
+.plan li{display:flex;gap:8px;align-items:flex-start}
+.plan li .icon{width:18px;height:18px;color:var(--ok);margin-top:3px}
+.plan .btn{margin-top:auto}
+.sk{background:var(--panel-2);border:1px solid var(--line);border-radius:14px;min-height:300px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+.fee{margin-top:18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;padding:20px 24px;border-radius:14px;background:var(--panel-2);border:1px dashed color-mix(in srgb,var(--fiber) 60%,var(--line))}
+.fee .amt{font-size:30px;font-weight:800;line-height:1.1}.fee .amt small{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:4px}
+.fee b{font-size:17px}.fee p{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+.fee .pill{font-size:12.5px;font-weight:800;padding:5px 12px;border-radius:99px;background:color-mix(in srgb,#ef4444 16%,transparent);color:#ef4444;white-space:nowrap}
+@media (max-width:640px){.fee{grid-template-columns:1fr;gap:8px}.fee .pill{justify-self:start}}
+.agree{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;font-size:14px;padding:12px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);cursor:pointer}
+.agree input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--fiber)}
+/* forms */
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field label{font-size:14px;font-weight:600}
+input{font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;width:100%;min-width:0}
+input:focus{outline:2px solid var(--focus);outline-offset:1px}
+.suffix{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);overflow:hidden}
+.suffix input{border:0;border-radius:0;background:transparent}
+.suffix input:focus{outline:0}
+.suffix:focus-within{outline:2px solid var(--focus);outline-offset:1px}
+.suffix span{padding:0 13px;color:var(--muted);white-space:nowrap;font-size:15px}
+.hint{font-size:13px;color:var(--muted)}
+.err,.card .err{color:var(--bad);font-size:14px;font-weight:600;margin-top:0}
+.err:empty{display:none}
+.err:not(:empty){margin:-4px 0 12px}
+.ok-box{display:flex;gap:14px;align-items:flex-start;padding:18px;border-radius:12px;border:1px solid var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)}
+.ok-box .icon{color:var(--ok);width:28px;height:28px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+/* apps */
+.apps{display:grid;gap:14px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.app{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--text);text-decoration:none;font:inherit;cursor:pointer}
+button.app:hover,a.app:hover{border-color:var(--aqua)}
+a.app .get{font-style:normal;font-size:12px;font-weight:700;color:var(--fiber-ink);background:var(--fiber);border-radius:99px;padding:2px 10px;margin-top:2px}
+div.app{cursor:default}
+.app .icon{width:30px;height:30px;color:var(--aqua)}
+.app b{font-size:16px}
+.app span{font-size:13px;color:var(--muted)}
+.help{margin-top:16px;padding:18px 22px}
+.help ol{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+.help ol li{margin:4px 0}
+.getapp{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px}
+.getapp p{color:var(--muted);font-size:15px}
+/* footer */
+footer{background:var(--deep);border-top:1px solid var(--line);padding:46px 0 30px}
+footer .cols{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap}
+footer .contact{display:grid;gap:10px}
+footer .contact a{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-weight:600}
+footer .contact a .icon{color:var(--aqua)}
+footer .contact a:hover{color:var(--aqua)}
+footer .copy{margin-top:30px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wa{position:fixed;right:18px;bottom:18px;z-index:30;width:54px;height:54px;border-radius:50%;background:#25d366;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.wa .icon{width:28px;height:28px}
+/* phones and tablets */
+@media (max-width:980px){
+ .hero .wrap{grid-template-columns:1fr;gap:36px}
+ .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .apps{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .split{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+ nav.links{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;gap:0;background:var(--panel);border-bottom:1px solid var(--line);padding:6px 20px 12px}
+ nav.links.open{display:flex}
+ nav.links a{padding:11px 0;border-bottom:1px solid var(--line)}
+ nav.links a:last-child{border:0}
+ nav.links a.only-sm{display:block}
+ .menu-btn{display:inline-flex}
+ .tools{margin-left:auto}
+ .tools .login{display:none}
+ .hero{padding:40px 0 52px}
+ section{padding:52px 0}
+ .g3,.g4{grid-template-columns:1fr}
+ .apps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .window .body{grid-template-columns:1fr}
+ .window .side{display:none}
+ .cta .btn{flex:1}
+ .safe{align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sk{animation:none}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap bar">
+  <a class="brand" href="#top" aria-label="BikriPro home"><img src="/assets/bikripro-mark.png" alt="" width="34" height="34">BikriPro</a>
+  <nav class="links" id="nav" aria-label="Main">
+   <a href="#features" data-t="nav_features">Features</a>
+   <a href="#pricing" data-t="nav_pricing">Pricing</a>
+   <a href="#download" data-t="nav_download">Download</a>
+   <a href="#contact" data-t="nav_contact">Contact</a>
+   <a href="#myshop" class="only-sm" data-t="login">Log in</a>
+  </nav>
+  <div class="tools">
+   <button type="button" class="iconbtn" id="langBtn" aria-label="বাংলায় দেখুন">বাংলা</button>
+   <button type="button" class="iconbtn" id="themeBtn" aria-label="Change theme"><svg class="icon" viewBox="0 0 24 24" id="themeIco" aria-hidden="true"></svg></button>
+   <a class="btn ghost login" href="#myshop" data-t="login" style="padding:8px 16px">Log in</a>
+   <button type="button" class="iconbtn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+  </div>
+ </div>
+</header>
+
+<main id="top">
+ <div class="hero">
+  <div class="wrap">
+   <div>
+    <span class="badge" data-t="hero_badge">Built for clothing and fashion shops</span>
+    <h1 data-t="hero_title">Run your whole shop from one place</h1>
+    <p class="lead" data-t="hero_lead">Fast POS, stock by size and colour, barcode labels, dues and accounts. Online, on your computer and on your phone.</p>
+    <div class="cta">
+     <a class="btn primary" href="#trial" data-t="cta_trial" data-tv>Start 7-day free trial</a>
+     <a class="btn" href="#myshop" data-t="cta_shop">Go to my shop</a>
+    </div>
+    <p class="note" id="heroNote" data-t="hero_note" data-tv>7 days free. No payment needed to start.</p>
+   </div>
+   <div class="window" aria-hidden="true">
+    <div class="top"><i></i><i></i><i></i><span class="host">yourshop.bikripro</span></div>
+    <div class="body">
+     <div class="side"><b class="on" data-t="w_dash">Dashboard</b><b data-t="w_pos">POS</b><b data-t="w_stock">Stock</b><b data-t="w_repair">Offers</b><b data-t="w_acc">Accounts</b><b data-t="w_rep">Reports</b></div>
+     <div class="main">
+      <div class="kpis">
+       <div class="kpi"><small data-t="w_sales">Today's sales</small><b>৳48,500</b></div>
+       <div class="kpi"><small data-t="w_items">Stock items</small><b>1,284</b></div>
+       <div class="kpi"><small data-t="w_jobs">Dues to collect</small><b>৳23,400</b></div>
+      </div>
+      <div class="bars"><i style="height:38%"></i><i style="height:62%"></i><i style="height:48%"></i><i style="height:74%"></i><i style="height:56%"></i><i style="height:84%"></i><i style="height:96%"></i></div>
+      <div class="rows">
+       <div><span>INV-1042 · Eid Panjabi ×2</span><em>৳4,900</em></div>
+       <div><span>INV-1041 · Jamdani Saree</span><em>৳6,800</em></div>
+       <div><span>INV-1040 · Denim Jeans</span><em>৳1,650</em></div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <section id="features">
+  <div class="wrap">
+   <div class="sec-head"><span class="kicker" data-t="feat_kicker">Features</span><h2 data-t="feat_title">Everything a shop needs</h2><p data-t="feat_lead">One system for the counter, the stock room and the accounts.</p></div>
+   <div class="grid g3">
+    <div class="card"><div class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 .7V2l-1 .7-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div><h3 data-t="f1">POS and invoices</h3><p data-t="f1d">Fast billing with barcode, offers, split payments (cash, bKash, card) and due. Print or share memos.</p></div>
+    <div class="card"><div class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14M21 5v14"/></svg></div><h3 data-t="f2">Size and colour stock</h3><p data-t="f2d">Every size and colour of a product, with low-stock alerts and barcode labels.</p></div>
+    <div class="card"><div class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/></svg></div><h3 data-t="f3">Dues, offers and loyalty</h3><p data-t="f3d">Credit sales with SMS reminders, Eid offers, buy-2-get-1 and loyalty points.</p></div>
+    <div class="card"><div class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div><h3 data-t="f4">Accounts and reports</h3><p data-t="f4d">Profit, expenses, customer and supplier dues, cash and bank.</p></div>
+    <div class="card"><div class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg></div><h3 data-t="f5">Multiple branches</h3><p data-t="f5d">Every branch in one account, with stock transfers between them.</p></div>
+    <div class="card"><div class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="2"/><path d="M6 18h6M9 14v4"/><rect x="17" y="8" width="5" height="12" rx="1.5"/></svg></div><h3 data-t="f6">Desktop and mobile apps</h3><p data-t="f6d">Windows, Mac, Linux, Android and iPhone — or just a web browser.</p></div>
+   </div>
+  </div>
+ </section>
+
+ <section class="alt" id="safe">
+  <div class="wrap">
+   <div class="sec-head"><span class="kicker" data-t="safe_kicker">Peace of mind</span><h2 data-t="safe_title">Your data is always safe</h2><p data-t="safe_lead">Backups happen on their own, in more than one place. You never have to worry about losing your data.</p></div>
+   <div class="grid g4">
+    <div class="card"><div class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg></div><h3 data-t="s1">Lifetime free updates</h3><p data-t="s1d">Every new feature and fix, free, for as long as you use BikriPro.</p></div>
+    <div class="card"><div class="ico aqua"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l6 11-4 7H6l-4-7z"/><path d="M8 3l6 11M16 3L10 14M2 14h20"/></svg></div><h3 data-t="s2">Your own database</h3><p data-t="s2d">Every shop has its own separate database. No other shop can ever see your data.</p></div>
+    <div class="card"><div class="ico aqua"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div><h3 data-t="s3">Back up anytime</h3><p data-t="s3d">One click to make a backup yourself and keep it.</p></div>
+    <div class="card"><div class="ico aqua"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5v.01M7 16.5v.01"/></svg></div><h3 data-t="s4">Server backup too</h3><p data-t="s4d">Daily copies are kept safe on our server as well.</p></div>
+   </div>
+   <div class="safe"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg><div><b data-t="safe_b">No worry about losing data</b><p class="muted small" data-t="safe_bd">Daily server copies, plus a backup file you can download any time.</p></div></div>
+  </div>
+ </section>
+
+ <section id="pricing">
+  <div class="wrap">
+   <div class="sec-head"><span class="kicker" data-t="price_kicker">Pricing</span><h2 data-t="price_title">Simple pricing</h2><p data-t="price_lead" data-tv>Every plan starts with a 7-day free trial. All features in every plan.</p></div>
+   <div class="plans" id="plans"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+   <div class="fee" id="fee" hidden></div>
+  </div>
+ </section>
+
+ <section class="alt" id="trial">
+  <div class="wrap split">
+   <div class="card">
+    <h2 style="font-size:24px" data-t="trial_title" data-tv>Start your 7-day free trial</h2>
+    <p class="muted small" style="margin:6px 0 20px" data-t="trial_lead">Send your details. We'll call you and open your shop, usually within a day.</p>
+    <form id="trialForm" novalidate>
+     <div class="field"><label for="tName" data-t="f_name">Shop name</label><input id="tName" name="shop_name" maxlength="120" autocomplete="organization" required></div>
+     <div class="field"><label for="tPhone" data-t="f_phone">Mobile number</label><input id="tPhone" name="phone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" required></div>
+     <div class="field"><label for="tSub" data-t="f_addr">Your shop's address</label><div class="suffix"><input id="tSub" name="subdomain" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="yourshop" required><span class="base"></span></div><span class="hint" data-t="f_addr_hint">English letters, numbers and dashes.</span></div>
+     <div class="hp" aria-hidden="true"><label for="tWeb">Website</label><input id="tWeb" name="website" tabindex="-1" autocomplete="off"></div>
+     <label class="agree" id="feeAgree" hidden><input type="checkbox" id="tFee" name="fee_ok"><span id="feeAgreeText"></span></label>
+     <p class="err" id="tErr" role="alert"></p>
+     <button class="btn primary" type="submit" style="width:100%" data-t="f_send">Request free trial</button>
+    </form>
+    <div class="ok-box" id="trialOk" hidden tabindex="-1"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg><div><b data-t="ok_title">Request received</b><p class="muted small" data-t="ok_text">Thank you. We'll call you soon to open your shop.</p></div></div>
+   </div>
+   <div class="grid">
+    <div class="card" id="myshop">
+     <h3 data-t="go_title">Go to my shop</h3>
+     <p class="muted small" style="margin:4px 0 14px" data-t="go_lead">Already using BikriPro? Type your shop's address.</p>
+     <form id="goForm" novalidate>
+      <div style="display:flex;gap:8px">
+       <div class="suffix" style="flex:1"><input id="goName" aria-label="Shop address" data-tl="go_label" maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="yourshop"><span class="base"></span></div>
+       <button class="btn" type="submit" data-t="go_btn">Go</button>
+      </div>
+      <p class="err" id="goErr" role="alert" style="margin-top:8px"></p>
+     </form>
+    </div>
+    <div class="card">
+     <h3 data-t="q_title">Questions?</h3>
+     <p class="muted small" style="margin:4px 0 14px" data-t="q_lead">Call or message us on WhatsApp. We're happy to show you BikriPro.</p>
+     <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="btn" href="tel:+8801913354321"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span data-t="call">Call</span></a>
+      <a class="btn" href="https://wa.me/8801913354321" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .8a4 4 0 0 1-2.1-2.1l.8-1-1-2z"/></svg>WhatsApp</a>
+     </div>
+    </div>
+   </div>
+  </div>
+ </section>
+
+ <section id="download">
+  <div class="wrap">
+   <div class="sec-head"><span class="kicker" data-t="dl_kicker">Download</span><h2 data-t="dl_title">Get the apps</h2><p data-t="dl_lead">BikriPro runs on your computer and phone. Sign in with your shop's address.</p></div>
+   <div class="apps">
+    <div class="app" data-app="windows"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5l7-1v7H3zM12 4.2l9-1.2v8.5h-9zM3 12.5h7v7l-7-1zM12 12.5h9V21l-9-1.2z"/></svg><b>Windows</b><span data-t="win_d">Windows 10 and 11</span></div>
+    <div class="app" data-app="android"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="9" width="14" height="10" rx="2"/><path d="M8 9a4 4 0 0 1 8 0M8 4l1.5 2M16 4l-1.5 2M9.5 13v.01M14.5 13v.01"/></svg><b>Android</b><span data-t="and_d">Phones and tablets</span></div>
+    <button type="button" class="app" id="appIos"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><b>iPhone / iPad</b><span data-t="ios_d">Add to Home Screen</span></button>
+    <div class="app" data-app="mac"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg><b>macOS</b><span data-t="mac_d">Apple chip and Intel</span></div>
+    <div class="app" data-app="linux"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8"/></svg><b>Linux</b><span data-t="lin_d">Ubuntu, Debian (.deb)</span></div>
+   </div>
+   <div class="card help" id="iosHelp" hidden>
+    <h3 data-t="ios_title">BikriPro on iPhone and iPad</h3>
+    <ol>
+     <li data-t="ios_1">Open your shop's address in Safari.</li>
+     <li data-t="ios_2">Tap the Share button, then “Add to Home Screen”.</li>
+     <li data-t="ios_3">BikriPro now opens from your home screen like an app.</li>
+    </ol>
+   </div>
+   <div class="card getapp"><div><b data-t="get_title">Getting the app</b><p data-t="get_text">We install it for you, or send it to you. Call or WhatsApp us.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="tel:+8801913354321"><span data-t="call">Call</span></a><a class="btn primary" href="https://wa.me/8801913354321" target="_blank" rel="noopener">WhatsApp</a></div></div>
+   <p class="muted small" style="margin-top:16px" data-t="mac_note">On a Mac, the first time you open BikriPro: right-click the app and choose Open.</p>
+  </div>
+ </section>
+</main>
+
+<footer id="contact">
+ <div class="wrap">
+  <div class="cols">
+   <div style="max-width:360px">
+    <a class="brand" href="#top"><img src="/assets/bikripro-mark.png" alt="" width="34" height="34">BikriPro</a>
+    <p class="muted small" style="margin-top:10px" data-t="foot_about">POS and shop management software for clothing and fashion shops in Bangladesh.</p>
+   </div>
+   <div class="contact">
+    <b data-t="nav_contact">Contact</b>
+    <a href="tel:+8801913354321"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>+880 1913-354321</a>
+    <a href="https://wa.me/8801913354321" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .8a4 4 0 0 1-2.1-2.1l.8-1-1-2z"/></svg>WhatsApp +880 1913-354321</a>
+       </div>
+  </div>
+  <div class="copy"><span>© <span id="year">2026</span> BikriPro · <span class="host"></span></span><span data-t="foot_made">Made in Bangladesh</span></div>
+ </div>
+</footer>
+<a class="wa" href="https://wa.me/8801913354321" target="_blank" rel="noopener" aria-label="WhatsApp"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l1.7-5A9 9 0 1 1 8 19.3z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .8a4 4 0 0 1-2.1-2.1l.8-1-1-2z"/></svg></a>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const store = {get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }};
+const base = location.hostname.replace(/^www\./, '');
+const BN = {
+ nav_features:'ফিচার',nav_pricing:'দাম',nav_download:'ডাউনলোড',nav_contact:'যোগাযোগ',login:'লগইন',
+ hero_badge:'কাপড় আর ফ্যাশন দোকানের জন্য',hero_title:'পুরো দোকান চালান এক জায়গা থেকে',hero_lead:'দ্রুত POS, সাইজ আর কালার অনুযায়ী স্টক, বারকোড লেবেল, বাকি আর হিসাব। অনলাইনে, কম্পিউটারে আর মোবাইলে।',
+ cta_trial:'{d} দিনের ফ্রি ট্রায়াল নিন',cta_shop:'আমার দোকানে যান',hero_note:'{d} দিন ফ্রি। শুরু করতে কোনো টাকা লাগবে না।',hero_note_from:'{d} দিন ফ্রি। প্ল্যান <b>{p}/মাস</b> থেকে শুরু।',
+ w_dash:'ড্যাশবোর্ড',w_pos:'বিক্রি',w_stock:'স্টক',w_repair:'অফার',w_acc:'হিসাব',w_rep:'রিপোর্ট',w_sales:'আজকের বিক্রি',w_items:'স্টকে পণ্য',w_jobs:'আদায়যোগ্য বাকি',
+ feat_kicker:'ফিচার',feat_title:'দোকানের যা যা লাগে, সব',feat_lead:'কাউন্টার, স্টক রুম আর হিসাব — সব এক সিস্টেমে।',
+ f1:'POS আর ইনভয়েস',f1d:'বারকোড, অফার, ভাগ করে পেমেন্ট (ক্যাশ, বিকাশ, কার্ড) আর বাকিসহ দ্রুত বিল। মেমো প্রিন্ট বা শেয়ার করুন।',f2:'সাইজ আর কালারের স্টক',f2d:'প্রতিটা পণ্যের প্রতিটা সাইজ আর কালার, কম স্টকের সতর্কতা আর বারকোড লেবেলসহ।',
+ f3:'বাকি, অফার আর লয়্যালটি',f3d:'SMS রিমাইন্ডারসহ বাকিতে বিক্রি, ঈদ অফার, ২টা কিনলে ১টা ফ্রি আর লয়্যালটি পয়েন্ট।',f4:'হিসাব আর রিপোর্ট',f4d:'লাভ, খরচ, কাস্টমার আর সাপ্লায়ারের বাকি, ক্যাশ আর ব্যাংক।',
+ f5:'একাধিক শাখা',f5d:'সব শাখা এক অ্যাকাউন্টে, শাখার মধ্যে স্টক ট্রান্সফারসহ।',f6:'ডেস্কটপ আর মোবাইল অ্যাপ',f6d:'Windows, Mac, Linux, Android আর iPhone — অথবা শুধু ব্রাউজার।',
+ safe_kicker:'নিশ্চিন্ত থাকুন',safe_title:'আপনার data সবসময় নিরাপদ',safe_lead:'ব্যাকআপ নিজে থেকেই হয়, একাধিক জায়গায়। data হারানোর কোনো চিন্তা নেই।',
+ s1:'আজীবন ফ্রি আপডেট',s1d:'যতদিন BikriPro ব্যবহার করবেন, সব নতুন ফিচার আর ঠিক করা বিনামূল্যে।',s2:'আপনার নিজের ডেটাবেস',s2d:'প্রতিটা দোকানের আলাদা ডেটাবেস। অন্য কোনো দোকান কখনো আপনার data দেখতে পারবে না।',
+ s3:'যখন খুশি ব্যাকআপ',s3d:'এক ক্লিকে নিজেই ব্যাকআপ নিয়ে রাখুন।',s4:'সার্ভারেও ব্যাকআপ',s4d:'আমাদের সার্ভারেও প্রতিদিনের কপি নিরাপদে রাখা হয়।',
+ safe_b:'data হারানোর কোনো চিন্তা নেই',safe_bd:'প্রতিদিন সার্ভারে কপি, আর যখন খুশি ডাউনলোড করার মতো ব্যাকআপ ফাইল।',
+ price_kicker:'দাম',price_title:'সহজ দাম',price_lead:'প্রতিটি প্ল্যান শুরু হয় {d} দিনের ফ্রি ট্রায়াল দিয়ে। সব প্ল্যানে সব ফিচার।',
+ per_month:'/মাস',months:'{n} মাস',month1:'প্রতি মাস',equals:'মাসে {p} পড়ে',best:'সবচেয়ে সাশ্রয়ী',save:'{p} বাঁচবে',
+ inc_trial:'{d} দিনের ফ্রি ট্রায়াল',inc_all:'সব ফিচার, সব শাখা',inc_updates:'আজীবন ফ্রি আপডেট',inc_drive:'আলাদা নিজস্ব ডেটাবেস',inc_server:'প্রতিদিন সার্ভার ব্যাকআপ',choose:'ফ্রি ট্রায়াল শুরু করুন',
+ price_fail:'দাম এখন লোড হচ্ছে না। কল বা WhatsApp করুন।',
+ fee_once:'এককালীন',fee_title:'এককালীন সেটআপ ফি — ফেরতযোগ্য নয়',fee_text:'ফ্রি ট্রায়ালের পর প্রথম প্ল্যানের সাথে একবারই দিতে হয়। এতে আপনার দোকান খুলে দেওয়া আর স্টাফদের ট্রেনিং থাকে। এই টাকা ফেরত দেওয়া হয় না।',fee_pill:'ফেরতযোগ্য নয়',fee_agree:'আমি জানি, ফ্রি ট্রায়ালের পর প্রথম প্ল্যানের সাথে <b>{p} এককালীন সেটআপ ফি</b> দিতে হবে, আর এটা <b>ফেরতযোগ্য নয়</b>।',e_fee:'এগোতে সেটআপ ফি-র ঘরে টিক দিন।',
+ trial_title:'{d} দিনের ফ্রি ট্রায়াল শুরু করুন',trial_lead:'তথ্য পাঠান। আমরা কল করে আপনার দোকান খুলে দেব, সাধারণত এক দিনের মধ্যে।',
+ f_name:'দোকানের নাম',f_phone:'মোবাইল নম্বর',f_addr:'দোকানের ঠিকানা',f_addr_hint:'ইংরেজি অক্ষর, সংখ্যা আর ড্যাশ।',f_send:'ফ্রি ট্রায়ালের অনুরোধ পাঠান',sending:'পাঠানো হচ্ছে…',
+ ok_title:'অনুরোধ পেয়েছি',ok_text:'ধন্যবাদ। দোকান খুলে দিতে আমরা শিগগির আপনাকে কল করব।',
+ e_name:'দোকানের নাম লিখুন',e_phone:'সঠিক মোবাইল নম্বর লিখুন, যেমন 01XXXXXXXXX',e_address:'ঠিকানা: ছোট হাতের ইংরেজি অক্ষর, সংখ্যা আর ড্যাশ (www, admin চলবে না)',e_taken:'এই ঠিকানায় আগেই একটি দোকান আছে। অন্য ঠিকানা দিন।',e_too_many:'অনেকবার চেষ্টা হয়েছে। এক ঘণ্টা পরে আবার চেষ্টা করুন, অথবা কল করুন।',e_net:'পাঠানো যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।',
+ go_title:'আমার দোকানে যান',go_lead:'আগে থেকেই BikriPro ব্যবহার করছেন? দোকানের ঠিকানা লিখুন।',go_label:'দোকানের ঠিকানা',go_btn:'যান',go_empty:'দোকানের ঠিকানা লিখুন',go_none:'এই নামে কোনো দোকান পাওয়া যায়নি। বানান দেখুন।',
+ q_title:'কোনো প্রশ্ন?',q_lead:'কল বা WhatsApp করুন। BikriPro দেখিয়ে দিতে পেরে আমরা খুশি হব।',call:'কল করুন',
+ dl_kicker:'ডাউনলোড',dl_btn:'ডাউনলোড',dl_title:'অ্যাপ নিন',dl_lead:'BikriPro কম্পিউটার আর মোবাইলে চলে। দোকানের ঠিকানা দিয়ে লগইন করুন।',get_title:'অ্যাপ কীভাবে পাবেন',get_text:'আমরা ইনস্টল করে দিই, অথবা আপনাকে পাঠিয়ে দিই। কল বা WhatsApp করুন।',mac_d:'Apple চিপ আর Intel',
+ win_d:'Windows 10 আর 11',and_d:'ফোন আর ট্যাবলেট',ios_d:'Home Screen-এ যোগ করুন',lin_d:'Ubuntu, Debian (.deb)',
+ ios_title:'iPhone আর iPad-এ BikriPro',ios_1:'Safari-তে আপনার দোকানের ঠিকানা খুলুন।',ios_2:'Share বাটন চাপুন, তারপর “Add to Home Screen”।',ios_3:'এখন Home Screen থেকে BikriPro অ্যাপের মতোই খুলবে।',
+ mac_note:'Mac-এ প্রথমবার খোলার সময়: অ্যাপে right-click করে Open বেছে নিন।',
+ foot_about:'বাংলাদেশের কাপড় আর ফ্যাশন দোকানের জন্য POS আর দোকান পরিচালনার সফটওয়্যার।',foot_made:'বাংলাদেশে তৈরি',
+};
+const EN = {
+ cta_trial:'Start {d}-day free trial',hero_note:'{d} days free. No payment needed to start.',hero_note_from:'{d} days free. Plans from <b>{p}/month</b>.',
+ price_lead:'Every plan starts with a {d}-day free trial. All features in every plan.',trial_title:'Start your {d}-day free trial',
+ per_month:'/month',months:'{n} months',month1:'per month',equals:'Works out to {p} a month',best:'Best value',save:'Save {p}',
+ inc_trial:'{d}-day free trial',inc_all:'All features, all branches',inc_updates:'Lifetime free updates',inc_drive:'Your own separate database',inc_server:'Daily server backup',choose:'Start free trial',
+ price_fail:'Prices could not be loaded right now. Call or WhatsApp us.',
+ fee_once:'one time',fee_title:'One-time setup fee — non-refundable',fee_text:'Paid once, with your first plan after the free trial. It covers opening your shop and training your staff. It is not refunded.',fee_pill:'Non-refundable',fee_agree:'I understand that after the free trial a <b>one-time setup fee of {p}</b> is paid with the first plan, and it is <b>non-refundable</b>.',e_fee:'Tick the setup fee box to continue.',f_send:'Request free trial',sending:'Sending…',
+ e_name:'Enter your shop name',e_phone:'Enter a valid mobile number, like 01XXXXXXXXX',e_address:'Address: lower-case English letters, numbers and dashes (not www or admin)',e_taken:'There is already a shop at this address. Choose another.',e_too_many:'Too many tries. Try again in an hour, or call us.',e_net:'Could not send. Check the internet and try again.',
+ go_empty:'Type your shop’s address',go_none:'No shop with this name. Check the spelling.',go_label:'Shop address',
+};
+const original = new Map();
+document.querySelectorAll('[data-t]').forEach(el => original.set(el, el.innerHTML));
+let lang = store.get('bikripro_site_lang') === 'bn' ? 'bn' : 'en';
+let theme = store.get('bikripro_site_theme');
+if (theme !== 'dark' && theme !== 'light') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+let info = null;
+const fill = (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+const t = (k, v) => fill(lang === 'bn' ? (BN[k] ?? EN[k] ?? k) : (EN[k] ?? k), v);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tk = n => '৳' + Number(n || 0).toLocaleString('en-IN', {maximumFractionDigits: 0});
+const trialDays = () => info?.trial_days ?? 7;
+const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+const MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+const CHECK = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+
+function applyText() {
+  document.documentElement.lang = lang;
+  document.documentElement.dataset.theme = theme;
+  $('#themeIco').innerHTML = theme === 'dark' ? SUN : MOON;
+  $('#themeBtn').setAttribute('aria-label', lang === 'bn' ? (theme === 'dark' ? 'লাইট থিম' : 'ডার্ক থিম') : (theme === 'dark' ? 'Light theme' : 'Dark theme'));
+  $('#langBtn').textContent = lang === 'bn' ? 'English' : 'বাংলা';
+  $('#langBtn').setAttribute('aria-label', lang === 'bn' ? 'View in English' : 'বাংলায় দেখুন');
+  const v = {d: trialDays()};
+  for (const [el, html] of original) {
+    const k = el.dataset.t;
+    if (el.hasAttribute('data-tv') || lang === 'bn') el.innerHTML = lang === 'bn' ? fill(BN[k] ?? html, v) : fill(EN[k] ?? html, v);
+    else el.innerHTML = html;
+  }
+  document.querySelectorAll('[data-tl]').forEach(el => el.setAttribute('aria-label', t(el.dataset.tl)));
+  const monthly = info?.plans?.find(p => p.months === 1);
+  const from = monthly ? monthly.price : info?.plans?.length ? Math.min(...info.plans.map(p => p.per_month)) : 0;
+  if (from) $('#heroNote').innerHTML = t('hero_note_from', {d: trialDays(), p: esc(tk(from))});
+  document.querySelectorAll('.base').forEach(el => { el.textContent = '.' + base; });
+  document.querySelectorAll('.host').forEach(el => { el.textContent = el.closest('.top') ? 'yourshop.' + base : base; });
+  renderPlans();
+  renderFee();
+}
+/* one-time, non-refundable setup fee (Admin panel → Plans); 0 = not shown */
+function renderFee() {
+  const fee = Number(info?.setup_fee) || 0, box = $('#fee');
+  box.hidden = !fee; $('#feeAgree').hidden = !fee;
+  if (!fee) return;
+  box.innerHTML = `<div class="amt">${esc(tk(fee))}<small>${esc(t('fee_once'))}</small></div><div><b>${esc(t('fee_title'))}</b><p>${esc(t('fee_text'))}</p></div><span class="pill">${esc(t('fee_pill'))}</span>`;
+  $('#feeAgreeText').innerHTML = t('fee_agree', {p: esc(tk(fee))});
+}
+
+function renderPlans() {
+  const box = $('#plans');
+  if (!info) return;
+  if (!info.plans?.length) { box.innerHTML = `<div class="card muted">${esc(t('price_fail'))}</div>`; return; }
+  const monthly = info.plans.find(p => p.months === 1);
+  const cheapest = Math.min(...info.plans.map(p => p.per_month));
+  const bestCode = info.plans.length > 1 ? info.plans.filter(p => p.per_month === cheapest).sort((a, b) => b.months - a.months)[0].code : '';
+  box.innerHTML = info.plans.map(p => {
+    const saving = monthly && p.months > 1 ? monthly.price * p.months - p.price : 0;
+    return `<div class="card plan${p.code === bestCode ? ' best' : ''}">${p.code === bestCode ? `<span class="tag">${esc(t('best'))}</span>` : ''}
+      <h3>${esc(p.label)}</h3>
+      <div class="price">${esc(tk(p.price))}${p.months === 1 ? `<small>${esc(t('per_month'))}</small>` : ` <small>/ ${esc(t('months', {n: p.months}))}</small>`}</div>
+      <div class="per">${p.months > 1 ? esc(t('equals', {p: tk(p.per_month)})) + (saving > 0 ? ` · <b style="color:var(--ok)">${esc(t('save', {p: tk(saving)}))}</b>` : '') : esc(t('month1'))}</div>
+      <ul>${['inc_trial', 'inc_all', 'inc_updates', 'inc_drive', 'inc_server'].map(k => `<li>${CHECK}<span>${esc(t(k, {d: trialDays()}))}</span></li>`).join('')}</ul>
+      <a class="btn ${p.code === bestCode ? 'primary' : ''}" href="#trial">${esc(t('choose'))}</a></div>`;
+  }).join('');
+}
+
+
+/* language, theme, menu */
+$('#langBtn').onclick = () => { lang = lang === 'bn' ? 'en' : 'bn'; store.set('bikripro_site_lang', lang); applyText(); };
+$('#themeBtn').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; store.set('bikripro_site_theme', theme); applyText(); };
+$('#menuBtn').onclick = () => { const open = $('#nav').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', String(open)); };
+$('#nav').addEventListener('click', e => { if (e.target.closest('a')) { $('#nav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); } });
+$('#appIos').onclick = () => {
+  const link = info?.apps?.ios;
+  if (link) { window.open(link, '_blank', 'noopener'); return; }
+  const h = $('#iosHelp'); h.hidden = !h.hidden; if (!h.hidden) h.scrollIntoView({block: 'nearest'});
+};
+/* App links set in the admin panel: those cards become links (the same elements move in, so the language switch still works). */
+function setApps() {
+  const links = info?.apps || {};
+  document.querySelectorAll('div.app[data-app]').forEach(card => {
+    const url = links[card.dataset.app];
+    if (!url) return;
+    const a = document.createElement('a');
+    a.className = 'app'; a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.dataset.app = card.dataset.app;
+    while (card.firstChild) a.appendChild(card.firstChild);
+    const mark = document.createElement('em'); mark.className = 'get'; mark.dataset.t = 'dl_btn'; mark.textContent = 'Download'; original.set(mark, mark.innerHTML); a.appendChild(mark);
+    card.replaceWith(a);
+  });
+}
+$('#year').textContent = new Date().getFullYear();
+
+/* free-trial form */
+const subFrom = name => String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/, '');
+let subEdited = false;
+$('#tSub').addEventListener('input', () => { subEdited = $('#tSub').value !== ''; $('#tSub').value = $('#tSub').value.toLowerCase().replace(/[^a-z0-9-]/g, ''); });
+$('#tName').addEventListener('input', () => { if (!subEdited) $('#tSub').value = subFrom($('#tName').value); });
+$('#trialForm').addEventListener('input', () => { $('#tErr').textContent = ''; });
+$('#trialForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), err = $('#tErr');
+  const body = {shop_name: String(f.get('shop_name') || '').trim(), phone: String(f.get('phone') || '').replace(/[\s-]/g, ''), subdomain: String(f.get('subdomain') || '').trim().toLowerCase(), website: f.get('website') || ''};
+  if (!body.shop_name) { err.textContent = t('e_name'); $('#tName').focus(); return; }
+  if (!/^(\+?880|0)1[3-9][0-9]{8}$/.test(body.phone)) { err.textContent = t('e_phone'); $('#tPhone').focus(); return; }
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(body.subdomain)) { err.textContent = t('e_address'); $('#tSub').focus(); return; }
+  if (Number(info?.setup_fee) > 0) { if (!$('#tFee').checked) { err.textContent = t('e_fee'); $('#tFee').focus(); return; } body.fee_ok = true; }
+  const btn = e.submitter || $('#trialForm button[type=submit]'); btn.disabled = true; btn.textContent = t('sending');
+  try {
+    const r = await fetch('/site/trial', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) { const k = 'e_' + j.error; err.textContent = k in EN ? t(k) : t('e_net'); return; }
+    $('#trialForm').hidden = true; $('#trialOk').hidden = false; $('#trialOk').focus();
+  } catch { err.textContent = t('e_net'); }
+  finally { btn.disabled = false; btn.textContent = t('f_send'); }
+};
+
+/* go to my shop */
+$('#goName').addEventListener('input', () => { $('#goErr').textContent = ''; $('#goName').value = $('#goName').value.toLowerCase().replace(/\s/g, ''); });
+$('#goForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('#goName').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(new RegExp('\\.' + base.replace(/\./g, '\\.') + '.*$'), '');
+  if (!name) { $('#goErr').textContent = t('go_empty'); $('#goName').focus(); return; }
+  try {
+    const j = await (await fetch('/site/shop?name=' + encodeURIComponent(name))).json();
+    if (!j.ok || !j.data.exists) { $('#goErr').textContent = t('go_none'); return; }
+    location.href = `https://${name}.${base}/`;
+  } catch { $('#goErr').textContent = t('e_net'); }
+};
+
+applyText();
+fetch('/site/info').then(r => r.json()).then(j => { info = j.ok ? j.data : {plans: [], trial_days: 7}; setApps(); applyText(); })
+  .catch(() => { info = {plans: [], trial_days: 7}; applyText(); });
+</script>
+</body>
+</html>

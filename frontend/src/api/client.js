@@ -43,6 +43,8 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401 && !err.config?.url?.includes('/auth/login')) onUnauthorized?.();
+    // Multi-shop server: the shop is paused (unpaid subscription)
+    if (err.response?.status === 403 && err.response?.data?.paused) window.dispatchEvent(new CustomEvent('bp:paused', { detail: err.response.data.message }));
     const message = err.response?.data?.message
       || (err.code === 'ERR_NETWORK' ? 'Cannot reach the BikriPro server. Check the server address / network.' : err.message);
     return Promise.reject(Object.assign(err, { message }));

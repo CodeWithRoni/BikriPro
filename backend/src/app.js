@@ -9,6 +9,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import env, { isEdge } from './config/env.js';
 import routes from './routes/index.js';
+import { currentTenant, runWithContext } from './utils/context.js';
 import { notFoundHandler, errorHandler } from './middleware/error.js';
 
 const app = express();
@@ -24,14 +25,24 @@ app.use(cors({
   credentials: true,
 }));
 if (!isEdge) app.use(compression()); // the Supabase gateway compresses on the edge
+// On a multi-shop server the request carries its shop (req.bpContext, set by server/lib/app.mjs).
+// Body parsers finish on stream events outside that context, so it is entered again after them.
+const keepContext = (req, res, next) => (req.bpContext ? runWithContext(req.bpContext, next) : next());
+app.use(keepContext);
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(keepContext);
 if (env.nodeEnv !== 'test' && !isEdge) app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 
 // Product images (already optimised 500x500 WebP) — cache aggressively
 if (!isEdge) {
   fs.mkdirSync(env.uploadDir, { recursive: true });
-  app.use('/uploads', express.static(env.uploadDir, { maxAge: '30d', immutable: true }));
+  const statics = new Map(); // upload folder → static handler (each shop has its own folder on a multi-shop server)
+  const staticFor = (dir) => {
+    if (!statics.has(dir)) statics.set(dir, express.static(dir, { maxAge: '30d', immutable: true }));
+    return statics.get(dir);
+  };
+  app.use('/uploads', (req, res, next) => staticFor(currentTenant()?.uploadDir || env.uploadDir)(req, res, next));
 }
 
 app.use('/api', routes);
@@ -46,4 +57,5 @@ if (webDist && fs.existsSync(path.join(webDist, 'index.html'))) {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
+export { keepContext };
 export default app;

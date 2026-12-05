@@ -1,0 +1,28 @@
+# /etc/systemd/system/bikripro.service
+[Unit]
+Description=BikriPro server (all shops + super admin panel)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+User=bikripro
+Group=bikripro
+WorkingDirectory=/srv/bikripro/current/server
+EnvironmentFile=/etc/bikripro/bikripro.env
+Environment=WEB_DIST=/srv/bikripro/current/app
+Environment=TZ=Asia/Dhaka
+ExecStart=/usr/bin/node main.mjs
+Restart=always
+RestartSec=3
+# 2 GB VPS: keep Node well below the memory PostgreSQL needs.
+Environment=NODE_OPTIONS=--max-old-space-size=512
+MemoryMax=768M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/bikripro/logs /srv/bikripro/uploads /srv/bikripro/backups
+
+[Install]
+WantedBy=multi-user.target

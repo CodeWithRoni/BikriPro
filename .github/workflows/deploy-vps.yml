@@ -1,0 +1,70 @@
+name: Deploy to VPS
+# Sends a version to the BikriPro VPS (every shop at <shop>.<your domain>). Nothing reaches the VPS on its own:
+# GitHub → Actions → "Deploy to VPS" → Run workflow. Leave "commit" empty for the newest main, or give a commit.
+# The workflow first checks that the web app builds, then the VPS copies every shop database, updates
+# (server/deploy/update.sh) and restarts. Undo there with bikripro-rollback.
+# One-time setup on the VPS: bash /srv/bikripro-src/server/deploy/enable-github-deploy.sh <VPS IP>, then add the
+# three secrets it prints: VPS_HOST, VPS_KNOWN_HOSTS, VPS_SSH_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Commit to deploy (empty = newest main)'
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: vps-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: vps
+    steps:
+      - name: Choose the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          REF="${INPUT:-main}"
+          if [ -n "$INPUT" ]; then
+            echo "$INPUT" | grep -Eq '^[0-9a-fA-F]{7,40}$' || { echo "::error::'commit' must be a commit id (7-40 hex characters)."; exit 1; }
+          fi
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha) || { echo "::error::Commit $REF not found."; exit 1; }
+          MSG=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.commit.message | split("\n")[0]')
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          echo "### Deploying ${SHA:0:7} to the VPS" >> "$GITHUB_STEP_SUMMARY"
+          echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check that it builds
+        run: |
+          set -euo pipefail
+          (cd frontend && npm ci --no-audit --no-fund && npm run build:vps)
+          (cd backend && npm ci --no-audit --no-fund && npm test)
+          (cd server && npm ci --no-audit --no-fund && node --check main.mjs && node --check cli.mjs)
+      - name: Update the VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_KNOWN_HOSTS" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Add the secrets VPS_HOST, VPS_KNOWN_HOSTS and VPS_SSH_KEY (printed by enable-github-deploy.sh on the VPS)."; exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "bikripro-deploy@$VPS_HOST" "deploy $SHA"
+          rm -f ~/.ssh/deploy_key
+          echo "Live on the VPS: ${SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"

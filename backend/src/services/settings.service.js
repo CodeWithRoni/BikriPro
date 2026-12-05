@@ -1,4 +1,5 @@
 import { query } from '../config/db.js';
+import { currentTenant, tenantKey } from '../utils/context.js';
 
 /** Defaults are returned for any key not yet saved in the settings table. */
 const DEFAULTS = {
@@ -44,6 +45,9 @@ async function getAll({ includeSecret = false } = {}) {
   const rows = await query('SELECT setting_key, setting_value FROM settings');
   const out = { ...DEFAULTS };
   for (const r of rows) out[r.setting_key] = r.setting_value;
+  // On a multi-shop server, shared receipt links open on the shop's own address
+  const t = currentTenant();
+  if (t?.baseUrl && (!out.public_app_url || out.public_app_url === DEFAULTS.public_app_url)) out.public_app_url = `${t.baseUrl}/`;
   if (!includeSecret) for (const k of SECRET_KEYS) delete out[k];
   return out;
 }
@@ -74,9 +78,10 @@ async function setSecret(key, value) {
  * Server-only random secret stored in the settings table (created on first
  * use if missing, e.g. after a restore). Cached in memory.
  */
-const secretCache = {};
+const secretCache = {}; // `${shop}:${key}` → { value, at } (re-read every minute: the super admin may rotate it)
 async function appSecret(key) {
-  if (secretCache[key]) return secretCache[key];
+  const ck = `${tenantKey()}:${key}`;
+  if (secretCache[ck] && Date.now() - secretCache[ck].at < 60000) return secretCache[ck].value;
   await query(
     `INSERT INTO settings (setting_key, setting_value)
      VALUES (?, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
@@ -84,8 +89,8 @@ async function appSecret(key) {
     [key]
   );
   const row = (await query('SELECT setting_value FROM settings WHERE setting_key = ?', [key]))[0];
-  secretCache[key] = row.setting_value;
-  return secretCache[key];
+  secretCache[ck] = { value: row.setting_value, at: Date.now() };
+  return row.setting_value;
 }
 
 export { DEFAULTS, SECRET_KEYS, getAll, get, setMany, setSecret, appSecret };

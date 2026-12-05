@@ -11,6 +11,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import env from '../config/env.js';
+import { currentTenant } from '../utils/context.js';
+
+/** Upload folder: the shop's own on a multi-shop server, else UPLOAD_DIR. */
+const uploadRoot = () => currentTenant()?.uploadDir || env.uploadDir;
 
 const sb = env.supabase;
 const useSupabase = () => Boolean(sb.url && sb.secretKey);
@@ -51,7 +55,7 @@ async function saveFile(folder, name, buffer, contentType) {
     if (!res.ok) throw new Error(`Image upload failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
     return `${sb.url}/storage/v1/object/public/${sb.bucket}/${objectPath}`;
   }
-  const dir = path.join(env.uploadDir, folder);
+  const dir = path.join(uploadRoot(), folder);
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, name), buffer);
   return `/uploads/${folder}/${name}`;
@@ -72,8 +76,9 @@ async function deleteFile(stored) {
       return;
     }
     if (stored.startsWith('/uploads/')) {
-      const abs = path.join(env.uploadDir, stored.replace(/^\/uploads\//, ''));
-      if (abs.startsWith(env.uploadDir)) await fs.unlink(abs);
+      const root = uploadRoot();
+      const abs = path.join(root, stored.replace(/^\/uploads\//, ''));
+      if (abs.startsWith(root + path.sep)) await fs.unlink(abs);
     }
   } catch { /* ignore */ }
 }

@@ -6,6 +6,7 @@ node_modules/
 .env.*
 !.env.example
 !frontend/.env.production
+!frontend/.env.vps
 
 # builds
 frontend/dist/

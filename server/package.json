@@ -1,0 +1,18 @@
+{
+  "name": "bikripro-server",
+  "private": true,
+  "type": "module",
+  "description": "BikriPro on one VPS: every shop at its own address with its own PostgreSQL database, plus the super admin panel.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node main.mjs",
+    "cli": "node cli.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "2.4.3",
+    "pg": "8.16.3",
+    "qrcode": "1.5.4"
+  }
+}

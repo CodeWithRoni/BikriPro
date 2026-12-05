@@ -5,6 +5,7 @@ import { Menu, Sun, Moon, Bell, LogOut, KeyRound, ChevronDown, Cake, Store, Aler
 import toast from 'react-hot-toast';
 import Sidebar from './Sidebar';
 import { NAV, isActivePath } from './nav';
+import { SubscriptionBanner } from '../Subscription';
 import api, { getBranch, setBranch } from '../../api/client';
 import Select from '../ui/Select';
 import { toggleTheme, setMobileNav, loggedOut, settingsLoaded } from '../../store';
@@ -173,6 +174,7 @@ export default function AppLayout() {
           </div>
         </header>
         )}
+        {!isPos && <SubscriptionBanner role={user?.role} />}
         <main className={cls('flex-1', isPos ? 'p-0' : 'p-4 sm:p-6')}>
           <Outlet />
         </main>
