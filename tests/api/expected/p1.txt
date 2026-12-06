@@ -1,5 +1,5 @@
 == setup
-accounts ['Cash Drawer', 'Nagad', 'bKash', 'Bank Account', 'Card (POS Machine)']
+accounts ['Cash Drawer', 'bKash', 'Nagad', 'Bank Account', 'Card (POS Machine)']
 customers []
 == shift
 SHF-000001 2000

@@ -9,7 +9,7 @@ by branch [('Main Branch', 14)]
 branch2 before receive [('SHIR-00002', 0)]
 recv received
 branch2 after [('SHIR-00002', 4)]
-branch2 accounts [('Cash Drawer', None), ('Cash — Mirpur Branch', 2), ('Nagad', None), ('bKash', None), ('Bank Account', None), ('Card (POS Machine)', None)]
+branch2 accounts [('Cash Drawer', None), ('Cash — Mirpur Branch', 2), ('bKash', None), ('Nagad', None), ('Bank Account', None), ('Card (POS Machine)', None)]
 sale in branch2 INV-000008 2
 {"message":"Not enough stock for Shirt A (SHIR-00002). Available here: 1"}
 branch2 sales list 1

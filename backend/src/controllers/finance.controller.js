@@ -15,7 +15,7 @@ const BALANCE_SQL = `a.opening_balance
 
 // ---------- Accounts ----------
 export const listAccounts = asyncHandler(async (req, res) => {
-  const rows = await query(`SELECT a.*, ROUND(${BALANCE_SQL}, 2) AS balance FROM accounts a WHERE (@SCOPE IS NULL OR a.branch_id IS NULL OR a.branch_id = @SCOPE) ORDER BY a.is_active DESC, array_position(ARRAY['cash','mfs','bank','card'], a.type), a.name`);
+  const rows = await query(`SELECT a.*, ROUND(${BALANCE_SQL}, 2) AS balance FROM accounts a WHERE (@SCOPE IS NULL OR a.branch_id IS NULL OR a.branch_id = @SCOPE) ORDER BY a.is_active DESC, array_position(ARRAY['cash','mfs','bank','card'], a.type), lower(a.name), a.id`);
   const totals = rows.filter((r) => r.is_active).reduce((t, r) => { t[r.type] = money((t[r.type] || 0) + r.balance); t.all = money((t.all || 0) + r.balance); return t; }, {});
   res.json({ data: rows, totals });
 });

@@ -1,4 +1,4 @@
-bkash 3 cash 1
+bkash 2 cash 1
 order 1 ORD-000001 1660 new
 confirmed
 shipped INV-000009 cod 1460 pending
@@ -18,7 +18,7 @@ daybook 0 10860 16520 -5660 [('Staff advance', 'out', 2000, 2650), ('Expense', '
 pnl {'gross_sales': 15400, 'discounts': 800, 'vat': 0, 'delivery': 160, 'waivers': 0, 'returns': 2900, 'net_sales': 11860} 7060 4800 15120 -17570 ['Staff Salary', 'Other', 'Courier & Delivery']
 bs 16970 8660 8310
    {'group': 'Cash, bank & MFS', 'name': 'Cash Drawer', 'amount': -7250}
-   {'group': 'Cash, bank & MFS', 'name': 'Nagad', 'amount': 1590}
+   {'group': 'Cash, bank & MFS', 'name': 'bKash', 'amount': 1590}
    {'group': 'Stock', 'name': 'Goods in stock (43 pcs, at cost)', 'amount': 21230}
    {'group': 'Receivable', 'name': 'Customers owe (1)', 'amount': 1400}
    {'group': 'Payable', 'name': 'Owed to suppliers (1)', 'amount': 8660}
