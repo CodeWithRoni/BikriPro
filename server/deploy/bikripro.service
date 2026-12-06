@@ -11,6 +11,8 @@ Group=bikripro
 WorkingDirectory=/srv/bikripro/current/server
 EnvironmentFile=/etc/bikripro/bikripro.env
 Environment=WEB_DIST=/srv/bikripro/current/app
+# Photos live outside the (read-only) release folder; each shop has its own sub-folder
+Environment=UPLOAD_DIR=/srv/bikripro/uploads
 Environment=TZ=Asia/Dhaka
 ExecStart=/usr/bin/node main.mjs
 Restart=always

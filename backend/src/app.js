@@ -36,7 +36,7 @@ if (env.nodeEnv !== 'test' && !isEdge) app.use(morgan(env.nodeEnv === 'productio
 
 // Product images (already optimised 500x500 WebP) — cache aggressively
 if (!isEdge) {
-  fs.mkdirSync(env.uploadDir, { recursive: true });
+  try { fs.mkdirSync(env.uploadDir, { recursive: true }); } catch (e) { console.warn(`⚠️  Upload folder ${env.uploadDir}: ${e.code || e.message}`); }
   const statics = new Map(); // upload folder → static handler (each shop has its own folder on a multi-shop server)
   const staticFor = (dir) => {
     if (!statics.has(dir)) statics.set(dir, express.static(dir, { maxAge: '30d', immutable: true }));
