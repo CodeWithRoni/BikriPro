@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           for f in main.mjs cli.mjs lib/*.mjs; do node --check "$f"; done
-          bash -n deploy/*.sh
+          for f in deploy/*.sh; do bash -n "$f"; done
       - name: Start the API on a fresh database
         working-directory: backend
         run: |
