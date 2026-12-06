@@ -47,7 +47,7 @@ export default function Sales() {
           { key: 'amount', label: 'Invoice total (৳)', type: 'range' },
           { key: 'pay', label: 'Payment', type: 'segment', options: [['paid', 'Fully paid'], ['due', 'Has due'], ['overdue', 'Overdue']] },
           { key: 'status', label: 'Status', type: 'segment', options: [['completed', 'Completed'], ['partial_return', 'Partly returned'], ['returned', 'Returned'], ['cancelled', 'Cancelled']] },
-          { key: 'walk_in', label: 'Walk-in only', type: 'toggle' },
+          { key: 'walk_in', label: 'Cash sales only', type: 'toggle' },
         ]}
         summary={data?.summary && <>
           <Sum label="Invoices" value={num(data.summary.total)} />
@@ -64,7 +64,7 @@ export default function Sales() {
                 <tr key={s.id} className="cursor-pointer" onClick={() => open(s.id)}>
                   <td className="font-semibold text-ocean-700 dark:text-ocean-300">{s.invoice_no}{s.exchange_return_id && <div className="text-[11px] font-normal text-amber-600">exchange</div>}</td>
                   <td className="whitespace-nowrap text-slate-500">{fmtDateTime(s.sale_date)}</td>
-                  <td>{s.customer_name || 'Walk-in'}<div className="text-xs text-slate-500">{s.customer_phone}</div></td>
+                  <td>{s.customer_name || 'Cash'}<div className="text-xs text-slate-500">{s.customer_phone}</div></td>
                   <td className="text-right">{s.item_count}</td>
                   <td className="text-right font-semibold">{tk(s.grand_total)}</td>
                   <td className="text-right">{tk(s.paid_amount)}</td>

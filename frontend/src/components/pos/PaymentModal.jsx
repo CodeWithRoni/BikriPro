@@ -110,7 +110,7 @@ export default function PaymentModal({
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">{mode === 'credit' ? 'Credit sale' : 'Take payment'}</h2>
-              <p className="mt-[3px] text-[13px] text-slate-500 dark:text-slate-400">{isWalkIn ? 'Walk-in customer' : cart.customer.name} · {num(t.qty)} items</p>
+              <p className="mt-[3px] text-[13px] text-slate-500 dark:text-slate-400">{isWalkIn ? 'Cash' : cart.customer.name} · {num(t.qty)} items</p>
             </div>
             <button type="button" aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" onClick={onClose}><X className="h-[15px] w-[15px]" /></button>
           </div>

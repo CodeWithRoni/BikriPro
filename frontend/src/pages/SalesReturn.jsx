@@ -55,7 +55,7 @@ export default function SalesReturn() {
       {sale && (
         <div className="card mb-6 p-4">
           <div className="mb-3 flex flex-wrap justify-between gap-2 text-sm">
-            <p><b>{sale.invoice_no}</b> · {fmtDateTime(sale.sale_date)} · {sale.customer?.name || 'Walk-in'}</p>
+            <p><b>{sale.invoice_no}</b> · {fmtDateTime(sale.sale_date)} · {sale.customer?.name || 'Cash'}</p>
             <p>Total {tk(sale.grand_total)} · Due {tk(sale.due_amount)}</p>
           </div>
           <div className="table-wrap">
@@ -79,7 +79,7 @@ export default function SalesReturn() {
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-4">
             <div className="rounded-xl bg-ocean-50 p-3 dark:bg-ocean-900/30"><p className="text-xs text-slate-500">Return value</p><p className="text-xl font-bold">{tk(value)}</p></div>
-            <Field label="Cash refund" hint={sale.customer_id ? `Suggested ${tk(suggestedRefund)} (rest reduces due)` : 'Walk-in: full refund'}><input type="number" className="input" placeholder={String(Math.round(suggestedRefund * 100) / 100)} value={refund} onChange={(e) => setRefund(e.target.value)} /></Field>
+            <Field label="Cash refund" hint={sale.customer_id ? `Suggested ${tk(suggestedRefund)} (rest reduces due)` : 'Cash customer: full refund'}><input type="number" className="input" placeholder={String(Math.round(suggestedRefund * 100) / 100)} value={refund} onChange={(e) => setRefund(e.target.value)} /></Field>
             <Field label="Refund from"><AccountSelect value={account} onChange={setAccount} /></Field>
             <Field label="Reason"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Size issue, defect…" /></Field>
           </div>
@@ -114,14 +114,14 @@ function ReturnHistory() {
           { key: 'customer_id', label: 'Customer', type: 'party', party: 'customer' },
           { key: 'amount', label: 'Return value (৳)', type: 'range' },
           { key: 'refund', label: 'Settled by', type: 'segment', options: [['cash', 'Cash refund'], ['credit', 'Credited to due']] },
-          { key: 'walk_in', label: 'Walk-in only', type: 'toggle' },
+          { key: 'walk_in', label: 'Cash sales only', type: 'toggle' },
         ]}
         summary={data?.summary && <><Sum label="Returns" value={num(data.summary.total)} /><Sum label="Value" value={tk(data.summary.amount)} tone="rose" /><Sum label="Refunded" value={tk(data.summary.refunded)} /></>} />
       <div className="table-wrap">
         <table className="table">
           <thead><tr><th>Return</th><th>Invoice</th><th>Date</th><th>Customer</th><th className="text-right">Value</th><th className="text-right">Refunded</th><th>Reason</th></tr></thead>
           <tbody>{data?.data.map((r) => (
-            <tr key={r.id}><td className="font-semibold">{r.return_no}</td><td>{r.invoice_no}</td><td>{fmtDateTime(r.return_date)}</td><td>{r.customer_name || 'Walk-in'}</td><td className="text-right">{tk(r.total_amount)}</td><td className="text-right">{tk(r.refund_amount)}</td><td className="text-slate-500">{r.reason}</td></tr>
+            <tr key={r.id}><td className="font-semibold">{r.return_no}</td><td>{r.invoice_no}</td><td>{fmtDateTime(r.return_date)}</td><td>{r.customer_name || 'Cash'}</td><td className="text-right">{tk(r.total_amount)}</td><td className="text-right">{tk(r.refund_amount)}</td><td className="text-slate-500">{r.reason}</td></tr>
           ))}</tbody>
         </table>
         {!data?.data.length && <Empty title="No returns match these filters" />}

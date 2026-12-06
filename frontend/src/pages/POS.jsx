@@ -20,11 +20,12 @@ import Catalog from '../components/pos/Catalog';
 import PaymentModal from '../components/pos/PaymentModal';
 import RecentDrawer from '../components/pos/RecentDrawer';
 import ExchangeModal from '../components/pos/ExchangeModal';
-import { QuickExpense, QuotationModal } from '../components/pos/SmallModals';
+import { QuickExpense, QuotationModal, CancelInvoiceModal } from '../components/pos/SmallModals';
+import InvoiceSearch from '../components/pos/InvoiceSearch';
 import { Kbd, TotalCell } from '../components/pos/parts';
 import { POS_PILL, POS_BTN } from '../components/layout/AppLayout';
 import { computeOffers } from '../utils/offers';
-import { tk, num, variantLabel, cls } from '../utils/format';
+import { tk, num, variantLabel, cls, todayStr } from '../utils/format';
 import { postToDisplay, openDisplay } from '../utils/customerDisplay';
 import { kickDrawer } from '../utils/drawer';
 import { confirmDialog } from '../components/ui/Dialogs';
@@ -260,6 +261,10 @@ export default function POS() {
       setPrintSale(quoteDoc({ ...data.cart, customer: data.cart.customer }, data, n(data.total))); printNode();
     } catch (e) { toast.error(e.message); }
   };
+  // Invoice picked in the invoice search box: show it (print, send, cancel)
+  const [invView, setInvView] = useState(null);
+  const [invCancel, setInvCancel] = useState(null);
+  const openInvoice = async (r) => { try { setInvView((await api.get(`/sales/${r.id}`)).data); } catch (e) { toast.error(e.message); } };
   const printOld = async (id) => {
     try { const { data } = await api.get(`/sales/${id}`); setPrintSale(data); printNode(); } catch (e) { toast.error(e.message); }
   };
@@ -405,9 +410,10 @@ export default function POS() {
   const cartCard = (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgb(15_23_42/.05),0_1px_3px_rgb(15_23_42/.04)] dark:border-slate-800 dark:bg-slate-900">
       {/* search + customer */}
-      <div className="grid gap-2.5 px-3.5 pb-2.5 pt-3.5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="grid gap-2.5 px-3.5 pb-2.5 pt-3.5 sm:grid-cols-[9.5rem_minmax(0,1fr)] xl:grid-cols-[10.5rem_minmax(0,1.55fr)_minmax(0,0.85fr)]">
+        <InvoiceSearch onPick={openInvoice} />
         <ProductPicker variant="pos" onPick={add} autoFocus inputRef={searchRef} placeholder="Scan barcode or type product name, SKU…" suffix={<Kbd>F2</Kbd>} />
-        <CustomerBox customer={cart.customer} onChange={(c) => dispatch({ type: 'field', key: 'customer', value: c })} onAdd={() => setQuickAdd(true)} loyalty={settings.loyalty_enabled === '1'} />
+        <div className="min-w-0 sm:col-span-2 xl:col-span-1"><CustomerBox customer={cart.customer} onChange={(c) => dispatch({ type: 'field', key: 'customer', value: c })} onAdd={() => setQuickAdd(true)} loyalty={settings.loyalty_enabled === '1'} /></div>
       </div>
 
       {/* meta row */}
@@ -575,6 +581,20 @@ export default function POS() {
       <RecentDrawer open={Boolean(drawer)} initialTab={drawer || 'sales'} onClose={() => setDrawer(null)} onPrintSale={printOld} onRetrieve={retrieve}
         onPrintQuotation={printQuotation} shift={shiftOn} heldCount={held.data?.length || 0} quoteReload={quoteKey} />
 
+      <Modal open={!!invView} onClose={() => setInvView(null)} title={`Invoice ${invView?.invoice_no || ''}`} size="sm"
+        footer={invView && <>
+          {invView.status === 'completed' && !invView.exchange_return_id && String(invView.sale_date).slice(0, 10) === todayStr()
+            && <button type="button" className="btn-secondary mr-auto !text-rose-600" onClick={() => setInvCancel(invView)}>Cancel invoice</button>}
+          <Link to={`/sales?q=${encodeURIComponent(invView.invoice_no)}`} className="btn-secondary">Open in Sales</Link>
+          <button type="button" className="btn-primary" onClick={() => { setPrintSale(invView); printNode(); }}>Print</button>
+        </>}>
+        {invView?.status === 'cancelled' && <p className="mb-3 rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">Cancelled: {invView.cancel_reason}</p>}
+        <div className="flex justify-center rounded-xl bg-slate-100 p-3 dark:bg-slate-800"><div className="bg-white shadow"><Receipt sale={invView} /></div></div>
+        {invView?.returns?.length > 0 && <p className="mt-3 text-sm text-amber-600">Returns: {invView.returns.map((x) => `${x.return_no} (${tk(x.total_amount)})`).join(', ')}</p>}
+        {invView && <div className="mt-3"><p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Send receipt</p><ShareReceipt sale={invView} compact /></div>}
+      </Modal>
+      <CancelInvoiceModal sale={invCancel} onClose={() => setInvCancel(null)} onDone={(d) => { setInvCancel(null); setInvView(d); }} />
+
       <QuickExpense open={expOpen} onClose={() => setExpOpen(false)} onSaved={() => { accounts.reload(); shift.reload(); }} />
       <QuotationModal open={quoteOpen} onClose={() => setQuoteOpen(false)} total={t.grand} customer={cart.customer} onSave={saveQuote} />
 
@@ -630,7 +650,7 @@ function ApprovalModal({ state, busy, onClose, onApprove }) {
   );
 }
 
-/** Customer box: rich card (initials, name, phone, old due, points) or a search field for walk-in. */
+/** Customer box: rich card (initials, name, phone, old due, points) or a search field (empty = Cash). */
 function CustomerBox({ customer, onChange, onAdd, loyalty }) {
   const [editing, setEditing] = useState(false);
   const wrap = useRef(null);
@@ -642,7 +662,7 @@ function CustomerBox({ customer, onChange, onAdd, loyalty }) {
       onFocusCapture={() => setEditing(true)}
       onBlurCapture={() => setTimeout(() => { if (wrap.current && !wrap.current.contains(document.activeElement)) setEditing(false); }, 150)}>
       <div className="[&_input]:h-11 [&_input]:rounded-xl [&_input]:pr-12 [&_input]:text-[13.5px]">
-        <PartyPicker type="customer" value={customer} onChange={(c) => { onChange(c); setEditing(false); }} placeholder="Walk-in customer — search name or phone…" allowClear={false} />
+        <PartyPicker type="customer" value={customer} onChange={(c) => { onChange(c); setEditing(false); }} placeholder="Cash — search name or phone…" allowClear={false} />
       </div>
       {show && (
         <button type="button" onClick={() => wrap.current?.querySelector('input')?.focus()}
@@ -654,7 +674,7 @@ function CustomerBox({ customer, onChange, onAdd, loyalty }) {
           </span>
           {n(customer.balance) > 0 && <span className="inline-flex h-[22px] shrink-0 items-center rounded-full bg-rose-50 px-2 text-[11px] font-bold text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">Due {tk(customer.balance)}</span>}
           {loyalty && <span className="hidden h-[22px] shrink-0 items-center rounded-full bg-violet-50 px-2 text-[11px] font-bold text-violet-600 dark:bg-violet-900/30 dark:text-violet-300 2xl:inline-flex">{num(customer.loyalty_points || 0)} pts</span>}
-          <span role="button" tabIndex={-1} aria-label="Remove customer" title="Back to walk-in" onClick={(e) => { e.stopPropagation(); onChange(null); }}
+          <span role="button" tabIndex={-1} aria-label="Remove customer" title="Back to Cash" onClick={(e) => { e.stopPropagation(); onChange(null); }}
             className="shrink-0 rounded-md p-1 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:hover:bg-rose-900/30"><X className="h-3.5 w-3.5" /></span>
         </button>
       )}

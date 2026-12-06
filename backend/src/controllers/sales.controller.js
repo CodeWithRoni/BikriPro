@@ -438,7 +438,7 @@ async function returnTx(conn, req, b, { exchange = false, withDelivery = false }
     total = money(total);
     const refund = exchange ? 0 : money(b.refund_amount ?? (sale.customer_id ? Math.max(total - Number(sale.due_amount), 0) : total));
     if (refund > total) throw badRequest('Refund cannot exceed return value');
-    if (!exchange && !sale.customer_id && refund !== total) throw badRequest('Walk-in returns must be fully refunded');
+    if (!exchange && !sale.customer_id && refund !== total) throw badRequest('Cash (no-name) returns must be fully refunded');
     let accountId = b.account_id;
     if (refund > 0 && !accountId) {
       accountId = (await conn.one("SELECT id FROM accounts WHERE type='cash' AND is_active=true ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;

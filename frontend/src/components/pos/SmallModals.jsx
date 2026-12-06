@@ -56,7 +56,7 @@ export function QuotationModal({ open, onClose, total, customer, onSave }) {
       footer={<><button type="button" className="btn-secondary" onClick={() => go(false)} disabled={busy}>Save only</button><button type="button" className="btn-primary" disabled={busy} onClick={() => go(true)}><FileText className="h-4 w-4" /> Save &amp; print</button></>}>
       <div className="space-y-4">
         <div className="flex items-center justify-between rounded-2xl bg-violet-50 px-4 py-3 text-violet-800 dark:bg-violet-900/25 dark:text-violet-200">
-          <span className="text-sm font-semibold">{customer && !customer.is_walk_in ? customer.name : 'Walk-in customer'}</span>
+          <span className="text-sm font-semibold">{customer && !customer.is_walk_in ? customer.name : 'Cash'}</span>
           <b className="text-xl tabular-nums">{tk(total)}</b>
         </div>
         <Field label="Prices valid for">

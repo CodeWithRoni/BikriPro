@@ -46,7 +46,7 @@ export default function ExchangeModal({ open, onClose, onPick }) {
             {recent.data?.data.filter((x) => x.status !== 'returned').map((x) => (
               <li key={x.id}><button type="button" className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-ocean-50 dark:hover:bg-slate-800" onClick={() => load(x.id)}>
                 <span className="font-semibold text-ocean-700 dark:text-ocean-300">{x.invoice_no}</span>
-                <span className="min-w-0 flex-1 truncate text-slate-500">{x.customer_name || 'Walk-in'} · {fmtDateTime(x.sale_date)}</span>
+                <span className="min-w-0 flex-1 truncate text-slate-500">{x.customer_name || 'Cash'} · {fmtDateTime(x.sale_date)}</span>
                 <b>{tk(x.grand_total)}</b>
               </button></li>
             ))}
@@ -55,7 +55,7 @@ export default function ExchangeModal({ open, onClose, onPick }) {
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-slate-500">{sale.customer?.name || 'Walk-in'} · {fmtDateTime(sale.sale_date)} · Total {tk(sale.grand_total)}</p>
+          <p className="text-sm text-slate-500">{sale.customer?.name || 'Cash'} · {fmtDateTime(sale.sale_date)} · Total {tk(sale.grand_total)}</p>
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Item</th><th className="text-right">Sold</th><th className="text-right">Unit (net)</th><th>Return qty</th><th>Back to stock</th></tr></thead>
             <tbody>{sale.items.map((i) => {

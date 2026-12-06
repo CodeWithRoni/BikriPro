@@ -92,7 +92,7 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
             return (
               <Item key={s.id} icon={ex ? Repeat2 : ReceiptIcon}
                 tone={s.status === 'cancelled' ? 'bg-slate-100 text-slate-400 dark:bg-slate-800' : ex ? 'bg-amber-50 text-amber-600 dark:bg-amber-900/30' : due ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30' : 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30'}
-                title={s.invoice_no} sub={[s.customer_name || 'Walk-in', ex ? 'Exchange' : Number(s.paid_amount) <= 0 && due ? 'Credit sale' : s.pay_methods, `${num(s.item_count)} item${Number(s.item_count) === 1 ? '' : 's'}`, ago(s.sale_date)].filter(Boolean).join(' · ')} amount={tk(s.grand_total)}
+                title={s.invoice_no} sub={[s.customer_name || 'Cash', ex ? 'Exchange' : Number(s.paid_amount) <= 0 && due ? 'Credit sale' : s.pay_methods, `${num(s.item_count)} item${Number(s.item_count) === 1 ? '' : 's'}`, ago(s.sale_date)].filter(Boolean).join(' · ')} amount={tk(s.grand_total)}
                 badge={s.status === 'cancelled' ? 'Cancelled' : s.status === 'returned' ? 'Returned' : ex ? 'Exchange' : due ? `Due ${tk(s.due_amount)}` : 'Paid'}
                 badgeTone={s.status === 'returned' || s.status === 'cancelled' ? 'bg-slate-100 text-slate-500 dark:bg-slate-800' : ex ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' : due ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'}>
                 <button type="button" title="Print receipt" aria-label="Print receipt" className={iconBtn} onClick={() => onPrintSale(s.id)}><Printer className="h-4 w-4" /></button>
@@ -106,7 +106,7 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
           {(tab === 'held' || tab === 'quotation') && held.data && (held.data.length ? held.data.map((h) => (
             <Item key={h.id} icon={tab === 'quotation' ? FileText : PauseCircle}
               tone={tab === 'quotation' ? 'bg-violet-50 text-violet-600 dark:bg-violet-900/30' : 'bg-amber-50 text-amber-600 dark:bg-amber-900/30'}
-              title={h.hold_ref} sub={`${h.customer_name || 'Walk-in'} · ${num(h.item_count)} items · ${ago(h.created_at)}`} amount={tk(h.total)}
+              title={h.hold_ref} sub={`${h.customer_name || 'Cash'} · ${num(h.item_count)} items · ${ago(h.created_at)}`} amount={tk(h.total)}
               badge={tab === 'quotation' && h.valid_until ? (h.valid_until < todayStr() ? 'Expired' : `Valid to ${fmtDate(h.valid_until)}`) : null}
               badgeTone={h.valid_until && h.valid_until < todayStr() ? 'bg-slate-100 text-slate-500 dark:bg-slate-800' : 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300'}>
               {tab === 'quotation' && <button type="button" title="Print quotation" aria-label="Print quotation" className={iconBtn} onClick={() => onPrintQuotation(h.id)}><Printer className="h-4 w-4" /></button>}
@@ -117,7 +117,7 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
 
           {tab === 'returns' && returns.data && (returns.data.data.length ? returns.data.data.map((r) => (
             <Item key={r.id} icon={Undo2} tone="bg-rose-50 text-rose-600 dark:bg-rose-900/30" title={r.return_no}
-              sub={`${r.invoice_no} · ${r.customer_name || 'Walk-in'} · ${ago(r.return_date)}`} amount={`− ${tk(r.total_amount)}`}
+              sub={`${r.invoice_no} · ${r.customer_name || 'Cash'} · ${ago(r.return_date)}`} amount={`− ${tk(r.total_amount)}`}
               badge={Number(r.refund_amount) > 0 ? `Refund ${tk(r.refund_amount)}` : 'To due'} badgeTone="bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300" />
           )) : <Empty text="No returns found." />)}
         </div>

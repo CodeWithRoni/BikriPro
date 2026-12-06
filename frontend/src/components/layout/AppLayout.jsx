@@ -123,7 +123,7 @@ export default function AppLayout() {
             ) : branchName && <span className={cls(POS_PILL, 'hidden md:inline-flex')}><Store className="h-[15px] w-[15px]" /> {branchName}</span>}
             <div id="pos-toolbar" className="flex min-w-0 flex-1 items-center gap-2.5" />
             <div className="flex shrink-0 items-center gap-2.5" ref={menuRef}>
-              <button type="button" onClick={openSearch} className={POS_BTN} aria-label="Search" title={`Search (${SEARCH_KEY})`}><Search className="h-[15px] w-[15px]" /></button>
+              <button type="button" onClick={openSearch} className={cls(POS_BTN, "hidden min-[1500px]:inline-flex")} aria-label="Search" title={`Search (${SEARCH_KEY})`}><Search className="h-[15px] w-[15px]" /></button>
               <button type="button" onClick={() => dispatch(toggleTheme())} className={cls(POS_BTN, 'hidden sm:inline-flex')} aria-label="Toggle theme" title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
                 {theme === 'dark' ? <Sun className="h-[15px] w-[15px]" /> : <Moon className="h-[15px] w-[15px]" />}
               </button>

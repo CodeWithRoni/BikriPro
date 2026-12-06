@@ -1,7 +1,7 @@
 /**
- * Seeds the minimum a fresh shop needs: admin user, security PIN, cash + MFS
- * accounts, a walk-in customer, expense categories and clothing categories.
- * Pass --demo to also add sample products, a supplier and a customer.
+ * Seeds the minimum a fresh shop needs: admin user, security PIN, the cash drawer and the
+ * "Cash" customer (sales without a name). Everything else starts empty.
+ * Pass --demo to also add sample categories, products, a supplier and a customer.
  *
  * Default login:  admin / admin123     Security PIN: 1234   (change both after first login!)
  */
@@ -22,21 +22,15 @@ async function seed({ demo = process.argv.includes('--demo') } = {}) {
   await q("INSERT INTO settings (setting_key, setting_value) VALUES ('security_pin_hash', ?) ON CONFLICT (setting_key) DO NOTHING",
     [await bcrypt.hash('1234', 10)]);
 
+  // A new shop starts empty — only the cash drawer and the "Cash" customer (sales without a name).
   const [{ n: accounts }] = await q('SELECT COUNT(*) AS n FROM accounts');
-  if (!accounts) {
-    await q(`INSERT INTO accounts (name, type, provider, is_default) VALUES
-      ('Cash Drawer', 'cash', NULL, true), ('bKash', 'mfs', 'bKash', true), ('Nagad', 'mfs', 'Nagad', false),
-      ('Card (POS Machine)', 'card', NULL, true), ('Bank Account', 'bank', NULL, true)`);
-  }
-  await q("INSERT INTO customers (name, is_walk_in) SELECT 'Walk-in Customer', true WHERE NOT EXISTS (SELECT 1 FROM customers WHERE is_walk_in)");
-  for (const n of ['Shop Rent', 'Electricity', 'Staff Salary', 'Transport', 'Snacks & Tea', 'Internet & Mobile', 'Others']) {
-    await q('INSERT INTO expense_categories (name) VALUES (?) ON CONFLICT (name) DO NOTHING', [n]);
-  }
-  for (const n of ['Shirt', 'T-Shirt', 'Polo', 'Panjabi', 'Pant', 'Jeans', 'Saree', 'Three-Piece', 'Kurti', 'Kids Wear', 'Accessories']) {
-    await q('INSERT INTO categories (name) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM categories WHERE parent_id IS NULL AND lower(name) = lower(?))', [n, n]);
-  }
+  if (!accounts) await q("INSERT INTO accounts (name, type, provider, is_default) VALUES ('Cash Drawer', 'cash', NULL, true)");
+  await q("INSERT INTO customers (name, is_walk_in) SELECT 'Cash', true WHERE NOT EXISTS (SELECT 1 FROM customers WHERE is_walk_in)");
 
   if (demo) {
+    for (const n of ['Shirt', 'Polo', 'Panjabi', 'Jeans', 'Three-Piece']) {
+      await q('INSERT INTO categories (name) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM categories WHERE parent_id IS NULL AND lower(name) = lower(?))', [n, n]);
+    }
     for (const n of ['Easy', 'Yellow', 'Sailor', 'Local']) await q('INSERT INTO brands (name) VALUES (?) ON CONFLICT (name) DO NOTHING', [n]);
     const cat = async (n) => (await q('SELECT id FROM categories WHERE name = ?', [n]))[0].id;
     const brand = async (n) => (await q('SELECT id FROM brands WHERE name = ?', [n]))[0].id;

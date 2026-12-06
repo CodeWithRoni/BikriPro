@@ -37,22 +37,4 @@ begin
   end if;
 end $$;
 
--- Starter values for a Bangladeshi clothing shop (only on an empty table)
-insert into public.product_attributes (kind, name, value, sort_order)
-select v.kind, v.name, v.value, v.sort_order
-from (values
-  ('unit', 'Piece', 'pcs', 1), ('unit', 'Set', 'set', 2), ('unit', 'Pair', 'pair', 3),
-  ('unit', 'Dozen', 'dzn', 4), ('unit', 'Gauge / Yard', 'yd', 5), ('unit', 'Meter', 'm', 6),
-  ('size', 'XS', null, 1), ('size', 'S', null, 2), ('size', 'M', null, 3), ('size', 'L', null, 4),
-  ('size', 'XL', null, 5), ('size', 'XXL', null, 6), ('size', '3XL', null, 7), ('size', 'Free Size', null, 8),
-  ('color', 'Black', '#111827', 1), ('color', 'White', '#ffffff', 2), ('color', 'Navy', '#1e3a8a', 3),
-  ('color', 'Red', '#dc2626', 4), ('color', 'Maroon', '#7f1d1d', 5), ('color', 'Blue', '#2563eb', 6),
-  ('color', 'Sky Blue', '#38bdf8', 7), ('color', 'Green', '#16a34a', 8), ('color', 'Olive', '#65a30d', 9),
-  ('color', 'Grey', '#6b7280', 10), ('color', 'Ash', '#b6b6b4', 11), ('color', 'Beige', '#e7d8b8', 12),
-  ('color', 'Pink', '#ec4899', 13), ('color', 'Yellow', '#facc15', 14), ('color', 'Brown', '#92400e', 15),
-  ('variation', 'Shirt / T-Shirt sizes', 'S, M, L, XL, XXL', 1),
-  ('variation', 'Pant waist', '28, 30, 32, 34, 36, 38', 2),
-  ('variation', 'Panjabi sizes', '38, 40, 42, 44, 46', 3),
-  ('variation', 'Kids age', '1-2Y, 3-4Y, 5-6Y, 7-8Y, 9-10Y', 4)
-) as v(kind, name, value, sort_order)
-where not exists (select 1 from public.product_attributes);
+-- No starter values: a new shop adds its own units, sizes, colours and variation sets (Product Setup).
