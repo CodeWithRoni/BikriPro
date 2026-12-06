@@ -9,6 +9,8 @@ import FilterBar, { useFilters, toParams, Sum } from './FilterBar';
 import { tk, num, fmtDate, todayStr, downloadCsv, cls } from '../utils/format';
 import { printNode } from './receipt/Receipt';
 import Select from './ui/Select';
+import { confirmDialog } from './ui/Dialogs';
+import { DateInput } from './ui/DateInput';
 
 const TXN_TYPES = {
   customer: [['sale', 'Sales'], ['sale_return', 'Returns'], ['collection', 'Collections'], ['adjustment', 'Adjustments']],
@@ -33,7 +35,7 @@ export default function PartiesPage({ type, icon, title, subtitle }) {
   const [ledgerOf, setLedgerOf] = useState(null);
 
   const remove = async (p) => {
-    if (!window.confirm(`Delete ${p.name}?`)) return;
+    if (!(await confirmDialog({ title: `Delete ${p.name}?`, message: 'Their old invoices and payments stay in the reports.', danger: true }))) return;
     try { await api.delete(`${path}/${p.id}`); toast.success('Deleted'); reload(); } catch (e) { toast.error(e.message); }
   };
 
@@ -161,7 +163,7 @@ function Ledger({ type, party, onClose }) {
             {type === 'customer' && adj.reason === 'round_off' && (
               <div className="flex gap-1.5">{[20, 50, 100].map((v) => <button type="button" key={v} className="chip" onClick={() => setAdj({ ...adj, amount: String(v) })}>{v} Tk</button>)}</div>
             )}
-            <Field label="Date"><input type="date" className="input" value={adj.adj_date} onChange={(e) => setAdj({ ...adj, adj_date: e.target.value })} /></Field>
+            <Field label="Date"><DateInput className="input" value={adj.adj_date} onChange={(e) => setAdj({ ...adj, adj_date: e.target.value })} /></Field>
             <Field label="Note"><input className="input" value={adj.note} onChange={(e) => setAdj({ ...adj, note: e.target.value })} /></Field>
           </div>
         )}

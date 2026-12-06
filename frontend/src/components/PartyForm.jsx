@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import api from '../api/client';
 import { Modal, Field, Spinner } from './ui';
 import Select from './ui/Select';
+import { DateInput } from './ui/DateInput';
 
 const blank = (type) => ({
   name: '', phone: '', address: '', area: '', opening_balance: 0, notes: '',
@@ -67,7 +68,7 @@ export default function PartyForm({ type = 'customer', open, onClose, onSaved, e
         <Field label="Name *" className="sm:col-span-2"><input className="input" autoFocus value={f.name} onChange={set('name')} /></Field>
         <Field label="Phone number"><input className="input" inputMode="tel" placeholder="01XXXXXXXXX" value={f.phone || ''} onChange={set('phone')} /></Field>
         {type === 'customer'
-          ? <Field label="Date of birth (optional)" hint="Used for automatic birthday SMS"><input type="date" className="input" value={f.dob || ''} onChange={set('dob')} /></Field>
+          ? <Field label="Date of birth (optional)" hint="Used for automatic birthday SMS"><DateInput className="input" value={f.dob || ''} onChange={set('dob')} /></Field>
           : <Field label="Company / Shop"><input className="input" value={f.company || ''} onChange={set('company')} /></Field>}
         <Field label="Address" className="sm:col-span-2"><input className="input" value={f.address || ''} onChange={set('address')} /></Field>
 

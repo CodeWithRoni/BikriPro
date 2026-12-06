@@ -10,6 +10,8 @@ import useCatalog from '../hooks/useCatalog';
 import { PageHeader, Spinner } from '../components/ui';
 import { cls } from '../utils/format';
 import Select from '../components/ui/Select';
+import { confirmDialog } from '../components/ui/Dialogs';
+import ColorPicker from '../components/ui/ColorPicker';
 
 const TONES = {
   ocean: 'bg-ocean-50 text-ocean-600 dark:bg-ocean-900/30 dark:text-ocean-300',
@@ -131,7 +133,7 @@ function SetupCard({ title, icon: Icon, tone, placeholder, extra, items, save, r
     setForm({ name: i.name, ...(extra ? { [extra.key]: i[extra.key] ?? extra.default ?? '' } : {}) });
   };
   const del = async (i) => {
-    if (!window.confirm(confirmText ? confirmText(i) : `Delete "${i.name}"?`)) return;
+    if (!(await confirmDialog({ title: confirmText ? confirmText(i) : `Delete "${i.name}"?`, danger: true }))) return;
     try { await remove(i); toast.success('Deleted'); if (editId === i.id) reset(); } catch (err) { toast.error(err.message); }
   };
 
@@ -142,10 +144,7 @@ function SetupCard({ title, icon: Icon, tone, placeholder, extra, items, save, r
         {extra.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </Select>
     ) : extra.type === 'color' ? (
-      <label className="relative h-[34px] w-11 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700" title="Pick colour">
-        <span className="absolute inset-0" style={{ background: form[extra.key] || extra.default }} />
-        <input type="color" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" value={form[extra.key] || extra.default} onChange={(e) => setForm({ ...form, [extra.key]: e.target.value })} />
-      </label>
+      <ColorPicker value={form[extra.key] || extra.default} onChange={(e) => setForm({ ...form, [extra.key]: e.target.value })} />
     ) : (
       <input className={cls('input-sm', extra.block ? 'w-full' : extra.width || 'w-28 shrink-0')} placeholder={extra.placeholder} value={form[extra.key] || ''} onChange={(e) => setForm({ ...form, [extra.key]: e.target.value })} />
     )

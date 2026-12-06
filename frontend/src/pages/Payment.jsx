@@ -7,6 +7,7 @@ import { PartyPicker, AccountSelect } from '../components/Pickers';
 import { PageHeader, Field, Empty, Tabs, Spinner, Pagination, useDebounced } from '../components/ui';
 import FilterBar, { useFilters, toParams, Sum, METHODS } from '../components/FilterBar';
 import { tk, num, fmtDate, todayStr, monthStart, addDays, cls } from '../utils/format';
+import { DateInput } from '../components/ui/DateInput';
 
 /** Payment — payables & payments made to suppliers. */
 export default function Payment() {
@@ -52,7 +53,7 @@ export default function Payment() {
           <Field label="Amount"><input type="number" className="input text-lg font-bold" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
           <Field label="Pay from"><AccountSelect value={f.account_id} onChange={(v) => setF({ ...f, account_id: v })} /></Field>
           <Field label="TrxID / cheque no."><input className="input" value={f.trx_ref} onChange={(e) => setF({ ...f, trx_ref: e.target.value })} /></Field>
-          <Field label="Date"><input type="date" className="input" value={f.payment_date} onChange={(e) => setF({ ...f, payment_date: e.target.value })} /></Field>
+          <Field label="Date"><DateInput className="input" value={f.payment_date} onChange={(e) => setF({ ...f, payment_date: e.target.value })} /></Field>
           <Field label="Note"><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
           <p className="text-xs text-slate-500">Rebates or commissions from the supplier? Add them as a ledger adjustment in Suppliers → Ledger.</p>
           <button type="button" className="btn-primary w-full py-3" disabled={busy || !supplier || !(Number(f.amount) > 0)} onClick={save}>{busy && <Spinner className="h-4 w-4 text-white" />} Save payment</button>

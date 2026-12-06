@@ -27,6 +27,7 @@ import { computeOffers } from '../utils/offers';
 import { tk, num, variantLabel, cls } from '../utils/format';
 import { postToDisplay, openDisplay } from '../utils/customerDisplay';
 import { kickDrawer } from '../utils/drawer';
+import { confirmDialog } from '../components/ui/Dialogs';
 
 // ---------------- cart state ----------------
 const EMPTY = {
@@ -256,7 +257,7 @@ export default function POS() {
   const retrieve = async (h) => {
     try {
       const { data } = await api.get(`/sales/held/${h.id}`);
-      if (cart.items.length && !window.confirm('Replace the current cart?')) return;
+      if (cart.items.length && !(await confirmDialog({ title: 'Replace the current cart?', message: 'The items in the cart now will be removed.', confirmText: 'Replace' }))) return;
       const { quote, ...c } = data.cart;
       dispatch({ type: 'load', cart: { ...c, holdId: data.kind === 'hold' ? h.id : null, quoteId: data.kind === 'quotation' ? h.id : null } });
       setPayments([]); setDrawer(null);
@@ -324,7 +325,7 @@ export default function POS() {
     setPayments(pays);
     complete(false, pays);
   };
-  const clearCart = () => { if ((cart.items.length || cart.customer) && window.confirm('Clear the whole cart?')) reset(); };
+  const clearCart = async () => { if ((cart.items.length || cart.customer) && (await confirmDialog({ title: 'Clear the whole cart?', danger: true, confirmText: 'Clear cart' }))) reset(); };
   const roundDown = (step) => {
     const before = t.grand + n(cart.roundOff);
     const r = Math.round((before % step) * 100) / 100;
@@ -589,8 +590,8 @@ export default function POS() {
       <ApprovalModal state={approval} busy={busy} onClose={() => setApproval(null)} onApprove={(pin) => complete(approval.print, approval.override, pin)} />
 
       <ExchangeModal open={exOpen} onClose={() => setExOpen(false)}
-        onPick={(ex, customer) => {
-          if (cart.items.length && !cart.exchange && !window.confirm('Start an exchange? The current cart stays and becomes the new items.')) return;
+        onPick={async (ex, customer) => {
+          if (cart.items.length && !cart.exchange && !(await confirmDialog({ title: 'Start an exchange?', message: 'The current cart stays and becomes the new items.', confirmText: 'Start exchange' }))) return;
           dispatch({ type: 'field', key: 'exchange', value: ex });
           if (customer && !cart.customer) dispatch({ type: 'field', key: 'customer', value: customer });
           setExOpen(false); setPayments([]);

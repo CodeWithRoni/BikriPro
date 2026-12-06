@@ -6,6 +6,7 @@ import useCatalog from '../hooks/useCatalog';
 import { PageHeader, Tabs, Empty, Spinner, Badge, useDebounced } from '../components/ui';
 import FilterBar, { useFilters, Sum, DATE_PRESETS } from '../components/FilterBar';
 import { tk, num, fmtDate, monthStart, todayStr, addDays, cls } from '../utils/format';
+import { DateInput } from '../components/ui/DateInput';
 
 // Chart colours (validated for colour-blind separation in light & dark):
 // single measure = brand blue; two periods = blue (A) + amber (B).
@@ -314,9 +315,9 @@ function PeriodPicker({ label, sw, value, onChange }) {
     <div>
       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500"><span className={cls('h-2.5 w-2.5 rounded-sm', sw)} />{label}</p>
       <div className="flex flex-wrap items-center gap-1.5">
-        <input type="date" className="input-sm w-auto" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} />
+        <DateInput className="input-sm w-auto" value={value.from} onChange={(e) => onChange({ ...value, from: e.target.value })} />
         <span className="text-slate-400">→</span>
-        <input type="date" className="input-sm w-auto" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} />
+        <DateInput className="input-sm w-auto" value={value.to} onChange={(e) => onChange({ ...value, to: e.target.value })} />
         {DATE_PRESETS.filter(([l]) => ['This month', 'Last month', '30 days', 'This year'].includes(l)).map(([l, fn]) => (
           <button type="button" key={l} className="chip py-0.5" onClick={() => { const [x, y] = fn(); onChange({ from: x, to: y }); }}>{l}</button>
         ))}

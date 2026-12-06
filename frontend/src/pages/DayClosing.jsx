@@ -8,6 +8,7 @@ import { PageHeader, Modal, Field, Empty, Pagination, Spinner, Badge, StatCard, 
 import { AccountSelect } from '../components/Pickers';
 import FilterBar, { useFilters, Sum } from '../components/FilterBar';
 import { tk, num, fmtDateTime, monthStart, todayStr, cls } from '../utils/format';
+import { confirmDialog } from '../components/ui/Dialogs';
 
 export const NOTES = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
 const REF_LABEL = {
@@ -197,7 +198,7 @@ function CloseShift({ session, onClose, onDone }) {
   const reset = () => { setNotes({}); setAmount(''); setNote(''); };
   const submit = async () => {
     if (counted === null) return toast.error('Enter the cash you counted');
-    if (variance !== 0 && !window.confirm(`Cash is ${variance < 0 ? 'SHORT' : 'OVER'} by ${tk(Math.abs(variance))}. Close the shift anyway?`)) return;
+    if (variance !== 0 && !(await confirmDialog({ title: `Cash is ${variance < 0 ? 'short' : 'over'} by ${tk(Math.abs(variance))}`, message: 'Close the shift anyway? The difference is recorded.', danger: variance < 0, confirmText: 'Close shift' }))) return;
     setBusy(true);
     try {
       await api.post(`/cash-sessions/${session.id}/close`, { counted_cash: counted, denominations: Object.keys(notes).length ? notes : null, note });

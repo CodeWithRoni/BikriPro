@@ -11,6 +11,7 @@ import PartyForm from '../components/PartyForm';
 import { PageHeader, Tabs, Field, Empty, Pagination, Modal, Spinner, Badge, useDebounced } from '../components/ui';
 import FilterBar, { useFilters, toParams, Sum } from '../components/FilterBar';
 import { tk, num, todayStr, monthStart, fmtDate, variantLabel, cls } from '../utils/format';
+import { DateInput } from '../components/ui/DateInput';
 
 export default function Purchase() {
   const [params, setParams] = useSearchParams();
@@ -90,7 +91,7 @@ function NewPurchase({ onDone }) {
           <Field label="Supplier *"><div className="flex gap-2"><div className="min-w-0 flex-1"><PartyPicker type="supplier" value={supplier} onChange={setSupplier} /></div><button type="button" className="btn-secondary px-3" onClick={() => setNewSup(true)} aria-label="New supplier"><Plus className="h-4 w-4" /></button></div></Field>
           {supplier && <SupplierDueCard supplier={supplier} info={supInfo} due={prevDue} />}
         </div>
-        <Field label="Purchase date"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Purchase date"><DateInput className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Supplier bill no."><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} /></Field>
       </div>
 

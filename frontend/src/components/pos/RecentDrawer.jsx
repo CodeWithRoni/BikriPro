@@ -6,6 +6,7 @@ import useApi from '../../hooks/useApi';
 import { useDebounced, Spinner } from '../ui';
 import { CancelInvoiceModal } from './SmallModals';
 import { tk, num, todayStr, fmtDateTime, fmtDate, cls } from '../../utils/format';
+import { confirmDialog } from '../ui/Dialogs';
 
 const TABS = [['sales', 'Sales'], ['held', 'Held'], ['quotation', 'Quotations'], ['returns', 'Returns']];
 
@@ -32,7 +33,7 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
   const todaySum = useApi(open ? '/sales' : null, { from: today, to: today, limit: 1 });
 
   const del = async (h) => {
-    if (!window.confirm(`Delete ${h.hold_ref}?`)) return;
+    if (!(await confirmDialog({ title: `Delete ${h.hold_ref}?`, danger: true }))) return;
     try { await api.delete(`/sales/held/${h.id}`); held.reload(); toast.success(`${h.hold_ref} deleted`); } catch (e) { toast.error(e.message); }
   };
 

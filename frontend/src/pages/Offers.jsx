@@ -9,6 +9,8 @@ import Select from '../components/ui/Select';
 import { ProductPicker } from '../components/Pickers';
 import FilterBar, { useFilters, Sum } from '../components/FilterBar';
 import { tk, num, fmtDate, todayStr, addDays, cls } from '../utils/format';
+import { confirmDialog } from '../components/ui/Dialogs';
+import { DateInput } from '../components/ui/DateInput';
 
 export const OFFER_TYPES = [
   ['percent', '% off items', Percent, 'e.g. Eid offer 20% off all shirts'],
@@ -56,7 +58,7 @@ export default function Offers() {
 
   const toggle = async (o) => { try { await api.patch(`/offers/${o.id}/toggle`); reload(); } catch (e) { toast.error(e.message); } };
   const remove = async (o) => {
-    if (!window.confirm(`Delete offer "${o.name}"? Old invoices keep their discounts.`)) return;
+    if (!(await confirmDialog({ title: `Delete offer "${o.name}"?`, message: 'Old invoices keep their discounts.', danger: true }))) return;
     try { await api.delete(`/offers/${o.id}`); toast.success('Deleted'); reload(); } catch (e) { toast.error(e.message); }
   };
   const running = (data || []).filter((o) => o.status === 'running').length;
@@ -201,8 +203,8 @@ function OfferForm({ form, setForm, catalog: c, onSaved }) {
         )}
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Starts"><input type="date" className="input" value={f.starts_on} onChange={(e) => set({ starts_on: e.target.value })} /></Field>
-          <Field label="Ends" hint="Leave empty for no end"><input type="date" className="input" value={f.ends_on} min={f.starts_on || undefined} onChange={(e) => set({ ends_on: e.target.value })} /></Field>
+          <Field label="Starts"><DateInput className="input" value={f.starts_on} onChange={(e) => set({ starts_on: e.target.value })} /></Field>
+          <Field label="Ends" hint="Leave empty for no end"><DateInput className="input" value={f.ends_on} min={f.starts_on || undefined} onChange={(e) => set({ ends_on: e.target.value })} /></Field>
           <Field label="Quick length">
             <Select className="input" value="" onChange={(e) => e.target.value && set({ starts_on: f.starts_on || todayStr(), ends_on: addDays(Number(e.target.value), f.starts_on || todayStr()) })}>
               <option value="">Choose…</option><option value="2">3 days</option><option value="6">1 week</option><option value="14">15 days</option><option value="29">1 month</option>

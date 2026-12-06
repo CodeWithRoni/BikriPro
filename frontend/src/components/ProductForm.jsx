@@ -8,6 +8,8 @@ import { Modal, Spinner } from './ui';
 import { processProductImage, blobName } from '../utils/image';
 import { cls } from '../utils/format';
 import Select from './ui/Select';
+import { promptDialog } from './ui/Dialogs';
+import SuggestInput from './ui/SuggestInput';
 
 const newVariant = () => ({ size: '', color: '', sku: '', barcode: '', purchase_price: '', retail_price: '', wholesale_price: '', opening_stock: '', low_stock_alert: 3 });
 const blankProduct = () => ({ name: '', main_id: '', sub_id: '', brand_id: '', description: '', unit: 'pcs', is_favorite: false });
@@ -108,8 +110,8 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
   const quickCreate = async (kind) => {
     const label = { main: 'category', sub: 'sub category', brand: 'brand' }[kind];
     if (kind === 'sub' && !f.main_id) return toast.error('Choose a category first');
-    const name = window.prompt(`New ${label} name`);
-    if (!name?.trim()) return;
+    const name = await promptDialog({ title: `New ${label}`, label: `${label[0].toUpperCase()}${label.slice(1)} name`, confirmText: 'Add' });
+    if (!name) return;
     try {
       if (kind === 'brand') {
         const { data } = await api.post('/brands', { name });
@@ -151,8 +153,6 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
         <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
         <button type="button" className="btn-primary" disabled={busy} onClick={save}>{busy && <Spinner className="h-4 w-4 text-white" />} Save product</button>
       </>}>
-      <datalist id="bp-sizes">{c.sizes.map((s) => <option key={s.id} value={s.name} />)}</datalist>
-      <datalist id="bp-colors">{c.colors.map((s) => <option key={s.id} value={s.name} />)}</datalist>
 
       <div className="grid gap-5 md:grid-cols-[190px_minmax(0,1fr)]">
         {/* Image */}
@@ -238,11 +238,11 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
             {variants.map((v, i) => (
               // eslint-disable-next-line react/no-array-index-key
               <div key={v.id || `n${i}`} className={cls('relative grid grid-cols-2 gap-2 p-3 pr-11 sm:grid-cols-4 lg:items-center lg:py-2 lg:pr-3', COLS(withStock))}>
-                <Cell label="Size"><input className="input-sm" list="bp-sizes" value={v.size || ''} onChange={(e) => setV(i, 'size', e.target.value)} /></Cell>
+                <Cell label="Size"><SuggestInput className="input-sm" options={c.sizes.map((x) => x.name)} value={v.size || ''} onChange={(e) => setV(i, 'size', e.target.value)} /></Cell>
                 <Cell label="Colour">
                   <div className="relative">
                     {c.colorHex(v.color) && <span className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border border-black/10" style={{ background: c.colorHex(v.color) }} />}
-                    <input className={cls('input-sm', c.colorHex(v.color) && 'pl-7')} list="bp-colors" value={v.color || ''} onChange={(e) => setV(i, 'color', e.target.value)} />
+                    <SuggestInput className={cls('input-sm w-full', c.colorHex(v.color) && 'pl-7')} options={c.colors.map((x) => ({ value: x.name, color: c.colorHex(x.name) }))} value={v.color || ''} onChange={(e) => setV(i, 'color', e.target.value)} />
                   </div>
                 </Cell>
                 <Cell label="SKU"><input className="input-sm" placeholder="auto" value={v.sku || ''} onChange={(e) => setV(i, 'sku', e.target.value)} /></Cell>

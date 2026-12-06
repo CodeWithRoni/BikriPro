@@ -8,6 +8,8 @@ import { AccountSelect } from '../components/Pickers';
 import FilterBar, { useFilters, toParams, Sum, METHODS } from '../components/FilterBar';
 import { tk, num, fmtDate, todayStr, monthStart, cls, downloadCsv } from '../utils/format';
 import Select from '../components/ui/Select';
+import { confirmDialog } from '../components/ui/Dialogs';
+import { DateInput } from '../components/ui/DateInput';
 
 const BAR = ['bg-ocean-500', 'bg-violet-500', 'bg-amber-500', 'bg-emerald-500', 'bg-rose-500', 'bg-sky-500', 'bg-slate-400'];
 
@@ -114,7 +116,7 @@ export default function Expenses() {
           </Field>
           <Field label="Amount"><input type="number" min="0" className="input no-spin text-lg font-bold" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
           <Field label="Paid from"><AccountSelect value={f.account_id} onChange={(v) => setF({ ...f, account_id: v })} /></Field>
-          <Field label="Date"><input type="date" className="input" value={f.expense_date} onChange={(e) => setF({ ...f, expense_date: e.target.value })} /></Field>
+          <Field label="Date"><DateInput className="input" value={f.expense_date} onChange={(e) => setF({ ...f, expense_date: e.target.value })} /></Field>
           <Field label="Note"><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
           <button type="button" className="btn-primary w-full" disabled={busy || !(Number(f.amount) > 0)} onClick={save}>{busy && <Spinner className="h-4 w-4 text-white" />} Save expense</button>
         </div>
@@ -143,10 +145,8 @@ function CategoryManager({ open, onClose, cats, onChanged }) {
     try { await api.put(`/expense-categories/${edit.id}`, { name: edit.name }); toast.success('Renamed'); setEdit(null); onChanged(); } catch (err) { toast.error(err.message); }
   };
   const remove = async (c) => {
-    const msg = c.expense_count > 0
-      ? `Delete "${c.name}"? Its ${c.expense_count} expense(s) (${tk(c.total_amount)}) will be kept and shown as "Other".`
-      : `Delete "${c.name}"?`;
-    if (!window.confirm(msg)) return;
+    const msg = c.expense_count > 0 ? `Its ${c.expense_count} expense(s) (${tk(c.total_amount)}) will be kept and shown as "Other".` : '';
+    if (!(await confirmDialog({ title: `Delete "${c.name}"?`, message: msg, danger: true }))) return;
     try { await api.delete(`/expense-categories/${c.id}`); toast.success('Deleted'); onChanged(c.id); } catch (err) { toast.error(err.message); }
   };
 

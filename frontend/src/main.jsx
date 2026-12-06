@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast';
 import { store, loggedOut } from './store';
 import { setUnauthorizedHandler } from './api/client';
 import App from './App';
+import { DialogHost } from './components/ui/Dialogs';
 import './index.css';
 
 // Expired/invalid token anywhere → back to login
@@ -20,6 +21,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <Provider store={store}>
       <HashRouter>
         <App />
+        <DialogHost />
         <Toaster position="top-center" toastOptions={{ className: '!rounded-xl !text-sm dark:!bg-slate-800 dark:!text-slate-100', duration: 3000 }} />
       </HashRouter>
     </Provider>

@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import api from '../api/client';
 import { Spinner } from './ui';
 import { cls } from '../utils/format';
+import { promptDialog, infoDialog } from './ui/Dialogs';
 
 /** Public link to a receipt, opened from the shop's web app (works on any phone, no login). */
 export function receiptUrl(token, settings) {
@@ -52,7 +53,7 @@ export default function ShareReceipt({ sale, compact = false }) {
   const sms = () => run('sms', async () => {
     let to = phone;
     if (!to) {
-      to = window.prompt('Customer mobile number (01XXXXXXXXX)');
+      to = await promptDialog({ title: 'Send receipt by SMS', label: 'Customer mobile number', placeholder: '01XXXXXXXXX', inputMode: 'tel', digits: true, maxLength: 14, confirmText: 'Send SMS' });
       if (!to) return;
     }
     const url = await link();
@@ -61,7 +62,7 @@ export default function ShareReceipt({ sale, compact = false }) {
   });
   const copy = () => run('copy', async () => {
     const url = await link();
-    try { await navigator.clipboard.writeText(url); } catch { window.prompt('Copy this link', url); }
+    try { await navigator.clipboard.writeText(url); } catch { await infoDialog({ title: 'Copy this link', message: 'Copying was blocked on this device. Select the link and copy it.', copyText: url }); return; }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     toast.success('Receipt link copied');

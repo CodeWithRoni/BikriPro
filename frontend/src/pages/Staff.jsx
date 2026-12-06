@@ -9,6 +9,8 @@ import Select from '../components/ui/Select';
 import { AccountSelect } from '../components/Pickers';
 import FilterBar, { Sum } from '../components/FilterBar';
 import { tk, num, fmtDate, todayStr, monthStart, cls } from '../utils/format';
+import { confirmDialog } from '../components/ui/Dialogs';
+import { DateInput, TimeInput } from '../components/ui/DateInput';
 
 const thisMonth = () => todayStr().slice(0, 7);
 const STATUS = [['present', 'Present', 'bg-emerald-500'], ['half', 'Half day', 'bg-amber-400'], ['absent', 'Absent', 'bg-rose-500'], ['leave', 'Leave', 'bg-sky-500'], ['off', 'Day off', 'bg-slate-400']];
@@ -16,7 +18,7 @@ const STATUS_COLOR = Object.fromEntries(STATUS.map(([k, , c]) => [k, c]));
 const BAR = 'bg-[#1d74e6] dark:bg-[#4594f5]';
 
 function MonthInput({ value, onChange }) {
-  return <input type="month" className="input-sm w-auto" value={value} max={thisMonth()} onChange={(e) => e.target.value && onChange(e.target.value)} />;
+  return <DateInput mode="month" clearable={false} className="input-sm w-auto" value={value} max={thisMonth()} onChange={(e) => e.target.value && onChange(e.target.value)} />;
 }
 
 export default function Staff() {
@@ -100,7 +102,7 @@ function Employees() {
             <Field label="Name *"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></Field>
             <Field label="Mobile"><input className="input" value={form.phone || ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
             <Field label="Designation"><input className="input" value={form.designation || ''} onChange={(e) => setForm({ ...form, designation: e.target.value })} placeholder="Salesman, Cashier…" /></Field>
-            <Field label="Joining date"><input type="date" className="input" value={form.join_date || ''} onChange={(e) => setForm({ ...form, join_date: e.target.value })} /></Field>
+            <Field label="Joining date"><DateInput className="input" value={form.join_date || ''} onChange={(e) => setForm({ ...form, join_date: e.target.value })} /></Field>
             <Field label="Monthly salary (৳)"><input type="number" min="0" className="input no-spin" value={form.monthly_salary} onChange={(e) => setForm({ ...form, monthly_salary: e.target.value })} /></Field>
             <Field label="Commission on own sales (%)"><input type="number" min="0" step="0.1" className="input no-spin" value={form.commission_percent} onChange={(e) => setForm({ ...form, commission_percent: e.target.value })} /></Field>
             <Field label="Monthly sales target (৳)"><input type="number" min="0" className="input no-spin" value={form.monthly_target} onChange={(e) => setForm({ ...form, monthly_target: e.target.value })} /></Field>
@@ -150,7 +152,7 @@ function Attendance() {
       <div className="card mb-4 overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3 dark:border-slate-800">
           <CalendarCheck className="h-5 w-5 text-ocean-600" />
-          <input type="date" className="input-sm w-auto" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <DateInput clearable={false} className="input-sm w-auto" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} />
           <button type="button" className="chip" onClick={() => data?.employees.forEach((emp) => !entries[emp.id]?.status && set(emp.id, { status: 'present' }))}>Mark everyone else present</button>
           <button type="button" className="btn-primary ml-auto" disabled={busy || !data?.employees.length} onClick={save}>{busy && <Spinner className="h-4 w-4 text-white" />}<Save className="h-4 w-4" /> Save</button>
         </div>
@@ -169,8 +171,8 @@ function Attendance() {
                   </div>
                   {['present', 'half'].includes(e.status) && (
                     <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                      In <input type="time" className="input-sm w-auto py-1" value={e.in_time} onChange={(x) => set(emp.id, { in_time: x.target.value })} />
-                      Out <input type="time" className="input-sm w-auto py-1" value={e.out_time} onChange={(x) => set(emp.id, { out_time: x.target.value })} />
+                      In <TimeInput className="input-sm w-auto py-1" value={e.in_time} onChange={(x) => set(emp.id, { in_time: x.target.value })} />
+                      Out <TimeInput className="input-sm w-auto py-1" value={e.out_time} onChange={(x) => set(emp.id, { out_time: x.target.value })} />
                     </div>
                   )}
                 </li>
@@ -223,7 +225,7 @@ function Salary() {
   const pay = async (r) => {
     const e = edit[r.employee_id];
     const n = net(r);
-    if (!window.confirm(`Pay ${r.name} ${tk(n.net)} for ${month}?${n.rec ? `\n(${tk(n.rec)} advance recovered)` : ''}`)) return;
+    if (!(await confirmDialog({ title: `Pay ${r.name} ${tk(n.net)} for ${month}?`, message: n.rec ? `${tk(n.rec)} advance recovered` : '', confirmText: 'Pay' }))) return;
     try {
       await api.post('/staff/salary', { employee_id: r.employee_id, month, basic: e.basic, commission: e.commission, bonus: e.bonus, deduction: e.deduction, recover_advance: e.recover, account_id: account });
       toast.success(`Salary paid to ${r.name}`); reload();
@@ -300,7 +302,7 @@ function Advances() {
         <Field label="Employee"><Select className="input" value={f.employee_id} onChange={(e) => setF({ ...f, employee_id: e.target.value })}><option value="">Choose…</option>{emps.data?.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Select></Field>
         <Field label="Amount"><input type="number" min="0" className="input no-spin" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
         <Field label="Paid from"><AccountSelect value={f.account_id} onChange={(v) => setF({ ...f, account_id: v })} /></Field>
-        <Field label="Date"><input type="date" className="input" value={f.date} max={todayStr()} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+        <Field label="Date"><DateInput className="input" value={f.date} max={todayStr()} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
         <Field label="Note"><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
         <button type="button" className="btn-primary w-full" disabled={!f.employee_id || !(Number(f.amount) > 0)} onClick={give}>Give advance</button>
       </div>

@@ -4,6 +4,7 @@ import useApi from '../hooks/useApi';
 import { PartyPicker, ACCOUNT_ICONS } from './Pickers';
 import { cls, todayStr, addDays, monthStart, fmtDate, tk } from '../utils/format';
 import Select from './ui/Select';
+import { DateInput } from './ui/DateInput';
 
 /** Payment methods (account types) */
 export const METHODS = [['cash', 'Cash'], ['mfs', 'bKash / Nagad (MFS)'], ['card', 'Card'], ['bank', 'Bank']];
@@ -121,9 +122,9 @@ export default function FilterBar({ search, date, sort, fields = [], values = {}
                 return <button type="button" key={l} className={cls('chip py-0.5', date.from === a && date.to === b && 'chip-active')} onClick={() => date.onChange(a, b)}>{l}</button>;
               })}
               <div className="flex items-center gap-1.5">
-                <input type="date" className="input-sm w-auto" value={date.from || ''} onChange={(e) => date.onChange(e.target.value, date.to)} aria-label="From date" />
+                <DateInput className="input-sm w-auto" value={date.from || ''} onChange={(e) => date.onChange(e.target.value, date.to)} aria-label="From date" />
                 <span className="text-slate-400">→</span>
-                <input type="date" className="input-sm w-auto" value={date.to || ''} onChange={(e) => date.onChange(date.from, e.target.value)} aria-label="To date" />
+                <DateInput className="input-sm w-auto" value={date.to || ''} onChange={(e) => date.onChange(date.from, e.target.value)} aria-label="To date" />
               </div>
             </div>
           )}

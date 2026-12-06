@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X, Loader2, Inbox, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cls, monthStart, todayStr, addDays } from '../../utils/format';
+import { DateInput } from './DateInput';
 
 export function Spinner({ className = '' }) {
   return <Loader2 className={cls('h-5 w-5 animate-spin text-ocean-600', className)} />;
@@ -105,9 +106,9 @@ export function DateRange({ from, to, onChange }) {
         const [a, b] = f();
         return <button type="button" key={l} className={cls('chip', from === a && to === b && 'chip-active')} onClick={() => onChange(a, b)}>{l}</button>;
       })}
-      <input type="date" className="input w-auto py-1.5" value={from || ''} onChange={(e) => onChange(e.target.value, to)} />
+      <DateInput className="input w-auto py-1.5" value={from || ''} onChange={(e) => onChange(e.target.value, to)} />
       <span className="text-slate-400">→</span>
-      <input type="date" className="input w-auto py-1.5" value={to || ''} onChange={(e) => onChange(from, e.target.value)} />
+      <DateInput className="input w-auto py-1.5" value={to || ''} onChange={(e) => onChange(from, e.target.value)} />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import ProductForm from '../components/ProductForm';
 import { PageHeader, Pagination, Empty, useDebounced, PageLoader } from '../components/ui';
 import { tk, num, cls } from '../utils/format';
 import Select from '../components/ui/Select';
+import { confirmDialog } from '../components/ui/Dialogs';
 
 const EMPTY = { category_id: '', subcategory_id: '', brand_id: '', unit: '', stock: '', sizes: [], colors: [], min_price: '', max_price: '', favorite: false, price: '' };
 const STOCK = [['', 'All'], ['in', 'In stock'], ['low', 'Low stock'], ['out', 'Out of stock']];
@@ -70,7 +71,7 @@ export default function Products() {
   const clearAll = () => { setF(EMPTY); setQ(''); setPage(1); };
 
   const remove = async (id) => {
-    if (!window.confirm('Archive this product? It will disappear from POS but stay in old invoices.')) return;
+    if (!(await confirmDialog({ title: 'Archive this product?', message: 'It will disappear from POS but stay in old invoices.', danger: true, confirmText: 'Archive' }))) return;
     try { await api.delete(`/products/${id}`); toast.success('Archived'); reloadAll(); } catch (e) { toast.error(e.message); }
   };
 

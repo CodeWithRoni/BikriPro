@@ -164,6 +164,27 @@ dialog h2{font-size:17px}
 }
 @media (max-width:520px){.g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stat .val{font-size:20px}.card{padding:14px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* BikriPro's own drop-downs and date pickers (the browser's are hidden, kept for their value) */
+.bp-native{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;padding:0!important;border:0!important}
+.bp-sel{font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 32px 8px 11px;width:100%;min-width:0;text-align:left;position:relative;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.bp-sel::after{content:'';position:absolute;right:12px;top:50%;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg)}
+.bp-sel:hover{border-color:var(--muted)}.bp-sel:disabled{opacity:.45;cursor:not-allowed}
+.bp-sel.date::after{display:none}
+.bp-pop{position:fixed;z-index:200;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:5px;max-height:300px;overflow-y:auto;animation:in .12s ease-out}
+.bp-pop button{display:flex;width:100%;border:0;background:none;border-radius:8px;padding:7px 10px;justify-content:space-between;gap:8px;font-weight:500}
+.bp-pop button:hover,.bp-pop button.hi{background:var(--wash)}
+.bp-pop button.on{color:var(--aqua);font-weight:700}
+.bp-pop .q{margin:2px 2px 6px;width:calc(100% - 4px)}
+.bp-cal{width:268px;padding:10px}
+.bp-cal .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700}
+.bp-cal .hd button{width:auto;padding:4px 9px}
+.bp-cal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.bp-cal .g span{font-size:11px;color:var(--muted);padding:3px 0}
+.bp-cal .g button{justify-content:center;padding:6px 0}
+.bp-cal .g button.on{background:var(--fiber);color:var(--fiber-ink)}
+.bp-cal .g button.td{outline:1px solid var(--fiber)}
+.bp-cal .ft{display:flex;justify-content:space-between;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.bp-cal .ft button{width:auto;font-size:12px;font-weight:700;color:var(--aqua)}
 </style>
 </head>
 <body>
@@ -990,6 +1011,113 @@ function showLogin(needCode = false) {
 (async () => {
   try { const s = await api('session'); hasAdmin = s.has_admin; if (s.username) { me = s.username; render(); } else showLogin(); }
   catch (e) { $('#root').innerHTML = `<div class="login"><div class="card c-bad">${esc(e.message)}</div></div>`; }
+})();
+
+// ---- BikriPro's own drop-downs and date pickers: every <select> and <input type=date> is upgraded as it appears ----
+(() => {
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let pop = null, owner = null;
+  const close = () => { if (pop) { pop.remove(); pop = null; owner = null; } };
+  const fire = (el) => { el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); };
+  const place = (btn, el) => {
+    const r = btn.getBoundingClientRect(), vh = innerHeight;
+    el.style.minWidth = Math.max(r.width, 180) + 'px';
+    (btn.closest('dialog') || document.body).appendChild(el); // inside an open <dialog> so it is drawn above it
+    const h = el.offsetHeight, up = vh - r.bottom < h + 10 && r.top > vh - r.bottom;
+    el.style.left = Math.max(8, Math.min(r.left, innerWidth - el.offsetWidth - 8)) + 'px';
+    el.style.top = (up ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+  };
+  addEventListener('mousedown', (e) => { if (pop && !pop.contains(e.target) && e.target !== owner && !owner?.contains(e.target)) close(); }, true);
+  addEventListener('keydown', (e) => { if (pop && e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); const o = owner; close(); o?.focus(); } }, true);
+  addEventListener('resize', close);
+  addEventListener('scroll', (e) => { if (pop && !pop.contains(e.target)) close(); }, true);
+
+  function upgradeSelect(sel) {
+    sel.dataset.bp = '1';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'bp-sel';
+    if (sel.style.maxWidth) btn.style.maxWidth = sel.style.maxWidth;
+    if (sel.style.width) btn.style.width = sel.style.width;
+    btn.setAttribute('aria-haspopup', 'listbox');
+    if (sel.getAttribute('aria-label')) btn.setAttribute('aria-label', sel.getAttribute('aria-label'));
+    if (sel.id) { btn.id = sel.id + '__bp'; document.querySelectorAll(`label[for="${sel.id}"]`).forEach((l) => l.setAttribute('for', btn.id)); }
+    const sync = () => { btn.textContent = sel.selectedOptions[0]?.textContent || ''; btn.disabled = sel.disabled; };
+    sel.classList.add('bp-native'); sel.tabIndex = -1;
+    sel.after(btn); sync();
+    sel.addEventListener('change', sync);
+    new MutationObserver(sync).observe(sel, {childList: true, attributes: true, attributeFilter: ['disabled']});
+    const open = () => {
+      if (owner === btn) return close();
+      close();
+      const opts = [...sel.options];
+      const el = document.createElement('div'); el.className = 'bp-pop'; el.setAttribute('role', 'listbox');
+      let q = null;
+      if (opts.length >= 8) { q = document.createElement('input'); q.className = 'q'; q.placeholder = '…'; el.appendChild(q); }
+      const list = document.createElement('div'); el.appendChild(list);
+      let hi = Math.max(0, sel.selectedIndex), shown = opts;
+      const draw = () => {
+        list.innerHTML = '';
+        shown.forEach((o, i) => {
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = o.textContent; b.disabled = o.disabled;
+          if (o.selected) b.classList.add('on'); if (i === hi) b.classList.add('hi');
+          b.onclick = () => { if (sel.value !== o.value) { sel.value = o.value; fire(sel); } sync(); close(); btn.focus(); };
+          list.appendChild(b);
+        });
+        list.children[hi]?.scrollIntoView({block: 'nearest'});
+      };
+      draw();
+      if (q) q.oninput = () => { const v = q.value.toLowerCase(); shown = opts.filter((o) => o.textContent.toLowerCase().includes(v)); hi = 0; draw(); };
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(shown.length - 1, hi + 1); draw(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(0, hi - 1); draw(); }
+        else if (e.key === 'Enter') { e.preventDefault(); list.children[hi]?.click(); }
+      });
+      pop = el; owner = btn; place(btn, el);
+      (q || list.children[hi] || el).focus();
+    };
+    btn.onclick = open;
+    btn.onkeydown = (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); } };
+  }
+
+  function upgradeDate(inp) {
+    inp.dataset.bp = '1';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'bp-sel date'; if (inp.style.width) btn.style.width = inp.style.width;
+    if (inp.id) { btn.id = inp.id + '__bp'; document.querySelectorAll(`label[for="${inp.id}"]`).forEach((l) => l.setAttribute('for', btn.id)); }
+    const sync = () => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(inp.value); btn.textContent = m ? `${m[3]} ${MON[+m[2] - 1]} ${m[1]}` : '—'; };
+    inp.classList.add('bp-native'); inp.tabIndex = -1; inp.after(btn); sync();
+    inp.addEventListener('change', sync);
+    btn.onclick = () => {
+      if (owner === btn) return close();
+      close();
+      const pad = (n) => String(n).padStart(2, '0');
+      const now = new Date(), today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const cur = /^\d{4}-\d{2}-\d{2}$/.test(inp.value) ? inp.value : today;
+      let y = +cur.slice(0, 4), m = +cur.slice(5, 7) - 1;
+      const el = document.createElement('div'); el.className = 'bp-pop bp-cal';
+      const set = (v) => { inp.value = v; fire(inp); sync(); close(); btn.focus(); };
+      const draw = () => {
+        const lead = (new Date(y, m, 1).getDay() + 1) % 7, n = new Date(y, m + 1, 0).getDate();
+        let g = ['Sa','Su','Mo','Tu','We','Th','Fr'].map((d) => `<span>${d}</span>`).join('') + '<i></i>'.repeat(lead).replace(/<i><\/i>/g, '<span></span>');
+        for (let d = 1; d <= n; d++) { const v = `${y}-${pad(m + 1)}-${pad(d)}`; g += `<button type="button" data-v="${v}" class="${v === inp.value ? 'on' : ''} ${v === today ? 'td' : ''}">${d}</button>`; }
+        el.innerHTML = `<div class="hd"><button type="button" data-n="-1">‹</button><span>${MON[m]} ${y}</span><button type="button" data-n="1">›</button></div><div class="g">${g}</div><div class="ft"><button type="button" data-v="">Clear</button><button type="button" data-v="${today}">Today</button></div>`;
+      };
+      el.onclick = (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.n) { const d = new Date(y, m + +b.dataset.n, 1); y = d.getFullYear(); m = d.getMonth(); draw(); return; }
+        if (b.dataset.v !== undefined) set(b.dataset.v);
+      };
+      draw(); pop = el; owner = btn; place(btn, el);
+    };
+  }
+
+  const scan = (root) => {
+    root.querySelectorAll?.('select:not([data-bp]):not([multiple])').forEach(upgradeSelect);
+    root.querySelectorAll?.('input[type=date]:not([data-bp])').forEach(upgradeDate);
+  };
+  new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach((n) => n.nodeType === 1 && scan(n)); }).observe(document.documentElement, {childList: true, subtree: true});
+  addEventListener('DOMContentLoaded', () => scan(document));
+  scan(document);
 })();
 </script>
 </body>

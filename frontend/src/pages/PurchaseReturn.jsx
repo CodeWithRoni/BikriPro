@@ -8,6 +8,7 @@ import FilterBar, { useFilters, toParams, Sum } from '../components/FilterBar';
 import { AccountSelect } from '../components/Pickers';
 import { tk, fmtDate, num, todayStr, monthStart } from '../utils/format';
 import Select from '../components/ui/Select';
+import { DateInput } from '../components/ui/DateInput';
 
 export default function PurchaseReturn() {
   const recent = useApi('/purchases', { limit: 50 });
@@ -61,7 +62,7 @@ export default function PurchaseReturn() {
             <div className="rounded-xl bg-ocean-50 p-3 dark:bg-ocean-900/30"><p className="text-xs text-slate-500">Return value</p><p className="text-xl font-bold">{tk(value)}</p></div>
             <Field label="Cash received back" hint="Rest reduces what you owe"><input type="number" className="input" value={refund} onChange={(e) => setRefund(e.target.value)} placeholder="0" /></Field>
             <Field label="Into account"><AccountSelect value={account} onChange={setAccount} /></Field>
-            <Field label="Date"><input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+            <Field label="Date"><DateInput className="input" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
             <Field label="Reason"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           </div>
           <div className="mt-4 flex justify-end"><button type="button" className="btn-primary" disabled={busy || value <= 0} onClick={submit}>{busy && <Spinner className="h-4 w-4 text-white" />} Confirm return</button></div>

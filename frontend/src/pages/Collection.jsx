@@ -8,6 +8,8 @@ import { PartyPicker, AccountSelect } from '../components/Pickers';
 import { PageHeader, Field, Empty, Tabs, Spinner, useDebounced, Badge, Pagination } from '../components/ui';
 import FilterBar, { useFilters, toParams, Sum, METHODS } from '../components/FilterBar';
 import { tk, num, fmtDate, todayStr, addDays, monthStart, cls } from '../utils/format';
+import { confirmDialog } from '../components/ui/Dialogs';
+import { DateInput } from '../components/ui/DateInput';
 
 /** Collection — receivables from credit customers. */
 export default function Collection() {
@@ -45,7 +47,7 @@ export default function Collection() {
   const pick = (c) => { setCustomer(c); setParams(c ? { customer: c.id } : {}); };
   const remind = async (c) => {
     if (c && !c.phone) return toast.error(`${c.name} has no phone number`);
-    if (!c && !window.confirm('Send a due reminder SMS to every customer whose payment date has come?')) return;
+    if (!c && !(await confirmDialog({ title: 'Send due reminders?', message: 'A due reminder SMS goes to every customer whose payment date has come.', confirmText: 'Send SMS' }))) return;
     try {
       const { data } = await api.post('/settings/sms/due-reminders', c ? { customer_id: c.id } : {});
       toast.success(data.sent ? `Reminder sent to ${data.sent} customer${data.sent === 1 ? '' : 's'}` : (c ? 'Already reminded today' : 'No reminder needed today'));
@@ -132,11 +134,11 @@ function CollectForm({ customer, onCustomer, onDone }) {
         <div className="mt-1.5 flex gap-1.5">{[20, 50, 100].map((v) => <button type="button" key={v} className="chip" onClick={() => setF({ ...f, waive_amount: String(v), amount: String(Math.max(balance - v, 0)) })}>{v} Tk</button>)}</div>
       </Field>
       <Field label="TrxID / reference"><input className="input" value={f.trx_ref} onChange={(e) => setF({ ...f, trx_ref: e.target.value })} /></Field>
-      <Field label="Date"><input type="date" className="input" value={f.collection_date} onChange={(e) => setF({ ...f, collection_date: e.target.value })} /></Field>
+      <Field label="Date"><DateInput className="input" value={f.collection_date} onChange={(e) => setF({ ...f, collection_date: e.target.value })} /></Field>
       {customer && after > 0 && (
         <Field label={`Remaining ${tk(after)} — next payment date`}>
           <div className="mb-1.5 flex flex-wrap gap-1.5">{[['3d', 3], ['7d', 7], ['1 month', 30]].map(([l, d]) => <button type="button" key={l} className={cls('chip', f.next_payment_date === addDays(d) && 'chip-active')} onClick={() => setF({ ...f, next_payment_date: addDays(d) })}>{l}</button>)}</div>
-          <input type="date" className="input" value={f.next_payment_date} onChange={(e) => setF({ ...f, next_payment_date: e.target.value })} />
+          <DateInput className="input" value={f.next_payment_date} onChange={(e) => setF({ ...f, next_payment_date: e.target.value })} />
         </Field>
       )}
       <Field label="Note"><input className="input" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>

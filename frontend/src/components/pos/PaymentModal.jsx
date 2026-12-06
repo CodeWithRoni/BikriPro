@@ -3,6 +3,7 @@ import { X, Plus, Trash2, Printer, Check, CalendarDays, MessageCircle, Coins, Al
 import { Kbd, methodStyle } from './parts';
 import { Spinner } from '../ui';
 import { tk, num, addDays, todayStr, cls } from '../../utils/format';
+import { DateInput } from '../ui/DateInput';
 
 const n = (v) => Number(v) || 0;
 const DUE_PRESETS = [['3 days', 3], ['7 days', 7], ['15 days', 15], ['1 month', 30]];
@@ -193,7 +194,7 @@ export default function PaymentModal({
             <div>
               <p className="mb-[5px] text-[11.5px] font-semibold text-slate-500">Next payment date (if due)</p>
               {due ? (
-                <input type="date" min={todayStr()} aria-label="Next payment date" className="h-10 w-full rounded-xl border border-amber-300 bg-amber-50 px-3 text-[13.5px] font-semibold text-amber-900 outline-none focus:ring-4 focus:ring-amber-100 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-100"
+                <DateInput min={todayStr()} aria-label="Next payment date" className="h-10 w-full rounded-xl border border-amber-300 bg-amber-50 px-3 text-[13.5px] font-semibold text-amber-900 outline-none focus:ring-4 focus:ring-amber-100 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-100"
                   value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               ) : (
                 <div className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[13.5px] text-slate-400 dark:border-slate-700"><CalendarDays className="h-[15px] w-[15px]" /> Not needed — fully paid</div>

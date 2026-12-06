@@ -7,6 +7,7 @@ import { PageHeader, Tabs, DateRange, Spinner, Empty, Field } from '../component
 import Select from '../components/ui/Select';
 import { ACCOUNT_ICONS } from '../components/Pickers';
 import { tk, fmtDate, todayStr, monthStart, cls, downloadCsv } from '../utils/format';
+import { DateInput } from '../components/ui/DateInput';
 
 export default function Accounting() {
   const [params, setParams] = useSearchParams();
@@ -157,7 +158,7 @@ function BalanceSheet() {
   const group = (rows) => rows.reduce((g, r) => { (g[r.group] ||= []).push(r); return g; }, {});
   return (
     <>
-      <div className="no-print mb-4 flex items-end gap-3"><Field label="As on"><input type="date" className="input w-auto" value={date} max={todayStr()} onChange={(e) => setDate(e.target.value)} /></Field></div>
+      <div className="no-print mb-4 flex items-end gap-3"><Field label="As on"><DateInput className="input w-auto" value={date} max={todayStr()} onChange={(e) => setDate(e.target.value)} /></Field></div>
       {loading && !d ? <div className="flex justify-center py-12"><Spinner /></div> : d && (
         <div className="card mx-auto max-w-4xl p-6 text-sm">
           <div className="mb-5 text-center">

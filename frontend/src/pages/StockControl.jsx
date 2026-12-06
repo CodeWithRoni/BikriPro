@@ -12,6 +12,8 @@ import Select from '../components/ui/Select';
 import { ProductPicker } from '../components/Pickers';
 import FilterBar, { useFilters, toParams, Sum } from '../components/FilterBar';
 import { tk, num, fmtDate, fmtDateTime, monthStart, todayStr, variantLabel, cls } from '../utils/format';
+import { confirmDialog } from '../components/ui/Dialogs';
+import { DateInput } from '../components/ui/DateInput';
 
 export const ADJ_REASONS = [
   ['damage', 'Damaged', 'Torn, stained, broken'],
@@ -155,7 +157,7 @@ function CountSheet({ id, onBack }) {
     } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
   const cancel = async () => {
-    if (!window.confirm('Cancel this count? Nothing will change in stock.')) return;
+    if (!(await confirmDialog({ title: 'Cancel this count?', message: 'Nothing will change in stock.', danger: true, confirmText: 'Cancel count', cancelText: 'Keep counting' }))) return;
     try { await api.post(`/stock-counts/${id}/cancel`); toast.success('Count cancelled'); reload(); } catch (e) { toast.error(e.message); }
   };
 
@@ -363,7 +365,7 @@ function AdjustForm({ form, setForm, onSaved }) {
         )}
         <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
           <Field label="Note"><input className="input" value={f.note} onChange={(e) => setForm({ ...f, note: e.target.value })} placeholder="e.g. stained during Eid rush" /></Field>
-          <Field label="Date"><input type="date" className="input" value={f.date} max={todayStr()} onChange={(e) => setForm({ ...f, date: e.target.value })} /></Field>
+          <Field label="Date"><DateInput className="input" value={f.date} max={todayStr()} onChange={(e) => setForm({ ...f, date: e.target.value })} /></Field>
         </div>
       </div>
     </Modal>

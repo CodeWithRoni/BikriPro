@@ -8,6 +8,8 @@ import Select from './ui/Select';
 import { PartyPicker, ProductPicker, AccountSelect } from './Pickers';
 import FilterBar, { useFilters, toParams, Sum } from './FilterBar';
 import { tk, num, fmtDate, todayStr, monthStart, addDays, variantLabel, cls } from '../utils/format';
+import { confirmDialog } from './ui/Dialogs';
+import { DateInput } from './ui/DateInput';
 
 const STATUS = { draft: ['Draft', 'slate'], sent: ['Sent', 'ocean'], partial: ['Part received', 'amber'], received: ['Received', 'green'], cancelled: ['Cancelled', 'rose'] };
 const waPhone = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('01') && d.length === 11) d = `88${d}`; return /^8801\d{9}$/.test(d) ? d : ''; };
@@ -91,7 +93,7 @@ export function OrderForm({ form, setForm, onSaved }) {
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
           <Field label="Supplier *"><PartyPicker type="supplier" value={f.supplier} onChange={(s) => setForm({ ...f, supplier: s })} /></Field>
-          <Field label="Expected delivery"><input type="date" className="input" value={f.expected_date || ''} onChange={(e) => setForm({ ...f, expected_date: e.target.value })} /></Field>
+          <Field label="Expected delivery"><DateInput className="input" value={f.expected_date || ''} onChange={(e) => setForm({ ...f, expected_date: e.target.value })} /></Field>
         </div>
         <ProductPicker onPick={add} placeholder="Search or scan a product to order…" />
         {f.items.length > 0 ? (
@@ -131,8 +133,8 @@ function OrderView({ id, onClose, onChanged, onEdit }) {
   return (
     <Modal open={!!id} onClose={() => { setRecv(null); onClose(); }} title={po ? `${po.po_no} · ${po.supplier_name}` : 'Purchase order'} size="xl"
       footer={po && !recv && <>
-        {['draft', 'cancelled'].includes(po.status) && <button type="button" className="btn-ghost mr-auto text-rose-600" disabled={busy} onClick={() => window.confirm('Delete this order?') && act(async () => { await api.delete(`/purchase-orders/${po.id}`); onClose(); }, 'Order deleted')}><Trash2 className="h-4 w-4" /> Delete</button>}
-        {open && <button type="button" className="btn-secondary text-rose-600" disabled={busy} onClick={() => window.confirm('Cancel the rest of this order?') && act(() => api.post(`/purchase-orders/${po.id}/status`, { status: 'cancelled' }), 'Order cancelled')}><XCircle className="h-4 w-4" /> Cancel order</button>}
+        {['draft', 'cancelled'].includes(po.status) && <button type="button" className="btn-ghost mr-auto text-rose-600" disabled={busy} onClick={async () => (await confirmDialog({ title: 'Delete this order?', danger: true })) && act(async () => { await api.delete(`/purchase-orders/${po.id}`); onClose(); }, 'Order deleted')}><Trash2 className="h-4 w-4" /> Delete</button>}
+        {open && <button type="button" className="btn-secondary text-rose-600" disabled={busy} onClick={async () => (await confirmDialog({ title: 'Cancel the rest of this order?', message: 'Items already received stay in stock.', danger: true, confirmText: 'Cancel order', cancelText: 'Keep it' })) && act(() => api.post(`/purchase-orders/${po.id}/status`, { status: 'cancelled' }), 'Order cancelled')}><XCircle className="h-4 w-4" /> Cancel order</button>}
         {['draft', 'sent'].includes(po.status) && <button type="button" className="btn-secondary" onClick={() => onEdit(po)}><Pencil className="h-4 w-4" /> Edit</button>}
         <button type="button" className="btn-secondary text-emerald-700 dark:text-emerald-400" onClick={() => { window.open(`https://wa.me/${waPhone(po.supplier_phone)}?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener'); if (po.status === 'draft') act(() => api.post(`/purchase-orders/${po.id}/status`, { status: 'sent' }), 'Marked as sent'); }}><MessageCircle className="h-4 w-4" /> Send by WhatsApp</button>
         {po.status === 'draft' && <button type="button" className="btn-secondary" disabled={busy} onClick={() => act(() => api.post(`/purchase-orders/${po.id}/status`, { status: 'sent' }), 'Marked as sent')}><Send className="h-4 w-4" /> Mark sent</button>}
