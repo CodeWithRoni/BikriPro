@@ -24,7 +24,7 @@ const TABLE_ORDER = [
 
 // Settings that belong to this server, not to the data: signing secrets and the Google Drive connection.
 // Never written into a backup file; a restore keeps this server's own values.
-const KEEP_LOCAL = ['jwt_secret', 'cron_secret', 'gdrive_token', 'gdrive_state_key', 'gdrive_email', 'gdrive_folder', 'gdrive_on', 'gdrive_hour', 'gdrive_keep',
+const KEEP_LOCAL = ['jwt_secret', 'cron_secret', 'last_restore_at', 'last_export_at', 'gdrive_token', 'gdrive_state_key', 'gdrive_email', 'gdrive_folder', 'gdrive_on', 'gdrive_time', 'gdrive_keep', 'gdrive_client_id', 'gdrive_client_secret',
   'gdrive_last_ok', 'gdrive_last_try', 'gdrive_last_error', 'gdrive_last_file'];
 
 async function exportAll() {
@@ -162,4 +162,14 @@ async function resetModules(modules) {
   return run;
 }
 
-export { exportAll, importAll, resetModules, RESET_MODULES, TABLE_ORDER };
+/** Rows in each table of the backup (Database tab). */
+async function tableCounts() {
+  const out = [];
+  for (const t of TABLE_ORDER) {
+    const [r] = await query(`SELECT COUNT(*)::int AS n FROM "${t}"`);
+    out.push({ name: t, rows: Number(r.n) });
+  }
+  return out;
+}
+
+export { tableCounts, exportAll, importAll, resetModules, RESET_MODULES, TABLE_ORDER };

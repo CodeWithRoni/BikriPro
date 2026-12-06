@@ -41,7 +41,7 @@ profit {'net_sales': 3700, 'cogs': 2300, 'gross_profit': 1400, 'expenses': 150, 
 
 public INV-000003 BikriPro Fashion {'name': 'Karim', 'is_walk_in': False, 'loyalty_points': 21} False
 bad 
-{"message":"No SMS gateway set (Shop Setup → SMS)"}
+{"message":"The SMS gateway is off (Shop Setup → SMS gateway)"}
 due sale 1400
 {"sent":0,"total":1}
 {"sent":0,"total":1}

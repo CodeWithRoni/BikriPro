@@ -2,8 +2,6 @@
 // Needs DATABASE_URL (a BikriPro database). Run: node tests/api/drive.mjs
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-process.env.GOOGLE_CLIENT_ID ||= 'test-client';
-process.env.GOOGLE_CLIENT_SECRET ||= 'test-secret';
 const drive = await import('../../backend/src/services/drive.service.js');
 const settings = await import('../../backend/src/services/settings.service.js');
 const { pool } = await import('../../backend/src/config/db.js');
@@ -14,6 +12,7 @@ drive.setFetch(async (url, opt = {}) => {
   const ok = (data) => new Response(JSON.stringify(data), { status: 200 });
   if (u.pathname === '/token') {
     const f = new URLSearchParams(opt.body);
+    assert.equal(f.get('client_secret'), 'GOCSPX-test-secret');
     if (f.get('grant_type') === 'authorization_code') { assert.equal(f.get('code'), 'good-code'); return ok({ access_token: 'at1', refresh_token: 'rt-secret' }); }
     assert.equal(f.get('refresh_token'), 'rt-secret'); return ok({ access_token: 'at2' });
   }
@@ -38,13 +37,19 @@ drive.setFetch(async (url, opt = {}) => {
   throw new Error(`unexpected ${url}`);
 });
 
+// Step 2: the shop's own Google keys
+await assert.rejects(drive.saveKeys({ client_id: 'nope', client_secret: 'GOCSPX-123456789' }), /Client ID/);
+await drive.saveKeys({ client_id: '123-abc.apps.googleusercontent.com', client_secret: 'GOCSPX-test-secret' });
+assert.equal((await drive.status('https://shop.test')).redirect_uri, 'https://shop.test/api/drive/callback');
+assert.ok(!(await pool.query("select setting_value from settings where setting_key='gdrive_client_secret'")).rows[0].setting_value.includes('GOCSPX'), 'secret sealed');
 const url = new URL(await drive.authUrl(1, 'https://shop.test'));
+assert.equal(url.searchParams.get('client_id'), '123-abc.apps.googleusercontent.com');
 assert.equal(url.searchParams.get('redirect_uri'), 'https://shop.test/api/drive/callback');
 assert.match(url.searchParams.get('scope'), /drive\.file/);
 const state = url.searchParams.get('state');
 assert.equal((await drive.finishConnect({ code: 'good-code', state: state.replace(/.$/, 'x') })).redirect, null, 'tampered state refused');
 const r = await drive.finishConnect({ code: 'good-code', state });
-assert.equal(r.redirect, 'https://shop.test/#/settings?tab=data&drive=connected');
+assert.equal(r.redirect, 'https://shop.test/#/settings?tab=drive&drive=connected');
 let st = await drive.status();
 assert.equal(st.connected, true); assert.equal(st.email, 'owner@example.com'); assert.equal(st.on, true);
 const raw = (await pool.query("select setting_value from settings where setting_key='gdrive_token'")).rows[0].setting_value;
@@ -60,11 +65,12 @@ st = await drive.status(); assert.ok(st.last_ok); assert.equal(st.last_error, ''
 assert.equal(await drive.runIfDue(new Date()), null);
 await settings.setSecret('gdrive_last_try', '');
 const tomorrow = new Date(Date.now() + 864e5); tomorrow.setUTCHours(18 + 2, 0, 0, 0); // 02:00 next day+ in Dhaka
-await settings.setMany({ gdrive_hour: '1' });
+await settings.setMany({ gdrive_time: '01:30' });
+assert.ok((await drive.status()).next_at);
 const due = await drive.runIfDue(new Date(tomorrow.getTime() + 864e5));
 assert.equal(due.ok, true);
 
 await drive.disconnect();
-st = await drive.status(); assert.equal(st.connected, false); assert.equal(st.on, false);
+st = await drive.status(); assert.equal(st.connected, false); assert.equal(st.on, false); assert.equal(st.google.saved, true, 'keys stay for the next connect');
 console.log('✔ drive backup', calls.length, 'Google calls');
 await pool.end();

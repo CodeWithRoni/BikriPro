@@ -85,23 +85,22 @@ sudo -u bikripro bikripro admin:password <name> | admin:2fa-off <name>
 
 ## Google Drive backup for the shops
 
-Each shop can back up to its owner's own Google Drive every day (Shop Setup → Backup & Reset → Connect Google Drive).
-One-time setup for the whole server:
+Like Karvio, each shop backs up to its owner's own Google Drive with its own Google keys: Shop Setup → Google Drive
+shows the steps (make a Google Cloud OAuth client with the redirect address the page shows, e.g.
+`https://<shop>.<your domain>/api/drive/callback`), then Save keys → Connect Google Drive → daily time. The Client
+secret and the Google sign-in are sealed in the shop's database and never written into a backup file. The admin panel
+shows each shop's Drive status (Server page, and the shop's Details).
 
-1. Google Cloud Console → APIs & Services → enable the **Google Drive API**.
-2. OAuth consent screen: External, app name BikriPro, scope `drive.file` (BikriPro only sees the files it makes).
-3. Credentials → Create OAuth client ID → **Web application**, authorised redirect URI `https://<your domain>/oauth/google`.
-4. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI=https://<your domain>/oauth/google` in
-   `/etc/bikripro/bikripro.env`, then `sudo systemctl restart bikripro`.
-
-The Google sign-in is sealed in the shop's database (optionally with `BIKRIPRO_BACKUP_KEY`) and never written into a
-backup file. The admin panel shows each shop's Drive status (Server page, and the shop's Details).
+Optional: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REDIRECT_URI=https://<your domain>/oauth/google` in
+`/etc/bikripro/bikripro.env` give every shop without its own keys a shared Google project.
 
 ## SMS
 
-Each shop sends its customer SMS through its own SMS account: Shop Setup → SMS → SMS gateway (MRAM, OneCodeSoft, or
-any other gateway by address/body/headers with `{api_key} {sender_id} {number} {message} {sms_type}`). Without a gateway
-SMS are only written to the SMS log. The renewal SMS to shop owners use the gateway in the admin panel (Settings).
+Like Karvio, each shop sends its customer SMS through its own SMS account — never the super admin's: Shop Setup →
+SMS gateway (main switch, templates for MRAM, OneCodeSoft, BulkSMSBD or any GET/POST gateway with
+`{api_key} {sender_id} {number} {message} {sms_type}`, test SMS, SMS log) and Shop Setup → SMS settings (which SMS go
+out and their messages). With the gateway off, SMS are only written to the SMS log. Only the renewal SMS from you to
+shop owners use the gateway in the admin panel (Settings).
 
 ## Backups
 

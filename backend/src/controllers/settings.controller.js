@@ -11,7 +11,7 @@ import * as backup from '../services/backup.service.js';
 import * as drive from '../services/drive.service.js';
 import zlib from 'node:zlib';
 import { saveShopLogo } from '../services/image.service.js';
-import { sendSms, balance as smsBalance, safeGatewayUrl } from '../services/sms.service.js';
+import { sendSms, balance as smsBalance, recentLog as smsRecentLog, safeGatewayUrl } from '../services/sms.service.js';
 import { runBirthdayWishes, runDueReminders, runDailyJobs } from '../services/cron.service.js';
 import { asyncHandler, badRequest, forbidden, requireFields } from '../utils/http.js';
 import { logActivity } from '../utils/activity.js';
@@ -22,7 +22,7 @@ export const getSettings = asyncHandler(async (req, res) => {
   const key = await settings.get('sms_api_key');
   all.sms_api_key_hint = key ? `••••${String(key).slice(-4)}` : '';
   // The gateway set-up is the owner's: not shown to cashiers and managers
-  if (req.user?.role !== 'admin') for (const k of ['sms_url', 'sms_body', 'sms_headers', 'sms_ocs_base', 'sms_sender_id', 'sms_api_key_hint']) delete all[k];
+  if (req.user?.role !== 'admin') for (const k of ['sms_url', 'sms_body', 'sms_headers', 'sms_sender_id', 'sms_api_key_hint']) delete all[k];
   res.json(all);
 });
 
@@ -37,9 +37,8 @@ export const updateSettings = asyncHandler(async (req, res) => {
   const body = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
   if (body.loyalty_spend_per_point !== undefined && !(Number(body.loyalty_spend_per_point) > 0)) throw badRequest('Spend per point must be greater than 0');
   if (body.loyalty_point_value !== undefined && !(Number(body.loyalty_point_value) >= 0)) throw badRequest('Point value cannot be negative');
-  if (body.sms_gateway !== undefined && !['', 'mram', 'onecodesoft', 'custom'].includes(body.sms_gateway)) throw badRequest('Unknown SMS gateway');
   if (body.sms_method !== undefined && !['GET', 'POST'].includes(String(body.sms_method).toUpperCase())) throw badRequest('Method must be GET or POST');
-  for (const k of ['sms_url', 'sms_ocs_base']) {
+  for (const k of ['sms_url']) {
     if (body[k]) { try { safeGatewayUrl(String(body[k]).replace(/\{\w+\}/g, 'x')); } catch (e) { throw badRequest(e.message); } }
   }
   await settings.setMany(body);
@@ -75,6 +74,7 @@ export const setPin = asyncHandler(async (req, res) => {
 // ---------- Export / Import / Reset ----------
 export const exportDb = asyncHandler(async (req, res) => {
   const dump = await backup.exportAll();
+  await settings.setSecret('last_export_at', new Date().toISOString());
   await logActivity(req, 'backup', 'export', null, { tables: Object.keys(dump.tables).length });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
   res.setHeader('Content-Type', 'application/json');
@@ -92,6 +92,7 @@ export const importDb = asyncHandler(async (req, res) => {
     dump = JSON.parse(buf.toString('utf8'));
   } catch { throw badRequest('This is not a BikriPro backup file'); }
   const counts = await backup.importAll(dump);
+  await settings.setSecret('last_restore_at', new Date().toISOString());
   await logActivity(req, 'backup', 'import', null, { from: dump.exported_at, counts });
   res.json({ message: 'Database restored', exported_at: dump.exported_at, counts });
 });
@@ -139,7 +140,14 @@ export const runDueRemindersNow = asyncHandler(async (req, res) => {
 });
 
 // ---------- Google Drive backup ----------
-export const driveStatus = asyncHandler(async (req, res) => res.json(await drive.status()));
+export const driveStatus = asyncHandler(async (req, res) => res.json(await drive.status(drive.shopOrigin(req))));
+
+/** PUT /settings/drive/keys { client_id, client_secret } — the shop's own Google keys */
+export const driveKeys = asyncHandler(async (req, res) => {
+  await drive.saveKeys(req.body || {});
+  await logActivity(req, 'backup', 'drive_keys');
+  res.json(await drive.status(drive.shopOrigin(req)));
+});
 
 export const driveConnect = asyncHandler(async (req, res) => {
   res.json({ url: await drive.authUrl(req.user.id, drive.shopOrigin(req)) });
@@ -160,23 +168,33 @@ export const driveUpdate = asyncHandler(async (req, res) => {
   const b = req.body || {};
   const out = {};
   if (b.on !== undefined) out.gdrive_on = b.on ? '1' : '0';
-  if (b.hour !== undefined) { const h = Number(b.hour); if (!(h >= 0 && h <= 23)) throw badRequest('Hour must be 0–23'); out.gdrive_hour = String(Math.floor(h)); }
+  if (b.time !== undefined) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.time))) throw badRequest('Choose a time'); out.gdrive_time = String(b.time); }
   if (b.keep !== undefined) { const k = Number(b.keep); if (!(k >= 1 && k <= 365)) throw badRequest('Keep 1–365 backups'); out.gdrive_keep = String(Math.floor(k)); }
   await settings.setMany(out);
-  res.json(await drive.status());
+  res.json(await drive.status(drive.shopOrigin(req)));
 });
 
 export const driveBackupNow = asyncHandler(async (req, res) => {
   const r = await drive.backupNow().catch((e) => { throw badRequest(e.message); });
   await logActivity(req, 'backup', 'drive_backup', null, r);
-  res.json({ ...r, status: await drive.status() });
+  res.json({ ...r, status: await drive.status(drive.shopOrigin(req)) });
 });
 
 export const driveDisconnect = asyncHandler(async (req, res) => {
   await drive.disconnect();
   await logActivity(req, 'backup', 'drive_disconnect');
-  res.json(await drive.status());
+  res.json(await drive.status(drive.shopOrigin(req)));
 });
 
 /** GET /settings/sms/balance — what is left on the SMS account (OneCodeSoft). */
 export const smsBalanceInfo = asyncHandler(async (req, res) => res.json(await smsBalance()));
+
+/** GET /settings/sms/log — this shop's last SMS with the gateway's reply. */
+export const smsLog = asyncHandler(async (req, res) => res.json(await smsRecentLog(30)));
+
+/** GET /settings/database/info — Database tab: records per table, last download / restore. */
+export const databaseInfo = asyncHandler(async (req, res) => {
+  const tables = await backup.tableCounts();
+  const s = await settings.getAll({ includeSecret: true });
+  res.json({ tables, total: tables.reduce((a, t) => a + t.rows, 0), last_export: s.last_export_at || null, last_restore: s.last_restore_at || null });
+});

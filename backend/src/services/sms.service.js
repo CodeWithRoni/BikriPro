@@ -1,10 +1,9 @@
 /**
- * SMS module. Every message is written to sms_logs; delivery goes through the shop's own SMS gateway,
- * set in Shop Setup → SMS (each shop uses its own gateway account and Sender ID):
- *   mram         MRAM (GET)                         — API key + Sender ID
- *   onecodesoft  OneCodeSoft Bulk SMS API v3 (POST)  — base URL from its dashboard + API key + Sender ID
- *   custom       any gateway: GET or POST, address / body / headers with {api_key} {sender_id} {number} {message} {sms_type}
- * Without a gateway nothing is sent (status "skipped"); a single-shop server may still use the old SMS_* .env.
+ * SMS module. Every message is written to sms_logs; delivery goes through the shop's own SMS gateway account,
+ * set in Shop Setup → SMS gateway (never the super admin's): a GET or POST request whose address, body and headers
+ * hold {api_key} {sender_id} {number} {message} {sms_type}. Templates for MRAM, OneCodeSoft, BulkSMSBD and generic
+ * gateways fill these in (frontend). With the gateway off nothing is sent (status "skipped"); a single-shop server
+ * set up before this may still use the old SMS_* .env.
  */
 import env from '../config/env.js';
 import { query } from '../config/db.js';
@@ -22,12 +21,6 @@ function normalisePhone(phone) {
   if (p.startsWith('1') && p.length === 10) p = `880${p}`;
   return /^8801[3-9]\d{8}$/.test(p) ? p : null;
 }
-
-/** Ready-made gateways. Anything else is "custom". */
-const PRESETS = {
-  mram: { method: 'GET', url: 'https://sms.mram.com.bd/smsapi?api_key={api_key}&type={sms_type}&contacts={number}&senderid={sender_id}&msg={message}&label=transactional', number_format: 'intl' },
-  onecodesoft: { method: 'POST', body_type: 'json', path: '/v3/send-sms', body: '{"number":"{number}","message":"{message}","senderid":"{sender_id}"}', headers: 'Authorization: Bearer {api_key}\nAccept: application/json', number_format: 'intl' },
-};
 
 /** Only public HTTPS gateways (a shop must not make the server call its own network). */
 function safeGatewayUrl(raw) {
@@ -73,19 +66,15 @@ function replyFailed(text) {
   return /\b(invalid|insufficient|not found|error|failed|unauthori[sz]ed)\b/i.test(t) && !/submitted|success/i.test(t);
 }
 
-/** The shop's gateway, with the preset filled in. null = no gateway. */
+/**
+ * The shop's gateway (Shop Setup → SMS gateway). Like Karvio: a provider template only fills these fields in;
+ * what is saved is the request itself. null = the gateway is off.
+ */
 async function gateway() {
   const s = await settings.getAll({ includeSecret: true });
-  const kind = s.sms_gateway || '';
-  if (!kind) return null;
-  const g = { kind, api_key: s.sms_api_key || '', sender_id: s.sms_sender_id || '', number_format: s.sms_number_format || 'intl',
-    method: (s.sms_method || 'GET').toUpperCase(), url: s.sms_url || '', body: s.sms_body || '', body_type: s.sms_body_type || 'form', headers: s.sms_headers || '' };
-  if (kind === 'mram') Object.assign(g, PRESETS.mram);
-  if (kind === 'onecodesoft') {
-    const base = String(s.sms_ocs_base || '').trim().replace(/\/+$/, '');
-    Object.assign(g, PRESETS.onecodesoft, { url: base ? base + PRESETS.onecodesoft.path : '', base });
-  }
-  return g;
+  if (s.sms_enabled !== '1') return null;
+  return { api_key: s.sms_api_key || '', sender_id: s.sms_sender_id || '', number_format: s.sms_number_format || 'intl',
+    method: (s.sms_method || 'GET').toUpperCase(), url: String(s.sms_url || '').trim(), body: s.sms_body || '', body_type: s.sms_body_type || 'form', headers: s.sms_headers || '' };
 }
 
 let fetchImpl = (...a) => globalThis.fetch(...a);
@@ -97,7 +86,7 @@ async function dispatch(phone, message) {
   if (!g) {
     // Single-shop servers set up before Shop Setup → SMS existed
     const { provider, apiUrl, apiKey, senderId } = env.sms;
-    if (provider === 'log' || !apiUrl) return { status: 'skipped', ref: 'No SMS gateway set (Shop Setup → SMS)' };
+    if (provider === 'log' || !apiUrl) return { status: 'skipped', ref: 'The SMS gateway is off (Shop Setup → SMS gateway)' };
     if (provider === 'bulksmsbd') {
       const qs = new URLSearchParams({ api_key: apiKey, type: 'text', number: phone, senderid: senderId, message });
       const res = await fetchImpl(`${apiUrl}?${qs}`, { signal: AbortSignal.timeout(10000) });
@@ -108,8 +97,7 @@ async function dispatch(phone, message) {
     const text = (await res.text()).slice(0, 200);
     return { status: !res.ok || replyFailed(text) ? 'failed' : 'sent', ref: text };
   }
-  if (!g.url) return { status: 'skipped', ref: g.kind === 'onecodesoft' ? 'Set the OneCodeSoft base URL' : 'Set the SMS gateway address' };
-  if (!g.api_key && g.kind !== 'custom') return { status: 'skipped', ref: 'Set the SMS API key' };
+  if (!g.url) return { status: 'skipped', ref: 'Set the SMS gateway API URL (Shop Setup → SMS gateway)' };
   const number = g.number_format === 'local' ? phone.replace(/^88/, '') : phone;
   const vars = { api_key: g.api_key, sender_id: g.sender_id, number, message, sms_type: /[^\x00-\x7f]/.test(message) ? 'unicode' : 'text' };
   const url = safeGatewayUrl(fill(g.url, vars, 'url'));
@@ -140,13 +128,14 @@ async function dispatch(phone, message) {
   return { status: 'sent', ref: text.slice(0, 120) };
 }
 
-/** Account balance where the gateway tells it (OneCodeSoft). */
+/** Account balance where the gateway tells it (OneCodeSoft v3: <base>/v3/balance). */
 async function balance() {
   const g = await gateway();
-  if (!g || g.kind !== 'onecodesoft') return { error: 'Balance is shown for OneCodeSoft only — check other gateways in their own panel.' };
-  if (!g.base || !g.api_key) return { error: 'Save the OneCodeSoft base URL and API key first' };
+  const m = /^(https:\/\/.+?)\/v3\/(?:sandbox\/)?send-sms\/?$/i.exec(g?.url.split('?')[0] || '');
+  if (!g || !m) return { error: 'Balance is shown for OneCodeSoft only — check other gateways in their own panel.' };
+  if (!g.api_key) return { error: 'Save the API key first' };
   try {
-    const res = await fetchImpl(safeGatewayUrl(`${g.base}/v3/balance`), { headers: { Authorization: `Bearer ${g.api_key}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(12000) });
+    const res = await fetchImpl(safeGatewayUrl(`${m[1]}/v3/balance`), { headers: { Authorization: `Bearer ${g.api_key}`, Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(12000) });
     const text = await res.text();
     let j = null; try { j = JSON.parse(text); } catch { /* not JSON */ }
     if (res.ok && j && String(j.status).toLowerCase() !== 'error' && j.data && j.data.balance !== undefined) {
@@ -154,6 +143,11 @@ async function balance() {
     }
     return { error: String(j?.message || `The gateway answered ${res.status}`).slice(0, 200) };
   } catch (e) { return { error: `No answer from the gateway: ${String(e.message || e).slice(0, 150)}` }; }
+}
+
+/** Last SMS of this shop (Shop Setup → SMS gateway). */
+async function recentLog(limit = 30) {
+  return query('SELECT id, created_at, purpose, phone, status, message, COALESCE(error, provider_ref) AS response FROM sms_logs ORDER BY id DESC LIMIT ?', [limit]);
 }
 
 /** Send and log. Never throws. */
@@ -204,4 +198,4 @@ async function sendSaleSms(sale, customer) {
   return r;
 }
 
-export { render, normalisePhone, sendSms, sendSaleSms, receiptLink, balance, setFetch, replyFailed, safeGatewayUrl, PRESETS };
+export { render, normalisePhone, sendSms, sendSaleSms, receiptLink, balance, recentLog, setFetch, replyFailed, safeGatewayUrl };

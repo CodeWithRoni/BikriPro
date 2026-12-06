@@ -106,8 +106,8 @@ async function startCron({ eachShop = null } = {}) {
       .catch((e) => console.error('[cron] birthday job failed', e.message));
   }, { timezone: env.timezone });
   console.log(`[cron] birthday SMS scheduled "${env.birthdayCron}" (${env.timezone})`);
-  // Google Drive backups: every 10 minutes, each shop whose daily backup hour has come
-  cron.schedule('*/10 * * * *', () => {
+  // Google Drive backups: every 5 minutes, each shop whose daily backup time has come
+  cron.schedule('*/5 * * * *', () => {
     const job = async () => (await import('./drive.service.js')).runIfDue();
     (eachShop ? eachShop(job, 'Drive backup') : job())
       .then((r) => { const done = eachShop ? Object.fromEntries(Object.entries(r || {}).filter(([, v]) => v)) : r; if (done && Object.keys(done).length) console.log('[cron] drive backup', JSON.stringify(done).slice(0, 1000)); })

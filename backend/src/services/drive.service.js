@@ -8,7 +8,7 @@
  *    gzip-compressed — goes into the folder "BikriPro backups · <shop>". Older ones beyond `gdrive_keep` are removed.
  *  - The file restores from Backup → Restore like any other BikriPro backup.
  *
- * Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (a Google Cloud OAuth client, "Web application").
+ * Each shop uses its own Google Cloud OAuth client (Shop Setup → Google Drive: Client ID + secret, sealed like the sign-in).
  */
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
@@ -32,7 +32,20 @@ let fetchImpl = globalThis.fetch;
 /** Tests replace Google with a fake. */
 export function setFetch(f) { fetchImpl = f || globalThis.fetch; }
 
-export const configured = () => Boolean(env.google.clientId && env.google.clientSecret);
+/**
+ * The shop's own Google keys (Shop Setup → Google Drive → Step 2), like Karvio: each shop makes its own
+ * Google Cloud OAuth client. A server-wide GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET is used only when a shop has none.
+ */
+async function creds() {
+  const s = await settings.getAll({ includeSecret: true });
+  if (s.gdrive_client_id && s.gdrive_client_secret) {
+    const secret = await unseal(s.gdrive_client_secret);
+    if (secret) return { id: s.gdrive_client_id, secret, own: true };
+  }
+  if (env.google.clientId && env.google.clientSecret) return { id: env.google.clientId, secret: env.google.clientSecret, own: false };
+  return null;
+}
+export const configured = async () => Boolean(await creds());
 
 // ---------- sealing the Google sign-in ----------
 async function sealKey() {
@@ -56,9 +69,9 @@ async function unseal(sealed) {
 }
 
 // ---------- the sign-in round trip ----------
-/** Where Google sends the owner back to. */
-export function redirectUri(origin) {
-  return env.google.redirectUri || `${origin}/api/drive/callback`;
+/** Where Google sends the owner back to: the shop's own address (or the server's shared one with server keys). */
+export function redirectUri(origin, own = true) {
+  return (!own && env.google.redirectUri) || `${origin}/api/drive/callback`;
 }
 /** The shop's own web address (for the way back after the Google sign-in). */
 export function shopOrigin(req) {
@@ -91,9 +104,10 @@ export const shopOfState = (state) => String(state || '').split('.')[0] || '';
 
 /** Google sign-in address for "Connect Google Drive". */
 export async function authUrl(userId, origin) {
-  if (!configured()) throw Object.assign(new Error('Google Drive backup is not set up on this server yet (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).'), { status: 400 });
+  const c = await creds();
+  if (!c) throw Object.assign(new Error('Save your Google keys first (Step 2).'), { status: 400 });
   const q = new URLSearchParams({
-    client_id: env.google.clientId, redirect_uri: redirectUri(origin), response_type: 'code', scope: SCOPE,
+    client_id: c.id, redirect_uri: redirectUri(origin, c.own), response_type: 'code', scope: SCOPE,
     access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state: await signState(userId, origin),
   });
   return `${AUTH}?${q}`;
@@ -119,10 +133,12 @@ async function google(url, { method = 'GET', token, body, headers = {}, form } =
 export async function finishConnect({ code, state, error }) {
   const st = await checkState(state);
   if (!st) return { redirect: null, error: 'This Google sign-in link is old or not for this shop. Try Connect again.' };
-  const back = (result) => `${st.origin}/#/settings?tab=data&drive=${result}`;
+  const back = (result) => `${st.origin}/#/settings?tab=drive&drive=${result}`;
   if (error || !code) return { redirect: back('cancelled') };
   try {
-    const tok = await google(TOKEN, { method: 'POST', form: { code, client_id: env.google.clientId, client_secret: env.google.clientSecret, redirect_uri: redirectUri(st.origin), grant_type: 'authorization_code' } });
+    const c = await creds();
+    if (!c) throw new Error('The Google keys were removed. Save them again.');
+    const tok = await google(TOKEN, { method: 'POST', form: { code, client_id: c.id, client_secret: c.secret, redirect_uri: redirectUri(st.origin, c.own), grant_type: 'authorization_code' } });
     if (!tok.refresh_token) throw new Error('Google did not give a lasting sign-in. Remove BikriPro from your Google account’s third-party access and connect again.');
     const me = await google(USERINFO, { token: tok.access_token }).catch(() => ({}));
     const s = await settings.getAll();
@@ -142,8 +158,10 @@ async function accessToken() {
   const sealed = await settings.get('gdrive_token');
   const refresh = await unseal(sealed);
   if (!refresh) throw new Error('Google Drive is not connected');
+  const c = await creds();
+  if (!c) throw new Error('The Google keys are missing. Save them again and connect Google Drive.');
   try {
-    const t = await google(TOKEN, { method: 'POST', form: { refresh_token: refresh, client_id: env.google.clientId, client_secret: env.google.clientSecret, grant_type: 'refresh_token' } });
+    const t = await google(TOKEN, { method: 'POST', form: { refresh_token: refresh, client_id: c.id, client_secret: c.secret, grant_type: 'refresh_token' } });
     return t.access_token;
   } catch (e) {
     if (e.google === 'invalid_grant') throw new Error('Google sign-in was removed or expired. Connect Google Drive again.');
@@ -151,15 +169,33 @@ async function accessToken() {
   }
 }
 
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const timeOf = (s) => (TIME.test(s.gdrive_time || '') ? s.gdrive_time : '00:00');
+/** When the next daily backup is due (ISO). */
+function nextAt(s, now = new Date()) {
+  const [h, m] = timeOf(s).split(':').map(Number);
+  const local = dhaka(now);
+  let day = local.slice(0, 10);
+  const doneToday = s.gdrive_last_ok && dhaka(new Date(s.gdrive_last_ok)).slice(0, 10) === day;
+  if (doneToday) day = new Date(Date.parse(`${day}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+  const at = new Date(Date.parse(`${day}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`) - 6 * 3600e3);
+  return (at < now && !doneToday ? now : at).toISOString();
+}
+
 /** What the Settings page and the super admin see (no secrets). */
-export async function status() {
+export async function status(origin = '') {
   const s = await settings.getAll({ includeSecret: true });
+  const c = await creds();
   return {
-    configured: configured(),
+    configured: Boolean(c),
+    google: { saved: Boolean(s.gdrive_client_id && s.gdrive_client_secret), client_id: s.gdrive_client_id || '', server_keys: Boolean(c && !c.own) },
+    redirect_uri: origin ? redirectUri(origin, !c || c.own) : '',
     connected: Boolean(s.gdrive_token),
     email: s.gdrive_email || '',
+    folder: s.gdrive_folder ? `BikriPro backups · ${s.shop_name || 'Shop'}` : '',
     on: s.gdrive_on === '1',
-    hour: Number(s.gdrive_hour) || 0,
+    time: timeOf(s),
+    next_at: s.gdrive_token && s.gdrive_on === '1' ? nextAt(s) : null,
     keep: Number(s.gdrive_keep) || 30,
     last_ok: s.gdrive_last_ok || null,
     last_try: s.gdrive_last_try || null,
@@ -168,9 +204,21 @@ export async function status() {
   };
 }
 
+/** Step 2: save the shop's own Google keys. Changing them disconnects Drive (the old sign-in belongs to the old keys). */
+export async function saveKeys({ client_id: id, client_secret: secret }) {
+  const cid = String(id || '').trim(), sec = String(secret || '').trim();
+  if (!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(cid)) throw Object.assign(new Error('The Client ID ends with .apps.googleusercontent.com — copy it again from Google.'), { status: 400 });
+  if (sec.length < 10 || /\s/.test(sec)) throw Object.assign(new Error('Paste the Client secret from Google (it often starts with GOCSPX-).'), { status: 400 });
+  const s = await settings.getAll({ includeSecret: true });
+  if (s.gdrive_token && s.gdrive_client_id !== cid) await disconnect();
+  await settings.setSecret('gdrive_client_id', cid);
+  await settings.setSecret('gdrive_client_secret', await seal(sec));
+}
+
 export async function disconnect() {
   const refresh = await unseal(await settings.get('gdrive_token'));
   if (refresh) await google(`${REVOKE}?token=${encodeURIComponent(refresh)}`, { method: 'POST' }).catch(() => {});
+  await settings.setSecret('gdrive_token', '');
   for (const k of ['gdrive_token', 'gdrive_email', 'gdrive_folder', 'gdrive_last_error', 'gdrive_last_file']) await settings.setSecret(k, '');
   await settings.setMany({ gdrive_on: '0' });
 }
@@ -219,16 +267,15 @@ export async function backupNow() {
 }
 
 /**
- * Scheduler (every 10 minutes): today's backup once the chosen hour has come. A failed try waits an hour.
+ * Scheduler (every 5 minutes): today's backup once the chosen time has come. A failed try waits an hour.
  * Returns what happened (for the log), or null when nothing was due.
  */
 export async function runIfDue(now = new Date()) {
-  if (!configured()) return null;
   const s = await settings.getAll({ includeSecret: true });
   if (s.gdrive_on !== '1' || !s.gdrive_token) return null;
   const local = dhaka(now);
   const today = local.slice(0, 10);
-  if (Number(local.slice(11, 13)) < (Number(s.gdrive_hour) || 0)) return null;
+  if (local.slice(11, 16) < timeOf(s)) return null;
   if (s.gdrive_last_ok && dhaka(new Date(s.gdrive_last_ok)).slice(0, 10) === today) return null;
   if (s.gdrive_last_try && now - new Date(s.gdrive_last_try) < 3600e3) return null;
   try { return { ok: true, ...(await backupNow()) }; } catch (e) { return { ok: false, error: e.message }; }

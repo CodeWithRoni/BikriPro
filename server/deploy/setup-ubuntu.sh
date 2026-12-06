@@ -64,8 +64,8 @@ PGHOST=127.0.0.1
 PGPORT=5432
 PGUSER=bikripro
 PGPASSWORD=$PW
-# Google Drive backup for the shops (Shop Setup → Backup). Fill in from Google Cloud → APIs & Services → Credentials
-# (OAuth client, Web application, redirect URI https://$BIKRIPRO_BASE_DOMAIN/oauth/google), then restart bikripro.
+# Optional: one shared Google project for shops that have not saved their own Google keys (Shop Setup → Google Drive).
+# OAuth client (Web application) with redirect URI https://$BIKRIPRO_BASE_DOMAIN/oauth/google, then restart bikripro.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 GOOGLE_REDIRECT_URI=https://$BIKRIPRO_BASE_DOMAIN/oauth/google

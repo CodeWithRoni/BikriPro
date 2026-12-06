@@ -46,19 +46,18 @@ const DEFAULTS = {
   track_expiry: '0', // expiry date + batch per variant (cosmetics, food, medicine)
   expiry_alert_days: '30',
   business_type: '',
-  // SMS gateway of this shop (Shop Setup → SMS): '' (none) | mram | onecodesoft | custom. The API key is a secret.
-  sms_gateway: '',
+  // SMS gateway of this shop (Shop Setup → SMS gateway; the API key is a secret)
+  sms_enabled: '0',          // main switch: off = no SMS at all
   sms_sender_id: '',
-  sms_ocs_base: '',          // OneCodeSoft: base URL from its dashboard (Dashboard › API)
-  sms_method: 'GET',         // custom: GET | POST
-  sms_url: '',               // custom: address with {api_key} {sender_id} {number} {message} {sms_type}
-  sms_body: '',              // custom POST body
+  sms_method: 'GET',         // GET | POST
+  sms_url: '',               // address with {api_key} {sender_id} {number} {message} {sms_type}
+  sms_body: '',              // POST body
   sms_body_type: 'form',     // form | json
-  sms_headers: '',           // custom: one "Name: value" per line
+  sms_headers: '',           // one "Name: value" per line
   sms_number_format: 'intl', // intl = 8801XXXXXXXXX, local = 01XXXXXXXXX
-  // Google Drive backup: on/off, hour of the day (Asia/Dhaka, 0-23) and how many backups to keep
+  // Google Drive backup: on/off, time of day and how many backups to keep
   gdrive_on: '0',
-  gdrive_hour: '0',
+  gdrive_time: '00:00',     // HH:MM, Asia/Dhaka
   gdrive_keep: '30',
   // Receipt
   receipt_language: 'en',            // en | bn (Bangla labels and digits)
@@ -67,7 +66,7 @@ const DEFAULTS = {
 };
 
 // Keys never sent to the client
-const SECRET_KEYS = ['security_pin_hash', 'jwt_secret', 'cron_secret', 'gdrive_token', 'gdrive_state_key', 'sms_api_key'];
+const SECRET_KEYS = ['security_pin_hash', 'jwt_secret', 'cron_secret', 'gdrive_token', 'gdrive_state_key', 'gdrive_client_secret', 'sms_api_key'];
 
 async function getAll({ includeSecret = false } = {}) {
   const rows = await query('SELECT setting_key, setting_value FROM settings');
