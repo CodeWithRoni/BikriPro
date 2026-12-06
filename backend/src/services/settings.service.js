@@ -39,13 +39,17 @@ const DEFAULTS = {
   big_sale_sms: '0',                 // 1 = SMS the owner on a big sale
   online_default_delivery: '60',     // delivery charge suggested on a new online order
   // POS controls
-  cashier_max_discount: '10',
+  cashier_max_discount: '10',        // % of the bill a cashier may give off (price cuts, discounts, round-off); more needs the security PIN; '' = no limit
   // Products: names of the two variation columns (Size / Colour for clothes, Shade / Volume for cosmetics…)
   variant_label_1: 'Size',
   variant_label_2: 'Colour',
   track_expiry: '0', // expiry date + batch per variant (cosmetics, food, medicine)
   expiry_alert_days: '30',
-  business_type: '',        // % of the bill a cashier may give off (price cuts, discounts, round-off); more needs the security PIN; '' = no limit
+  business_type: '',
+  // Google Drive backup: on/off, hour of the day (Asia/Dhaka, 0-23) and how many backups to keep
+  gdrive_on: '0',
+  gdrive_hour: '0',
+  gdrive_keep: '30',
   // Receipt
   receipt_language: 'en',            // en | bn (Bangla labels and digits)
   receipt_format: 'standard',        // standard | mushak (Mushak-6.3 tax invoice for VAT-registered shops)
@@ -53,7 +57,7 @@ const DEFAULTS = {
 };
 
 // Keys never sent to the client
-const SECRET_KEYS = ['security_pin_hash', 'jwt_secret', 'cron_secret'];
+const SECRET_KEYS = ['security_pin_hash', 'jwt_secret', 'cron_secret', 'gdrive_token', 'gdrive_state_key'];
 
 async function getAll({ includeSecret = false } = {}) {
   const rows = await query('SELECT setting_key, setting_value FROM settings');

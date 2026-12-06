@@ -10,6 +10,7 @@ import {createSite} from './site.mjs';
 import {warmCertificate} from './tlswarm.mjs';
 import {uploadDirFor} from './shops.mjs';
 import {pauseExpired, subscriptionOf} from './billing.mjs';
+import {shopOfState} from '../../backend/src/services/drive.service.js';
 import {runReminders} from './reminders.mjs';
 
 const json = (res, status, data, extra = {}) => {
@@ -50,7 +51,13 @@ export function createApp({control, baseDomain, devShop = '', scheme = 'https', 
     warmShop: warmCertificates && base ? sub => warmCertificate(`${sub}.${base}`) : async () => false,
     // A deleted shop: the server lets go of its database before it is dropped.
     closeShop: async sub => { const t = tenants.get(sub); tenants.delete(sub); shops.delete(sub); if (t) await t.pool.end().catch(() => {}); },
-    backupDir, dumpImpl});
+    backupDir, dumpImpl,
+    // Run fn() inside one shop (its database): backups and Drive status for the admin panel
+    inShop: async (sub, fn) => {
+      const shop = (await loadShops(true)).get(sub);
+      if (!shop) throw new Error('Shop not found');
+      return runWithContext({tenant: tenantFor(shop)}, fn);
+    }});
   const site = createSite({control});
 
   async function loadShops(force = false) {
@@ -94,6 +101,15 @@ export function createApp({control, baseDomain, devShop = '', scheme = 'https', 
       if (domain === base || domain === 'www.' + base || domain === 'admin.' + base) return json(res, 200, {ok: true});
       const sub = subdomainOf(domain);
       return sub && (await loadShops()).has(sub) ? json(res, 200, {ok: true}) : json(res, 404, {ok: false});
+    }
+    // Google Drive sign-in for every shop comes back to one address (GOOGLE_REDIRECT_URI=https://<base>/oauth/google):
+    // the signed state names the shop, which finishes it (backend /api/drive/callback checks the signature).
+    if (base && (host === base || host === 'www.' + base) && url.pathname === '/oauth/google') {
+      const s = (await loadShops()).get(shopOfState(url.searchParams.get('state')));
+      if (!s) { res.writeHead(400, {'Content-Type': 'text/plain; charset=utf-8'}); return res.end('Unknown shop. Start “Connect Google Drive” again from the shop.'); }
+      req.url = '/api/drive/callback' + url.search;
+      req.bpContext = {tenant: tenantFor(s)};
+      return runWithContext(req.bpContext, () => shopApp(req, res));
     }
     // The public website (Caddy sends www.<base> to <base>).
     if (base && (host === base || host === 'www.' + base)) return sendResponse(res, await site.handle(await toRequest(req)));

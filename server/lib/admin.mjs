@@ -1,9 +1,13 @@
 // The super admin panel at admin.<base domain>: one page (admin/index.html) and its JSON API (/admin/api).
 // Only signed-in admins (see `bikripro admin:password`) can use it; the session lives in an HttpOnly cookie.
 import fs from 'node:fs';
+import path from 'node:path';
+import {Readable} from 'node:stream';
+import {exportAll} from '../../backend/src/services/backup.service.js';
+import {status as driveStatus} from '../../backend/src/services/drive.service.js';
 import {createShop, deleteShop, resetOwnerLogin, validSubdomain} from './shops.mjs';
 import * as billing from './billing.mjs';
-import {serverStatus, diskBackups, shopUsage} from './insights.mjs';
+import {serverStatus, diskBackups, shopUsage, shopTables} from './insights.mjs';
 import {sendSms, runReminders, reminderText, ocsBalance} from './reminders.mjs';
 import {newSecret, otpauthUrl} from './totp.mjs';
 import {xlsx} from './xlsx.mjs';
@@ -29,7 +33,9 @@ const security = {
 const json = (status, data, extra = {}) => new Response(JSON.stringify(data), {status, headers: {'Content-Type': 'application/json', ...security, ...extra}});
 const cookieOf = req => (String(req.headers.get('cookie') || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '=')) || '').slice(COOKIE.length + 1);
 
-export function createAdmin({control, connection = {}, secure = true, onShopsChanged = () => {}, fetchImpl = globalThis.fetch, warmShop = async () => false, closeShop = async () => {}, backupDir, dumpImpl}) {
+export function createAdmin({control, connection = {}, secure = true, onShopsChanged = () => {}, fetchImpl = globalThis.fetch, warmShop = async () => false, closeShop = async () => {}, backupDir, dumpImpl, inShop = null}) {
+  const backupRoot = () => backupDir || process.env.BIKRIPRO_BACKUP_DIR || '/srv/bikripro/backups';
+  const driveOf = sub => (inShop ? inShop(sub, () => driveStatus()).catch(() => null) : Promise.resolve(null));
   let page = null;
   const assetCache = new Map();
   const attempts = new Map(); // ip → {n, until}: 8 wrong passwords lock that address for 15 minutes
@@ -54,15 +60,26 @@ export function createAdmin({control, connection = {}, secure = true, onShopsCha
         const {db_name: _db, ...pub} = shop;
         const resets = (await control.query(`select created_by, created_at, expires_at, used_at from owner_resets where subdomain=$1 order by id desc limit 5`, [sub])).rows;
         return {shop: pub, usage, payments: await billing.shopPayments(control, sub, 200), reminders: await billing.shopReminders(control, sub), resets,
-          nightly: backups.available ? {latest: backups.latest, file: backups.files?.[sub] || null} : null};
+          nightly: backups.available ? {latest: backups.latest, file: backups.files?.[sub] || null} : null, drive: await driveOf(sub)};
+      }
+      case 'shop.db_tables': {
+        const shop = (await control.query('select subdomain, db_name from shops where subdomain=$1', [String(body.subdomain || '')])).rows[0];
+        if (!shop) throw new Error('Shop not found');
+        return shopTables(control, shop, {connection});
+      }
+      case 'shop.backups': {
+        const shop = (await control.query('select subdomain, name, db_name from shops where subdomain=$1', [String(body.subdomain || '')])).rows[0];
+        if (!shop) throw new Error('Shop not found');
+        return {dumps: await shopDumps(backupRoot(), shop.db_name)};
       }
       case 'payments.list': return billing.listPayments(control, body);
       case 'server': {
         const shops = (await control.query('select subdomain, name, db_name, status from shops order by name')).rows;
         const [status, disk] = await Promise.all([serverStatus(control), diskBackups(shops)]);
         const sizes = Object.fromEntries((await control.query(`select s.subdomain, pg_database_size(s.db_name)::float8 as bytes from shops s`)).rows.map(r => [r.subdomain, r.bytes]));
+        const drive = Object.fromEntries(await Promise.all(shops.map(async s => [s.subdomain, await driveOf(s.subdomain)])));
         return {status, disk, shops: shops.map(s => ({subdomain: s.subdomain, name: s.name, status: s.status, db_bytes: sizes[s.subdomain] || 0,
-          nightly: disk.available ? disk.files?.[s.subdomain] || null : null}))};
+          nightly: disk.available ? disk.files?.[s.subdomain] || null : null, drive: drive[s.subdomain] || null}))};
       }
       case 'sms.settings': return billing.publicTextSettings(control);
       case 'sms.save': await billing.saveTextSettings(control, body.settings || {}); return billing.publicTextSettings(control);
@@ -176,6 +193,33 @@ export function createAdmin({control, connection = {}, secure = true, onShopsCha
       if (!p) return new Response('Receipt not found', {status: 404, headers: {'Content-Type': 'text/plain; charset=utf-8', ...security}});
       return new Response(receiptHtml(p, url.host.replace(/^admin\./, '')), {headers: {'Content-Type': 'text/html; charset=utf-8', ...security}});
     }
+    // A shop's backup: a nightly / before-update PostgreSQL dump from the server, or a fresh BikriPro backup file
+    // that the shop can restore itself (Shop Setup → Backup → Restore). Signed-in admins only.
+    const bk = /^\/admin\/backup\/([a-z0-9-]{1,40})\/(dump\/([A-Za-z0-9._-]{1,80})|app)$/.exec(url.pathname);
+    if (request.method === 'GET' && bk) {
+      const plain = (status, text) => new Response(text, {status, headers: {'Content-Type': 'text/plain; charset=utf-8', ...security}});
+      const who = await billing.adminSession(control, cookieOf(request));
+      if (!who) return plain(401, 'Sign in again');
+      const shop = (await control.query('select subdomain, name, db_name from shops where subdomain=$1', [bk[1]])).rows[0];
+      if (!shop) return plain(404, 'Shop not found');
+      if (bk[3]) {
+        const set = bk[3];
+        if (!validDumpSet(set)) return plain(404, 'Backup not found');
+        const file = path.join(backupRoot(), set, `${shop.db_name}.dump`);
+        let st; try { st = await fs.promises.stat(file); } catch { return plain(404, 'Backup not found'); }
+        if (!st.isFile()) return plain(404, 'Backup not found');
+        console.log(`Admin ${who} downloaded the ${set} database copy of ${shop.subdomain}`);
+        return new Response(Readable.toWeb(fs.createReadStream(file)), {headers: {...security, 'Content-Type': 'application/octet-stream', 'Content-Length': String(st.size),
+          'Content-Disposition': `attachment; filename="${shop.subdomain}-${set}.dump"`, 'Cache-Control': 'no-store'}});
+      }
+      if (!inShop) return plain(503, 'This shop cannot make a backup right now');
+      let dump;
+      try { dump = await inShop(shop.subdomain, () => exportAll()); } catch (e) { return plain(500, 'Could not make the backup: ' + String(e?.message || e).slice(0, 200)); }
+      const d = new Date(Date.now() + 6 * 3600e3).toISOString();
+      console.log(`Admin ${who} downloaded a BikriPro backup of ${shop.subdomain}`);
+      return new Response(JSON.stringify(dump), {headers: {...security, 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename="bikripro-backup-${shop.subdomain}-${d.slice(0, 10)}-${d.slice(11, 16).replace(':', '')}.json"`}});
+    }
     if (url.pathname !== '/admin/api') return json(404, {ok: false, error: 'Not found'});
     if (request.method !== 'POST') return json(405, {ok: false, error: 'POST only'});
     // Only this page may call the API: a custom header, JSON, and (when sent) our own origin.
@@ -254,4 +298,18 @@ td{padding:9px 0;border-bottom:1px solid #e4e9ef;vertical-align:top}td:first-chi
  <div class="total"><div><div class="muted">Amount received</div><div class="big">${esc(taka(p.amount))}</div></div><span class="paid">PAID</span></div>
  <div class="foot">BikriPro · ${esc(base)} · Thank you for your payment.</div>
 </div></body></html>`;
+}
+
+/* ---- A shop's PostgreSQL copies on this server: nightly (YYYY-MM-DD) and before each update (pre-update-<release>). ---- */
+const validDumpSet = set => /^\d{4}-\d{2}-\d{2}$/.test(set) || /^pre-update-[A-Za-z0-9._-]{1,60}$/.test(set);
+async function shopDumps(root, dbName) {
+  let names; try { names = await fs.promises.readdir(root); } catch { return []; }
+  const out = [];
+  for (const set of names.filter(validDumpSet)) {
+    try {
+      const st = await fs.promises.stat(path.join(root, set, `${dbName}.dump`));
+      if (st.isFile()) out.push({set, kind: set.startsWith('pre-update-') ? 'pre_update' : 'nightly', bytes: st.size, at: st.mtime.toISOString()});
+    } catch { /* this shop has no copy in that set */ }
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
 }

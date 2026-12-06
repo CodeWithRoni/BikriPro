@@ -34,6 +34,7 @@ r.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardH
 r.get('/settings/public', settings.publicSettings);
 r.post('/cron/birthdays', settings.cronBirthdays); // daily jobs, protected by CRON_SECRET header
 r.post('/cron/daily', settings.cronBirthdays);
+r.get('/drive/callback', settings.driveCallback); // Google Drive sign-in comes back here
 r.get('/public/receipt/:token', rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false }), sales.publicReceipt);
 
 // Everything below requires a valid JWT
@@ -236,6 +237,11 @@ r.put('/settings', A, settings.updateSettings);
 r.post('/settings/logo', A, imageUpload.single('logo'), settings.uploadLogo);
 r.post('/settings/pin', A, settings.setPin);
 r.get('/settings/backup/export', A, settings.exportDb);
+r.get('/settings/drive', A, settings.driveStatus);
+r.put('/settings/drive', A, settings.driveUpdate);
+r.post('/settings/drive/connect', A, settings.driveConnect);
+r.post('/settings/drive/backup', A, settings.driveBackupNow);
+r.delete('/settings/drive', A, settings.driveDisconnect);
 r.post('/settings/backup/import', A, backupUpload.single('file'), settings.importDb);
 r.get('/settings/reset/modules', A, settings.resetModules);
 r.post('/settings/reset', A, settings.resetDb);

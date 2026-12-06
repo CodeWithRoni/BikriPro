@@ -22,12 +22,17 @@ const TABLE_ORDER = [
   'branch_stock', 'stock_transfers', 'stock_transfer_items', 'online_orders', 'online_order_items',
 ];
 
+// Settings that belong to this server, not to the data: signing secrets and the Google Drive connection.
+// Never written into a backup file; a restore keeps this server's own values.
+const KEEP_LOCAL = ['jwt_secret', 'cron_secret', 'gdrive_token', 'gdrive_state_key', 'gdrive_email', 'gdrive_folder', 'gdrive_on', 'gdrive_hour', 'gdrive_keep',
+  'gdrive_last_ok', 'gdrive_last_try', 'gdrive_last_error', 'gdrive_last_file'];
+
 async function exportAll() {
   const tables = {};
   for (const t of TABLE_ORDER) {
     tables[t] = [...(await query(`SELECT * FROM "${t}" ORDER BY 1`))]
       // never put server signing secrets into a downloadable file
-      .filter((r) => t !== 'settings' || !['jwt_secret', 'cron_secret'].includes(r.setting_key));
+      .filter((r) => t !== 'settings' || !KEEP_LOCAL.includes(r.setting_key));
   }
   return { app: 'BikriPro', format: 1, exported_at: new Date().toISOString(), tables };
 }
@@ -53,7 +58,7 @@ async function importAll(dump) {
     // be emptied and refilled in any order.
     await conn.query('SET CONSTRAINTS ALL DEFERRED');
     // keep this server's signing secrets (they are never part of a backup)
-    const keep = await conn.query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('jwt_secret','cron_secret')");
+    const keep = await conn.query('SELECT setting_key, setting_value FROM settings WHERE setting_key IN (?)', [KEEP_LOCAL]);
     // Backups made before Product Setup existed have no product_attributes: keep the current ones.
     const clear = TABLE_ORDER.filter((t) => t !== 'product_attributes' || known.includes(t));
     await conn.query(`TRUNCATE ${clear.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY`);
@@ -70,7 +75,7 @@ async function importAll(dump) {
         await conn.query(`INSERT INTO "${t}" (${colSql}) VALUES ?`, [chunk]);
       }
       if (t === 'settings') {
-        await conn.query("DELETE FROM settings WHERE setting_key IN ('jwt_secret','cron_secret')");
+        await conn.query('DELETE FROM settings WHERE setting_key IN (?)', [KEEP_LOCAL]);
       }
       // Move identity counters past the restored ids
       if (cols.includes('id')) {

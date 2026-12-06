@@ -11,6 +11,7 @@ import { fmtDateTime, tk, cls } from '../utils/format';
 import { processLogo, blobName } from '../utils/image';
 import Select from '../components/ui/Select';
 import { chooseDrawerPort, kickDrawer, serialSupported } from '../utils/drawer';
+import { confirmDialog } from '../components/ui/Dialogs';
 
 const TABS = [['shop', 'Shop info'], ['loyalty', 'Loyalty'], ['sms', 'SMS'], ['owner', 'Owner alerts'], ['users', 'Users'], ['security', 'Security PIN'], ['data', 'Backup & Reset']];
 
@@ -277,9 +278,10 @@ function DataTab() {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary" onClick={exportDb}><Download className="h-4 w-4" /> Export database</button>
           <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> Import / restore</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { if (e.target.files?.[0]) setRestore({ file: e.target.files[0], pin: '' }); e.target.value = ''; }} />
+          <input ref={fileRef} type="file" accept=".json,.gz,application/json,application/gzip" className="hidden" onChange={(e) => { if (e.target.files?.[0]) setRestore({ file: e.target.files[0], pin: '' }); e.target.value = ''; }} />
         </div>
       </div>
+      <DriveCard />
       <div className="card border-rose-200 p-5 dark:border-rose-900/60">
         <p className="mb-2 flex items-center gap-2 font-bold text-rose-600"><ShieldAlert className="h-5 w-5" /> Reset / wipe data</p>
         <p className="mb-4 text-sm text-slate-500">Start fresh by wiping selected modules. Users, settings and accounts are kept. <b>Export a backup first.</b></p>
@@ -309,6 +311,78 @@ function DataTab() {
           <Field label='Type "RESET" to confirm'><input className="input" value={reset.confirm_text} onChange={(e) => setReset({ ...reset, confirm_text: e.target.value })} /></Field>
         </div>}
       </Modal>
+    </div>
+  );
+}
+
+const HOURS = Array.from({ length: 24 }, (_, h) => [h, `${((h + 11) % 12) + 1}:00 ${h < 12 ? 'AM' : 'PM'}`]);
+const ago = (iso) => (iso ? fmtDateTime(iso) : 'Never');
+
+/** Shop Setup → Backup: automatic daily backup to the owner's own Google Drive. */
+function DriveCard() {
+  const [params, setParams] = useSearchParams();
+  const st = useApi('/settings/drive');
+  const [busy, setBusy] = useState('');
+  const d = st.data;
+  // Back from the Google sign-in
+  useEffect(() => {
+    const r = params.get('drive');
+    if (!r) return;
+    if (r === 'connected') toast.success('Google Drive connected — the first backup runs at the chosen time, or press Back up now');
+    else if (r === 'cancelled') toast('Google sign-in cancelled');
+    else toast.error(params.get('msg') || 'Could not connect Google Drive');
+    const next = new URLSearchParams(params); next.delete('drive'); next.delete('msg'); setParams(next, { replace: true });
+    st.reload();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const run = (key, fn) => async () => { setBusy(key); try { await fn(); } catch (e) { toast.error(e.message); } finally { setBusy(''); } };
+  const connect = run('connect', async () => { const { data } = await api.post('/settings/drive/connect'); window.location.href = data.url; });
+  const now = run('now', async () => { const { data } = await api.post('/settings/drive/backup', {}, { timeout: 300000 }); toast.success(`Backed up to Google Drive: ${data.file}`); st.reload(); });
+  const update = (body) => run('save', async () => { await api.put('/settings/drive', body); st.reload(); })();
+  const disconnect = run('off', async () => {
+    if (!(await confirmDialog({ title: 'Disconnect Google Drive?', message: 'Automatic backups stop. The backups already in your Drive stay there.', danger: true, confirmText: 'Disconnect' }))) return;
+    await api.delete('/settings/drive'); st.reload(); toast.success('Disconnected');
+  });
+
+  return (
+    <div className="card p-5">
+      <p className="mb-2 flex items-center gap-2 font-bold">
+        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path fill="#0f9d58" d="M8.4 3h7.2l6.4 11-3.6 6.2L12 9.6z" /><path fill="#4285f4" d="M2 14l3.6 6.2h12.8L22 14H8.6z" /><path fill="#f4b400" d="M8.4 3 2 14l3.6 6.2L12 9.6z" /></svg>
+        Google Drive backup
+        {d?.connected && <Badge tone={d.last_error ? 'amber' : 'green'}>{d.on ? 'On' : 'Paused'}</Badge>}
+      </p>
+      {!d ? <div className="flex justify-center py-6"><Spinner /></div> : !d.configured ? (
+        <p className="text-sm text-slate-500">Automatic Google Drive backup is not switched on for this server yet. Ask BikriPro support, or download backups by hand with <b>Export database</b>.</p>
+      ) : !d.connected ? (
+        <>
+          <p className="mb-4 text-sm text-slate-500">Every day BikriPro puts a full backup of the shop into <b>your own</b> Google Drive (a folder “BikriPro backups”). BikriPro can only see the files it puts there. Restore any of them with <b>Import / restore</b>.</p>
+          <button type="button" className="btn-primary" disabled={busy === 'connect'} onClick={connect}>{busy === 'connect' ? <Spinner className="h-4 w-4 text-white" /> : <Upload className="h-4 w-4" />} Connect Google Drive</button>
+        </>
+      ) : (
+        <div className="space-y-3 text-sm">
+          <p className="text-slate-500">Connected to <b className="text-slate-700 dark:text-slate-200">{d.email || 'your Google account'}</b></p>
+          <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+            <p><span className="text-slate-500">Last backup:</span> <b className={d.last_ok ? 'text-emerald-600' : ''}>{ago(d.last_ok)}</b></p>
+            {d.last_file && <p className="truncate text-xs text-slate-500" title={d.last_file}>{d.last_file}</p>}
+          </div>
+          {d.last_error && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">Last try failed: {d.last_error}</p>}
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" className="accent-ocean-600" checked={d.on} onChange={(e) => update({ on: e.target.checked })} /> Back up every day at</label>
+            <Select className="input-sm w-32" value={String(d.hour)} disabled={!d.on} onChange={(e) => update({ hour: Number(e.target.value) })}>
+              {HOURS.map(([h, l]) => <option key={h} value={String(h)}>{l}</option>)}
+            </Select>
+            <label className="inline-flex items-center gap-2">keep the last
+              <Select className="input-sm w-20" value={String(d.keep)} onChange={(e) => update({ keep: Number(e.target.value) })}>
+                {[7, 14, 30, 60, 90, 180, 365].map((k) => <option key={k} value={String(k)}>{k}</option>)}
+              </Select>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button type="button" className="btn-primary" disabled={!!busy} onClick={now}>{busy === 'now' ? <Spinner className="h-4 w-4 text-white" /> : <Upload className="h-4 w-4" />} Back up now</button>
+            <button type="button" className="btn-secondary !text-rose-600" disabled={!!busy} onClick={disconnect}>Disconnect</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

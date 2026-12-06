@@ -164,10 +164,19 @@ dialog h2{font-size:17px}
 }
 @media (max-width:520px){.g4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.stat .val{font-size:20px}.card{padding:14px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+dialog.wide{width:min(680px,96vw)}
+.iconbtn-sm{display:inline-flex;align-items:center;justify-content:center;width:1.45em;height:1.45em;padding:0;margin:0 0 0 4px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2);color:var(--aqua);vertical-align:-0.3em;min-height:0;box-shadow:none;cursor:pointer}.iconbtn-sm .icon{width:.95em;height:.95em}.iconbtn-sm:hover{border-color:var(--aqua)}
+.bkopt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}.bkopt-head{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}.bkopt-head p{margin:2px 0 0}.bkopt-ic{color:var(--aqua);margin-top:2px}
+.bklist{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}.bkrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;color:var(--text);text-decoration:none}.bkrow span:first-child{display:flex;flex-direction:column}.bkrow:hover{border-color:var(--aqua)}.bkrow .icon{color:var(--aqua);width:16px;height:16px}
+.linkbtn{background:none;border:0;padding:0 0 0 6px;color:var(--aqua,#2dd4bf);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline;min-height:0;box-shadow:none}
+.dbsum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 10px}.dbsum>div{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.dbsum b{font-size:18px}
+.dbsplit{display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}.dbsplit i:first-child{background:var(--muted,#8a99a8)}.dbsplit i:last-child{background:var(--aqua,#2dd4bf)}
+.dbtable td,.dbtable th{vertical-align:middle;padding-top:6px;padding-bottom:6px}.dbbar{display:inline-block;width:70px;height:6px;border-radius:99px;background:var(--line);margin-right:8px;vertical-align:middle;overflow:hidden}.dbbar i{display:block;height:100%;background:var(--aqua,#2dd4bf)}
 /* BikriPro's own drop-downs and date pickers (the browser's are hidden, kept for their value) */
 .bp-native{position:absolute!important;opacity:0!important;pointer-events:none!important;width:1px!important;height:1px!important;padding:0!important;border:0!important}
 .bp-sel{font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:8px 32px 8px 11px;width:100%;min-width:0;text-align:left;position:relative;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .bp-sel::after{content:'';position:absolute;right:12px;top:50%;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg)}
+.toolbar .bp-sel,.actions .bp-sel{width:auto;min-width:150px}
 .bp-sel:hover{border-color:var(--muted)}.bp-sel:disabled{opacity:.45;cursor:not-allowed}
 .bp-sel.date::after{display:none}
 .bp-pop{position:fixed;z-index:200;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:5px;max-height:300px;overflow-y:auto;animation:in .12s ease-out}
@@ -234,7 +243,7 @@ const L = {
  en: {dashboard:'Dashboard',shops:'Shops',payments:'Payments',plans:'Plans',server:'Server',settings:'Settings',signout:'Sign out',theme_dark:'Dark theme',theme_light:'Light theme',theme:'Theme',lang_switch:'বাংলা',
   new_shop:'New shop',active_shops:'Active shops',due_in:'Due in {n} days',paused:'Paused',this_month:'This month',new_month:'+{n} new this month',expected:'{a} expected',vs_last:'{p} vs last month',same_last:'Same as last month',no_last:'No payments last month',unpaid:'{n} unpaid',
   income12:'Income, last 12 months',shops_growth:'Shops over 12 months',by_plan:'Shops by plan',upcoming:'Upcoming renewals',none_due:'No renewals in the next 30 days.',days_left:'{n} days left',today:'Ends today',overdue:'{n} days over',
-  backups:'Backups',nightly_copy:'Nightly server copy',no_backup_dir:'Backup folder not found on this server.',never:'Never',
+  db_where:'Where the space goes',db_title:'Database space · {shop}',db_total:'Total',db_system:'PostgreSQL itself (fixed)',db_system_note:'Every database has this, even when empty. It does not grow with sales.',db_yours:'Shop data (tables + indexes)',db_rows:'Rows',db_size_col:'Size',db_table:'Table',db_show_all:'Show all {n} tables',db_hint:'Size includes the search indexes. Deleted or edited rows leave reusable free space, so a table can look bigger than its rows.',close:'Close',bk_dl:'Download a backup',bk_title:'Download a backup · {shop}',bk_app:'BikriPro backup — restore in the shop',bk_app_txt:'A fresh copy of this shop right now. Restore it from the shop: Shop Setup → Backup → Restore.',bk_now:'Download now',bk_pg:'PostgreSQL copy — for the server',bk_pg_txt:'The server’s own copies (nightly, and before each update). Restore on the VPS with pg_restore.',bk_none:'No server copy of this shop yet. The nightly copy runs at 2:30 AM.',bk_nightly:'Nightly',bk_pre:'Before update',bk_making:'Making the backup… the download starts in a moment.',drive:'Google Drive backup',drive_on:'Connected',drive_off:'Not connected',drive_last:'Last backup',drive_fail:'Last try failed',backups:'Backups',nightly_copy:'Nightly server copy',no_backup_dir:'Backup folder not found on this server.',never:'Never',
   disk:'Disk',memory:'Memory',cpu:'CPU',swap:'swap',open_server:'Details',
   all:'All',active:'Active',due_soon:'Due soon',unpaid_t:'Unpaid',paused_t:'Paused',search_shops:'Search name, address or phone',sort_name:'Name',sort_due:'Paid until',sort_new:'Newest',sort:'Sort',
   shop:'Shop',plan:'Plan',paid_until:'Paid until',status:'Status',actions:'Actions',no_end:'No end date',payment:'Payment',pause:'Pause',resume:'Resume',
@@ -273,7 +282,7 @@ const L = {
  bn: {dashboard:'ড্যাশবোর্ড',shops:'দোকান',payments:'পেমেন্ট',plans:'প্ল্যান',server:'সার্ভার',settings:'সেটিংস',signout:'সাইন আউট',theme_dark:'ডার্ক থিম',theme_light:'লাইট থিম',theme:'থিম',lang_switch:'English',
   new_shop:'নতুন দোকান',active_shops:'চালু দোকান',due_in:'{n} দিনে মেয়াদ শেষ',paused:'বন্ধ',this_month:'এই মাসে',new_month:'এই মাসে +{n} নতুন',expected:'{a} আসার কথা',vs_last:'গত মাসের চেয়ে {p}',same_last:'গত মাসের সমান',no_last:'গত মাসে পেমেন্ট নেই',unpaid:'{n}টি বকেয়া',
   income12:'আয়, গত ১২ মাস',shops_growth:'১২ মাসে দোকান',by_plan:'প্ল্যান অনুযায়ী দোকান',upcoming:'আসন্ন রিনিউ',none_due:'আগামী ৩০ দিনে কোনো রিনিউ নেই।',days_left:'{n} দিন বাকি',today:'আজ শেষ',overdue:'{n} দিন পার',
-  backups:'ব্যাকআপ',nightly_copy:'রাতের সার্ভার কপি',no_backup_dir:'এই সার্ভারে ব্যাকআপ ফোল্ডার পাওয়া যায়নি।',never:'কখনো না',
+  db_where:'জায়গা কোথায় যাচ্ছে',db_title:'ডেটাবেসের জায়গা · {shop}',db_total:'মোট',db_system:'PostgreSQL নিজে (স্থির)',db_system_note:'খালি ডেটাবেসেও এটা থাকে। বিক্রির সাথে বাড়ে না।',db_yours:'দোকানের ডেটা (টেবিল + index)',db_rows:'সারি',db_size_col:'সাইজ',db_table:'টেবিল',db_show_all:'সব {n}টি টেবিল দেখাও',db_hint:'সাইজে খোঁজার index-ও ধরা আছে। মুছে ফেলা বা বদলানো সারির খালি জায়গা পরে আবার কাজে লাগে, তাই টেবিল তার সারির চেয়ে বড় দেখাতে পারে।',close:'বন্ধ',bk_dl:'ব্যাকআপ ডাউনলোড',bk_title:'ব্যাকআপ ডাউনলোড · {shop}',bk_app:'BikriPro ব্যাকআপ — দোকানে restore করা যায়',bk_app_txt:'এই মুহূর্তের ডেটা দিয়ে নতুন কপি। দোকানের Shop Setup → Backup → Restore থেকে ফিরিয়ে আনা যায়।',bk_now:'এখনই ডাউনলোড',bk_pg:'PostgreSQL কপি — সার্ভারের জন্য',bk_pg_txt:'সার্ভারের নিজের কপি (প্রতি রাতে, আর প্রতিটা update-এর আগে)। VPS-এ pg_restore দিয়ে ফেরানো যায়।',bk_none:'এই দোকানের সার্ভার কপি এখনো হয়নি। রাতের কপি হয় রাত ২:৩০-এ।',bk_nightly:'রাতের কপি',bk_pre:'Update-এর আগে',bk_making:'ব্যাকআপ তৈরি হচ্ছে… একটু পরেই ডাউনলোড শুরু হবে।',drive:'Google Drive ব্যাকআপ',drive_on:'যুক্ত',drive_off:'যুক্ত নয়',drive_last:'শেষ ব্যাকআপ',drive_fail:'শেষ চেষ্টা ব্যর্থ',backups:'ব্যাকআপ',nightly_copy:'রাতের সার্ভার কপি',no_backup_dir:'এই সার্ভারে ব্যাকআপ ফোল্ডার পাওয়া যায়নি।',never:'কখনো না',
   disk:'ডিস্ক',memory:'মেমরি',cpu:'CPU',swap:'swap',open_server:'বিস্তারিত',
   all:'সব',active:'চালু',due_soon:'শিগগির শেষ',unpaid_t:'বকেয়া',paused_t:'বন্ধ',search_shops:'নাম, ঠিকানা বা ফোন খুঁজুন',sort_name:'নাম',sort_due:'মেয়াদ',sort_new:'নতুন আগে',sort:'সাজান',
   shop:'দোকান',plan:'প্ল্যান',paid_until:'মেয়াদ',status:'অবস্থা',actions:'কাজ',no_end:'সীমা নেই',payment:'পেমেন্ট',pause:'বন্ধ',resume:'চালু',
@@ -571,7 +580,8 @@ async function pageShop(sub, seq) {
         <dt>${t('plan')}</dt><dd>${shopPlan(s)}</dd>
         <dt>${t('phone')}</dt><dd>${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : '—'}</dd>
         <dt>${t('created')}</dt><dd>${day(dhakaDate(s.created_at))}</dd>
-        <dt>${t('db_size')}</dt><dd>${u.db_bytes ? bytes(u.db_bytes) : '—'}</dd>
+        <dt>${t('db_size')}</dt><dd>${u.db_bytes ? `${bytes(u.db_bytes)} <button type="button" class="iconbtn-sm" data-dbdl title="${esc(t('bk_dl'))}" aria-label="${esc(t('bk_dl'))}">${ic('down')}</button> <button type="button" class="linkbtn" data-dbsize>${t('db_where')}</button>` : '—'}</dd>
+        <dt>${t('drive')}</dt><dd>${!d.drive ? '—' : d.drive.connected ? `<span class="${d.drive.last_error ? 'c-warn' : 'c-ok'}">●</span> ${esc(d.drive.email || t('drive_on'))}<div class="small muted">${d.drive.last_ok ? `${t('drive_last')}: ${day(dhakaDate(d.drive.last_ok))}` : ''}${d.drive.last_error ? ` · ${t('drive_fail')}` : ''}</div>` : `<span class="c-muted">●</span> ${t('drive_off')}`}</dd>
         <dt>${t('nightly')}</dt><dd>${d.nightly ? d.nightly.file ? `${day(d.nightly.latest)} · ${bytes(d.nightly.file.bytes)}` : `<span class="c-warn">${t('never')}</span>` : '—'}</dd>
         ${d.resets?.length ? `<dt>${t('last_reset')}</dt><dd>${day(dhakaDate(d.resets[0].created_at))}<div class="small muted">${esc(t('reset_by', {u: d.resets[0].created_by || '—'}))}</div></dd>` : ''}
       </dl></div>
@@ -585,6 +595,8 @@ async function pageShop(sub, seq) {
   $('[data-resume]') && ($('[data-resume]').onclick = () => pauseDialog(sub, false));
   $('[data-edit]').onclick = () => editDialog(sub, s);
   $('[data-reset]') && ($('[data-reset]').onclick = () => resetDialog(sub, s));
+  { const b = $('[data-dbdl]'); if (b) b.onclick = e => busy(e.currentTarget, () => backupDialog(sub, s.name)).catch(fail); }
+  { const b = $('[data-dbsize]'); if (b) b.onclick = e => busy(e.currentTarget, () => dbSizeDialog(sub, s.name)).catch(fail); }
   $('[data-delete]').onclick = e => busy(e.currentTarget, async () => deleteDialog(sub, s, (await api('totp.status')).enabled)).catch(fail);
   $('[data-note]').onclick = e => busy(e.currentTarget, async () => { await api('shop.note', {subdomain: sub, note: $('#note').value}); toast(t('t_saved')); }).catch(fail);
 }
@@ -707,9 +719,9 @@ async function pageServer(_, seq) {
     <div class="card stat"><div class="lbl">${t('databases')}</div><div class="val">${bytes(S.databases_bytes)}</div><div class="note">PostgreSQL ${esc(S.postgres)} · Node ${esc(S.node)}</div></div>
   </div>
   <div class="grid g21 mt" style="align-items:start">
-    <div class="card"><h2>${t('per_shop')}</h2>${d.shops.length ? `<div class="tablewrap"><table><thead><tr><th>${t('shop')}</th><th class="r">${t('db_size')}</th><th>${t('nightly')}</th></tr></thead><tbody>
+    <div class="card"><h2>${t('per_shop')}</h2>${d.shops.length ? `<div class="tablewrap"><table><thead><tr><th>${t('shop')}</th><th class="r">${t('db_size')}</th><th>${t('nightly')}</th><th>${t('drive')}</th></tr></thead><tbody>
       ${d.shops.map(s => `<tr class="link" data-open="${esc(s.subdomain)}"><td><div class="shopname">${esc(s.name)}</div><div class="small muted">${esc(s.subdomain)}</div></td><td class="r nowrap">${bytes(s.db_bytes)}</td>
-        <td class="small nowrap">${!B.available ? '—' : s.nightly ? `<span class="c-ok">●</span> ${bytes(s.nightly.bytes)}` : `<span class="c-warn">● ${t('never')}</span>`}</td>
+        <td class="small nowrap">${!B.available ? '—' : s.nightly ? `<span class="c-ok">●</span> ${bytes(s.nightly.bytes)}` : `<span class="c-warn">● ${t('never')}</span>`}</td><td class="small nowrap">${!s.drive ? '—' : s.drive.connected ? `<span class="${s.drive.last_error ? 'c-warn' : 'c-ok'}">●</span> ${s.drive.last_ok ? day(dhakaDate(s.drive.last_ok)) : t('drive_on')}` : `<span class="c-muted">●</span> ${t('drive_off')}`}</td>
 </tr>`).join('')}
       </tbody></table></div>` : `<div class="empty">${t('no_shops')}</div>`}</div>
     <div class="card"><h2>${t('backups')}</h2>${B.available ? `<dl class="kv"><dt>${t('nightly_copy')}</dt><dd>${B.latest ? day(B.latest) : t('never')}<div class="small muted">${t('kept', {n: B.days_kept})}</div></dd><dt>${t('pre_update')}</dt><dd class="small">${B.pre_update.length ? B.pre_update.map(n => esc(n.replace('pre-update-', ''))).join('<br>') : '—'}</dd></dl>` : `<div class="muted">${t('no_backup_dir')}</div>`}
@@ -820,6 +832,62 @@ function twofaOff() {
   dialog(`<h2 id="dlgTitle">${t('turn_off')} · ${t('twofa')}</h2><div class="field"><label for="c2">${t('code')}</label><input id="c2" name="code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
    <div class="btns"><button value="cancel">${t('cancel')}</button><button class="primary danger" value="ok">${t('turn_off')}</button></div>`,
   async f => { const code = String(f.get('code') || '').replace(/\s/g, ''); if (!/^\d{6}$/.test(code)) throw new Error(t('err_code')); await api('totp.disable', {code}); toast(t('t_2fa_off')); render(); });
+}
+
+/* ---------- Backup download (one shop) ---------- */
+async function backupDialog(sub, name) {
+  const d = await api('shop.backups', {subdomain: sub});
+  const href = p => `/admin/backup/${encodeURIComponent(sub)}/${p}`;
+  const when = iso => { const x = new Date(new Date(iso).getTime() + 6 * 3600e3).toISOString(); return `${day(x.slice(0, 10))} · ${x.slice(11, 16)}`; };
+  dialog(`<h2 id="dlgTitle">${esc(t('bk_title', {shop: name}))}</h2>
+    <div class="bkopt"><div class="bkopt-head"><span class="bkopt-ic">${ic('down')}</span><div><b>${t('bk_app')}</b><p class="small muted">${t('bk_app_txt')}</p></div></div>
+      <a class="btn primary" id="bkNow" href="${href('app')}" download>${ic('down')}${t('bk_now')}</a><p class="small muted" id="bkMsg" hidden>${t('bk_making')}</p></div>
+    <div class="bkopt"><div class="bkopt-head"><span class="bkopt-ic">${ic('down')}</span><div><b>${t('bk_pg')}</b><p class="small muted">${t('bk_pg_txt')}</p></div></div>
+      ${d.dumps.length ? `<div class="bklist">${d.dumps.map(x => `<a class="bkrow" href="${href('dump/' + encodeURIComponent(x.set))}" download><span><b>${x.kind === 'nightly' ? day(x.set) : esc(t('bk_pre'))}</b><small class="muted">${x.kind === 'nightly' ? t('bk_nightly') : esc(x.set.replace(/^pre-update-/, ''))} · ${when(x.at)}</small></span><span class="small">${bytes(x.bytes)}</span>${ic('down')}</a>`).join('')}</div>`
+        : `<p class="small muted">${t('bk_none')}</p>`}</div>
+    <div class="btns"><button value="cancel">${t('close')}</button></div>`, async () => {}, {after: f => {
+      const now = f.querySelector('#bkNow'); if (now) now.addEventListener('click', () => { f.querySelector('#bkMsg').hidden = false; });
+    }});
+}
+
+/* ---------- Database space (one shop) ---------- */
+const TABLE_NAMES = {
+  products: ['Products', 'পণ্য'], product_variants: ['Product variants', 'পণ্যের ভ্যারিয়েন্ট'], customers: ['Customers', 'কাস্টমার'], suppliers: ['Suppliers', 'সাপ্লায়ার'],
+  sales: ['Sales (invoices)', 'বিক্রি (invoice)'], sale_items: ['Sale lines', 'বিক্রির লাইন'], sale_payments: ['Sale payments', 'বিক্রির পেমেন্ট'], purchases: ['Purchases', 'ক্রয়'],
+  purchase_items: ['Purchase lines', 'ক্রয়ের লাইন'], account_transactions: ['Money entries', 'টাকার এন্ট্রি'], stock_movements: ['Stock movements', 'স্টকের হিসাব'],
+  activity_logs: ['Activity log', 'অ্যাক্টিভিটি লগ'], settings: ['Settings', 'সেটিংস'], users: ['Users', 'ব্যবহারকারী'], categories: ['Categories', 'ক্যাটাগরি'], brands: ['Brands', 'ব্র্যান্ড'],
+  expenses: ['Expenses', 'খরচ'], sms_logs: ['SMS log', 'SMS লগ'], sale_returns: ['Sales returns', 'বিক্রি ফেরত'], purchase_returns: ['Purchase returns', 'ক্রয় ফেরত'],
+  accounts: ['Cash, bank & MFS', 'ক্যাশ, ব্যাংক ও MFS'], held_invoices: ['Held bills & quotations', 'হোল্ড বিল ও কোটেশন'], online_orders: ['Online orders', 'অনলাইন অর্ডার'],
+};
+const tableLabel = r => {
+  if (r.schema === 'public' && TABLE_NAMES[r.name]) return TABLE_NAMES[r.name][lang === 'bn' ? 1 : 0];
+  if (r.schema === 'public') return r.name;
+  return `${r.schema}.${r.name}`;
+};
+async function dbSizeDialog(sub, name) {
+  const d = await api('shop.db_tables', {subdomain: sub});
+  const max = Math.max(...d.list.map(r => r.bytes), 1);
+  const row = r => `<tr><td>${esc(tableLabel(r))}${r.schema === 'public' && TABLE_NAMES[r.name] ? ` <span class="small muted">${esc(r.name)}</span>` : r.schema !== 'public' ? ` <span class="small muted">· system</span>` : ''}</td>
+    <td class="r nowrap">${Number(r.rows).toLocaleString('en-IN')}</td><td class="r nowrap"><span class="dbbar"><i style="width:${Math.max(3, Math.round(r.bytes / max * 100))}%"></i></span>${bytes(r.bytes)}</td></tr>`;
+  const top = d.list.slice(0, 12), rest = d.list.slice(12);
+  dialog(`<h2 id="dlgTitle">${esc(t('db_title', {shop: name}))}</h2>
+    <div class="dbsum">
+      <div><span class="small muted">${t('db_total')}</span><b>${bytes(d.total)}</b></div>
+      <div><span class="small muted">${t('db_system')}</span><b>${bytes(d.system)}</b></div>
+      <div><span class="small muted">${t('db_yours')}</span><b>${bytes(d.tables)}</b></div>
+    </div>
+    <div class="dbsplit" aria-hidden="true"><i style="width:${Math.round(d.system / Math.max(d.total, 1) * 100)}%"></i><i style="width:${Math.round(d.tables / Math.max(d.total, 1) * 100)}%"></i></div>
+    <p class="small muted" style="margin:6px 0 12px">${t('db_system_note')}</p>
+    <div class="tablewrap"><table class="dbtable"><thead><tr><th>${t('db_table')}</th><th class="r">${t('db_rows')}</th><th class="r">${t('db_size_col')}</th></tr></thead>
+      <tbody>${top.map(row).join('')}</tbody><tbody id="dbRest" hidden>${rest.map(row).join('')}</tbody></table></div>
+    ${rest.length ? `<div class="btns" style="justify-content:center"><button type="button" id="dbMore">${t('db_show_all', {n: d.list.length})}</button></div>` : ''}
+    <p class="small muted" style="margin:10px 0 0">${t('db_hint')}</p>
+    <div class="btns"><button value="cancel">${t('close')}</button></div>`, async () => {}, {after: f => {
+      f.closest('dialog').classList.add('wide');
+      requestAnimationFrame(() => { f.closest('dialog').scrollTop = 0; });
+      const m = f.querySelector('#dbMore'); if (m) m.onclick = () => { f.querySelector('#dbRest').hidden = false; m.remove(); };
+      f.closest('dialog').addEventListener('close', () => f.closest('dialog').classList.remove('wide'), {once: true});
+    }});
 }
 
 /* ---------- dialogs ---------- */

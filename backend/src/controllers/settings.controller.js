@@ -8,6 +8,8 @@ import bcrypt from 'bcryptjs';
 import * as settings from '../services/settings.service.js';
 import { one } from '../config/db.js';
 import * as backup from '../services/backup.service.js';
+import * as drive from '../services/drive.service.js';
+import zlib from 'node:zlib';
 import { saveShopLogo } from '../services/image.service.js';
 import { sendSms } from '../services/sms.service.js';
 import { runBirthdayWishes, runDueReminders, runDailyJobs } from '../services/cron.service.js';
@@ -72,7 +74,11 @@ export const importDb = asyncHandler(async (req, res) => {
   await verifyPin(req.body.pin);
   if (!req.file) throw badRequest('Choose a backup file');
   let dump;
-  try { dump = JSON.parse(req.file.buffer.toString('utf8')); } catch { throw badRequest('Backup file is not valid JSON'); }
+  try {
+    // Google Drive backups are gzip-compressed (.json.gz)
+    const buf = req.file.buffer[0] === 0x1f && req.file.buffer[1] === 0x8b ? zlib.gunzipSync(req.file.buffer) : req.file.buffer;
+    dump = JSON.parse(buf.toString('utf8'));
+  } catch { throw badRequest('This is not a BikriPro backup file'); }
   const counts = await backup.importAll(dump);
   await logActivity(req, 'backup', 'import', null, { from: dump.exported_at, counts });
   res.json({ message: 'Database restored', exported_at: dump.exported_at, counts });
@@ -118,4 +124,44 @@ export const cronBirthdays = asyncHandler(async (req, res) => {
 /** POST /settings/sms/due-reminders { customer_id? } — send due reminders now */
 export const runDueRemindersNow = asyncHandler(async (req, res) => {
   res.json(await runDueReminders({ force: true, customerId: req.body?.customer_id || null }));
+});
+
+// ---------- Google Drive backup ----------
+export const driveStatus = asyncHandler(async (req, res) => res.json(await drive.status()));
+
+export const driveConnect = asyncHandler(async (req, res) => {
+  res.json({ url: await drive.authUrl(req.user.id, drive.shopOrigin(req)) });
+});
+
+/** GET /drive/callback — Google sends the owner back here (no login: the signed state proves the shop and the user). */
+export const driveCallback = asyncHandler(async (req, res) => {
+  const r = await drive.finishConnect({ code: req.query.code, state: req.query.state, error: req.query.error });
+  if (!r.redirect) {
+    res.status(400).type('text/plain').send(r.error || 'Could not connect Google Drive.');
+    return;
+  }
+  if (r.userId) await logActivity({ user: { id: r.userId }, ip: req.ip }, 'backup', 'drive_connect');
+  res.redirect(302, r.redirect);
+});
+
+export const driveUpdate = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const out = {};
+  if (b.on !== undefined) out.gdrive_on = b.on ? '1' : '0';
+  if (b.hour !== undefined) { const h = Number(b.hour); if (!(h >= 0 && h <= 23)) throw badRequest('Hour must be 0–23'); out.gdrive_hour = String(Math.floor(h)); }
+  if (b.keep !== undefined) { const k = Number(b.keep); if (!(k >= 1 && k <= 365)) throw badRequest('Keep 1–365 backups'); out.gdrive_keep = String(Math.floor(k)); }
+  await settings.setMany(out);
+  res.json(await drive.status());
+});
+
+export const driveBackupNow = asyncHandler(async (req, res) => {
+  const r = await drive.backupNow().catch((e) => { throw badRequest(e.message); });
+  await logActivity(req, 'backup', 'drive_backup', null, r);
+  res.json({ ...r, status: await drive.status() });
+});
+
+export const driveDisconnect = asyncHandler(async (req, res) => {
+  await drive.disconnect();
+  await logActivity(req, 'backup', 'drive_disconnect');
+  res.json(await drive.status());
 });

@@ -48,6 +48,15 @@ const env = {
     senderId: process.env.SMS_SENDER_ID || '',
   },
   birthdayCron: process.env.BIRTHDAY_SMS_CRON || '0 10 * * *',
+  // Google Drive backup (Shop Setup → Backup). A Google Cloud "OAuth client" (Web application).
+  // GOOGLE_REDIRECT_URI: one address registered with Google for every shop, e.g. https://bikripro.bd/oauth/google
+  // (the multi-shop server sends it on to the right shop); empty = <shop address>/api/drive/callback.
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID || '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    redirectUri: process.env.GOOGLE_REDIRECT_URI || '',
+  },
+  backupKey: process.env.BIKRIPRO_BACKUP_KEY || '', // seals the Google sign-in in the database (optional)
   timezone: process.env.TZ || 'Asia/Dhaka',
 };
 
