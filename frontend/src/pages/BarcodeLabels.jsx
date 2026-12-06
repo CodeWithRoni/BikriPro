@@ -10,6 +10,7 @@ import { PageHeader, Field, Empty } from '../components/ui';
 import { printNode } from '../components/receipt/Receipt';
 import { fmtDate, num, variantLabel, cls } from '../utils/format';
 import Select from '../components/ui/Select';
+import useJump from '../hooks/useJump';
 
 const A4_LAYOUTS = [
   { id: '3x8', cols: 3, rows: 8, label: '3 × 8 (24 per sheet, 70×37mm)' },
@@ -78,6 +79,17 @@ export default function BarcodeLabels() {
       toast.success(`${data.length} item(s) loaded into the print queue`);
     } catch (e) { toast.error(e.message); }
   };
+  // "Print labels" right after saving a product: /barcode?product=<id>&qty=<each|stock>
+  useJump(['product', 'qty'], async ({ product, qty }) => {
+    if (!product) return;
+    try {
+      const { data } = await api.get(`/products/${product}`);
+      const items = data.variants.map((v) => ({ variant_id: v.id, name: data.name, brand: data.brand, size: v.size, color: v.color, sku: v.sku, barcode: v.barcode,
+        retail_price: v.retail_price, wholesale_price: v.wholesale_price, qty: qty === 'stock' ? Math.max(1, Math.ceil(Number(v.stock_qty) || 0)) : 1 }));
+      setQueue(items);
+      toast.success(`${data.name}: ${items.length} label${items.length === 1 ? '' : 's'} ready`);
+    } catch (e) { toast.error(e.message); }
+  });
   const addProduct = (p) => setQueue((q) => (q.some((x) => x.variant_id === p.variant_id) ? q.map((x) => (x.variant_id === p.variant_id ? { ...x, qty: x.qty + 1 } : x)) : [...q, { ...p, qty: 1 }]));
 
   const labels = useMemo(() => queue.flatMap((it) => Array.from({ length: Math.max(0, Math.min(Number(it.qty) || 0, 500)) }, () => it)), [queue]);

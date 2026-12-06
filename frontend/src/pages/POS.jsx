@@ -22,6 +22,7 @@ import RecentDrawer from '../components/pos/RecentDrawer';
 import ExchangeModal from '../components/pos/ExchangeModal';
 import { QuickExpense, QuotationModal, CancelInvoiceModal } from '../components/pos/SmallModals';
 import InvoiceSearch from '../components/pos/InvoiceSearch';
+import SerialPicker from '../components/pos/SerialPicker';
 import { Kbd, TotalCell } from '../components/pos/parts';
 import { POS_PILL, POS_BTN } from '../components/layout/AppLayout';
 import { computeOffers } from '../utils/offers';
@@ -47,16 +48,25 @@ function reducer(state, a) {
       const p = a.product;
       const i = state.items.findIndex((x) => x.variant_id === p.variant_id);
       const addQty = Number(a.qty) > 0 ? Number(a.qty) : 1;
-      if (i >= 0) return { ...state, items: state.items.map((x, j) => (j === i ? { ...x, qty: Number(x.qty) + addQty } : x)) };
+      const more = a.serials || [];
+      const extra = Number(a.discount) || 0; // pack price below the pieces' price
+      if (i >= 0) {
+        return { ...state, items: state.items.map((x, j) => (j !== i ? x : x.track_serial
+          ? { ...x, serials: [...(x.serials || []), ...more], qty: (x.serials || []).length + more.length }
+          : { ...x, qty: Math.round((Number(x.qty) + addQty) * 1000) / 1000, discount: extra ? String(Math.round(((Number(x.discount) || 0) + extra) * 100) / 100) : x.discount })) };
+      }
       const item = {
         variant_id: p.variant_id, name: p.name, label: variantLabel(p), sku: p.sku, image_path: p.image_path,
         product_id: p.product_id, category_id: p.category_id, brand_id: p.brand_id, low_alert: p.low_stock_alert, size: p.size, color: p.color,
-        retail_price: p.retail_price, wholesale_price: p.wholesale_price, stock: p.stock_qty, qty: addQty, discount: '',
+        retail_price: p.retail_price, wholesale_price: p.wholesale_price, stock: p.stock_qty, qty: p.track_serial ? more.length : addQty, discount: extra ? String(extra) : '',
+        kind: p.kind || 'standard', unit: p.unit, track_serial: !!p.track_serial, serials: more, image_path: p.variant_image || p.image_path,
       };
       return { ...state, items: [...state.items, { ...item, unit_price: priceFor(item, state.priceMode) }] };
     }
     case 'set': return { ...state, items: state.items.map((x) => (x.variant_id === a.id ? { ...x, [a.key]: a.value } : x)) };
     case 'qty': return { ...state, items: state.items.map((x) => (x.variant_id === a.id ? { ...x, qty: Math.max(1, Number(x.qty) + a.delta) } : x)) };
+    // serial-numbered line: the serials decide the quantity
+    case 'serials': return { ...state, items: state.items.flatMap((x) => (x.variant_id !== a.id ? [x] : a.serials.length ? [{ ...x, serials: a.serials, qty: a.serials.length }] : [])) };
     case 'remove': return { ...state, items: state.items.filter((x) => x.variant_id !== a.id) };
     // a different customer: points typed for the previous one no longer apply
     case 'field': return a.key === 'customer' && a.value?.id !== state.customer?.id ? { ...state, customer: a.value, pointsRedeem: '' } : { ...state, [a.key]: a.value };
@@ -88,6 +98,12 @@ export default function POS() {
   const allowNegative = settings.allow_negative_stock === '1';
   /** Stops the cashier going over the stock here (unless Shop Setup allows selling below zero). */
   const dispatch = (a) => {
+    const sl = (a.type === 'qty' || (a.type === 'set' && a.key === 'qty')) && cart.items.find((x) => x.variant_id === a.id && x.track_serial);
+    if (sl) {
+      if (a.type === 'qty' && a.delta < 0) rawDispatch({ type: 'serials', id: sl.variant_id, serials: sl.serials.slice(0, -1).length ? sl.serials.slice(0, -1) : sl.serials });
+      else if (a.type === 'qty') askSerials({ variant_id: sl.variant_id, name: sl.name, size: sl.size, color: sl.color }, 1).then((more) => more && rawDispatch({ type: 'serials', id: sl.variant_id, serials: [...sl.serials, ...more] }));
+      return;
+    }
     if (!allowNegative && (a.type === 'qty' || (a.type === 'set' && a.key === 'qty'))) {
       const it = cart.items.find((x) => x.variant_id === a.id);
       const want = a.type === 'qty' ? n(it?.qty) + a.delta : n(a.value);
@@ -190,7 +206,33 @@ export default function POS() {
   const cartQty = useMemo(() => Object.fromEntries(cart.items.map((i) => [i.variant_id, n(i.qty)])), [cart.items]);
 
   // ---------- actions ----------
-  const add = (p, qty = 1) => {
+  // Serial numbers: which pieces are sold (scan them or tick them)
+  const [serialAsk, setSerialAsk] = useState(null);
+  const takenSerials = () => cart.items.flatMap((x) => x.serials || []);
+  const askSerials = (p, count) => new Promise((resolve) => setSerialAsk({ product: p, count, taken: takenSerials(), resolve }));
+
+  const add = async (p, qtyIn = 1) => {
+    let qty = qtyIn;
+    let serials = [];
+    let packDiscount = 0;
+    const scan = p.scan;
+    if (scan?.kind === 'pack' || scan?.kind === 'scale') {
+      qty = n(scan.qty) * (n(qtyIn) || 1);
+      if (scan.kind === 'pack' && scan.price !== null && scan.price !== undefined) packDiscount = Math.max(0, r2(qty * n(priceFor(p, cart.priceMode)) - n(scan.price) * (n(qtyIn) || 1)));
+      if (scan.kind === 'scale' && !(qty > 0)) return toast.error('The scale label has no weight');
+    }
+    if (p.track_serial) {
+      if (scan?.kind === 'serial') {
+        if (scan.status !== 'in_stock') return toast.error(`Serial ${scan.serial} was already sold`);
+        if (takenSerials().includes(scan.serial)) return toast.error(`Serial ${scan.serial} is already in the cart`);
+        serials = [scan.serial];
+      } else {
+        serials = await askSerials(p, Math.max(1, Math.round(n(qty))));
+        if (!serials) return;
+      }
+      qty = serials.length;
+    }
+    if (p.kind === 'service') { rawDispatch({ type: 'add', product: p, qty }); setSelected(p.variant_id); return; }
     const inCart = n(cart.items.find((x) => x.variant_id === p.variant_id)?.qty);
     if (!allowNegative && inCart + n(qty) > n(p.stock_qty)) {
       toast.error(n(p.stock_qty) <= 0 ? `${p.name} is out of stock here` : `Only ${num(p.stock_qty)} of ${p.name} in stock here`);
@@ -199,7 +241,8 @@ export default function POS() {
     if (p.retail_price === null && !(cart.priceMode === 'wholesale' && p.wholesale_price !== null)) toast('No selling price set — type it in the cart', { icon: '⚠️' });
     if (n(p.stock_qty) <= 0) toast(`${p.name} is out of stock here`, { icon: '📦' });
     if (p.expiry_date && String(p.expiry_date).slice(0, 10) < todayStr()) toast.error(`${p.name} is past its expiry date (${String(p.expiry_date).slice(0, 10)})`, { duration: 5000 });
-    rawDispatch({ type: 'add', product: p, qty });
+    if (scan?.kind === 'pack') toast.success(`1 ${p.pack_name || 'pack'} = ${num(qty)} ${p.unit || 'pcs'}${packDiscount ? ` · pack price ${tk(scan.price)}` : ''}`);
+    rawDispatch({ type: 'add', product: p, qty, serials, discount: packDiscount });
     setSelected(p.variant_id);
   };
   // Product picked in the Ctrl+K search (cashiers): add it to the cart
@@ -303,7 +346,7 @@ export default function POS() {
         customer_id: cart.customer?.id || null,
         items: cart.items.map((i) => {
           const o = offers.lines[i.variant_id];
-          return { variant_id: i.variant_id, qty: n(i.qty), unit_price: n(i.unit_price), discount: n(i.discount) + (o?.amount || 0), offer_id: o?.offer_id || null, offer_discount: o?.amount || 0 };
+          return { variant_id: i.variant_id, qty: n(i.qty), unit_price: n(i.unit_price), discount: n(i.discount) + (o?.amount || 0), offer_id: o?.offer_id || null, offer_discount: o?.amount || 0, serials: i.serials?.length ? i.serials : undefined };
         }),
         invoice_discount: n(cart.invoiceDiscount) + t.billOffer, bill_offer_id: offers.bill?.offer_id || null, bill_offer_discount: t.billOffer,
         round_off: n(cart.roundOff), points_redeem: n(cart.pointsRedeem), salesperson_id: cart.salesperson || null,
@@ -575,6 +618,7 @@ export default function POS() {
         </div>
       </div>
 
+      <SerialPicker ask={serialAsk} onDone={() => setSerialAsk(null)} />
       <PaymentModal open={Boolean(payMode)} mode={payMode} onClose={() => setPayMode(null)} t={t} cart={cart} accList={accList}
         payments={payments} setPayments={setPayments} dueDate={dueDate} setDueDate={setDueDate} busy={busy} onComplete={complete}
         sendSms={sendSms} setSendSms={setSendSms} print={print} setPrint={setPrint} onNote={(v) => dispatch({ type: 'field', key: 'note', value: v })} settings={settings} />

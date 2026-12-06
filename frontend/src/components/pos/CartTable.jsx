@@ -55,15 +55,18 @@ export default function CartTable({ items, offers, offerList, dispatch, selected
       ? [i.color, i.size && `Size ${i.size}`, i.sku].filter(Boolean)
       : [i.label, i.sku].filter(Boolean);
     const low = n(i.stock) <= Math.max(n(i.low_alert), 6);
+    const stockless = i.kind === 'service' || i.stock === null || i.stock === undefined;
     return (
       <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] text-slate-500 dark:text-slate-400">
         {sw && <span className="inline-block h-2.5 w-2.5 rounded-[3px] border border-black/10" style={{ background: sw }} />}
         <span>{parts.join(' · ')}</span>
-        {n(i.qty) > n(i.stock)
+        {i.kind === 'bundle' && <span className="inline-flex h-[18px] items-center rounded-full bg-violet-50 px-2 text-[11px] font-bold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">Bundle</span>}
+        {stockless ? <span className="text-slate-400 dark:text-slate-500">· {i.kind === 'service' ? 'Service' : ''}</span> : n(i.qty) > n(i.stock)
           ? <span className="inline-flex h-[18px] items-center rounded-full bg-rose-50 px-2 text-[11px] font-bold text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">Only {num(i.stock)} in stock</span>
           : low
             ? <span className="inline-flex h-[18px] items-center rounded-full bg-amber-50 px-2 text-[11px] font-bold text-amber-600 dark:bg-amber-900/30 dark:text-amber-300">Only {num(i.stock)} left</span>
             : <span className="text-slate-400 dark:text-slate-500">· {num(i.stock)} in stock</span>}
+        {i.serials?.length > 0 && <span className="basis-full font-mono text-[11px] text-ocean-700 dark:text-ocean-300">SN: {i.serials.join(', ')}</span>}
       </p>
     );
   };

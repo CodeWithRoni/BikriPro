@@ -164,7 +164,8 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
               <div className="grid grid-cols-[repeat(auto-fill,minmax(7.4rem,1fr))] gap-2.5">
                 {items.map((p) => {
                   const q = cartQty[p.variant_id] || 0;
-                  const stock = Number(p.stock_qty);
+                  const svc = p.stock_qty === null || p.stock_qty === undefined;
+                  const stock = svc ? 1 : Number(p.stock_qty);
                   const price = priceMode === 'wholesale' && p.wholesale_price !== null && p.wholesale_price !== undefined ? p.wholesale_price : p.retail_price;
                   const o = offerFor(p);
                   const fav = favs[p.product_id] ?? p.is_favorite;
@@ -175,7 +176,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
                         q ? 'border-ocean-500 ring-[3px] ring-ocean-100 dark:ring-ocean-900/50' : 'border-slate-200 hover:border-ocean-300 dark:border-slate-800',
                         stock <= 0 && 'opacity-[.55]')}>
                       <div className="relative flex h-[82px] w-full items-center justify-center bg-slate-50 dark:bg-slate-800/60">
-                        {p.image_path ? <img src={fileUrl(p.image_path)} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
+                        {(p.variant_image || p.image_path) ? <img src={fileUrl(p.variant_image || p.image_path)} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
                           : <span className="text-2xl font-black text-ocean-200 dark:text-slate-700">{p.name.slice(0, 2).toUpperCase()}</span>}
                         {o && <span className="absolute left-[7px] top-[7px] inline-flex h-[19px] items-center rounded-full bg-emerald-50 px-2 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">{offerBadge(o)}</span>}
                         {q > 0
@@ -192,7 +193,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
                         <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{[p.size, p.color].filter(Boolean).join(' · ') || p.sku}</p>
                         <div className="mt-1.5 flex items-center justify-between gap-1">
                           <span className="text-[13px] font-extrabold tabular-nums text-ocean-700 dark:text-ocean-300">{price === null || price === undefined ? <span className="text-[11px] text-amber-600">Set price</span> : tk(price)}</span>
-                          <span className={cls('text-[10.5px] font-bold tabular-nums', stock <= 0 ? 'text-rose-600' : low ? 'text-amber-600' : 'text-emerald-600')}>{stock <= 0 ? 'Out of stock' : `${num(stock)} left`}</span>
+                          <span className={cls('text-[10.5px] font-bold tabular-nums', svc ? 'text-violet-600' : stock <= 0 ? 'text-rose-600' : low ? 'text-amber-600' : 'text-emerald-600')}>{svc ? 'Service' : stock <= 0 ? 'Out of stock' : `${num(stock)} left`}</span>
                         </div>
                       </div>
                     </button>

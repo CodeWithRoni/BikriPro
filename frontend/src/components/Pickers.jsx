@@ -132,7 +132,7 @@ export function ProductPicker({ onPick, placeholder = 'Search product, SKU or sc
               className={cls('flex w-full items-center gap-3 px-3 py-2 text-left text-sm', i === hi ? 'bg-ocean-50 dark:bg-slate-800' : '')}>
               {p.image_path ? <img src={fileUrl(p.image_path)} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800"><Package className="h-5 w-5" /></span>}
               <span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-slate-500">{[variantLabel(p), p.sku, p.brand].filter(Boolean).join(' · ')}</span></span>
-              <span className="text-right"><span className="block font-semibold">{p.retail_price === null ? <span className="text-amber-600">No price</span> : tk(p.retail_price)}</span><span className={cls('text-xs', p.stock_qty <= 0 ? 'text-rose-500' : 'text-slate-500')}>Stock {p.stock_qty}</span></span>
+              <span className="text-right"><span className="block font-semibold">{p.retail_price === null ? <span className="text-amber-600">No price</span> : tk(p.retail_price)}</span><span className={cls('text-xs', p.stock_qty !== null && p.stock_qty <= 0 ? 'text-rose-500' : 'text-slate-500')}>{p.stock_qty === null ? 'Service' : `Stock ${p.stock_qty}`}</span></span>
             </button>
           ))}
         </div>

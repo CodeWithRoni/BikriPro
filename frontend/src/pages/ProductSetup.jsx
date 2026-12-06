@@ -62,6 +62,7 @@ export default function ProductSetup() {
         actions={<Link to="/products" className="btn-secondary"><ArrowLeft className="h-4 w-4" /> Back to Products</Link>} />
 
       <ProductProfile c={c} />
+      <ProductExtras />
 
       {c.loading && !c.categories.length ? <div className="flex justify-center py-16"><Spinner /></div> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -367,6 +368,50 @@ function ProductProfile({ c }) {
           <button type="button" className="btn-secondary btn-sm" disabled={adding} onClick={addStarter}>{adding ? <Spinner className="h-4 w-4" /> : <Plus className="h-4 w-4" />} Add starter lists</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Extra fields on every product (Fabric, Origin, Model no…) and weighing-scale labels. */
+function ProductExtras() {
+  const dispatch = useDispatch();
+  const settings = useSelector((st) => st.settings.data) || {};
+  const admin = useSelector((st) => st.auth.user?.role) === 'admin';
+  const init = () => ({ product_fields: settings.product_fields || '', scale_barcode: settings.scale_barcode || '0', scale_prefix: settings.scale_prefix || '2', scale_mode: settings.scale_mode || 'weight', scale_price_decimals: settings.scale_price_decimals || '0' });
+  const [f, setF] = useState(init);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setF(init()); }, [settings.product_fields, settings.scale_barcode, settings.scale_prefix, settings.scale_mode, settings.scale_price_decimals]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changed = Object.entries(init()).some(([k, v]) => String(f[k]) !== String(v));
+  const fields = f.product_fields.split(',').map((x) => x.trim()).filter(Boolean);
+  const save = async () => {
+    const body = { ...f, product_fields: [...new Set(fields)].join(', '), scale_prefix: (f.scale_prefix.replace(/\D/g, '') || '2').slice(0, 2) };
+    setBusy(true);
+    try { await api.put('/settings', body); dispatch(settingsLoaded({ ...settings, ...body })); toast.success('Saved'); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  const ex = `${f.scale_prefix || '2'}00123${f.scale_mode === 'price' ? '01500' : '01250'}7`;
+  return (
+    <div className="card mb-4 grid gap-5 p-4 lg:grid-cols-2">
+      <div>
+        <p className="mb-1 font-bold">Extra product details</p>
+        <p className="mb-2 text-xs text-slate-500">Fields every product form shows under "More details" — searchable in Products. Comma separated.</p>
+        <input className="input" disabled={!admin} value={f.product_fields} placeholder="e.g. Fabric, Origin, Model no, Material" onChange={(e) => setF({ ...f, product_fields: e.target.value })} />
+        {fields.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{fields.map((x) => <span key={x} className="chip py-0.5">{x}</span>)}</div>}
+      </div>
+      <div>
+        <label className="mb-1 flex cursor-pointer items-center gap-2 font-bold"><input type="checkbox" className="accent-ocean-600" disabled={!admin} checked={f.scale_barcode === '1'} onChange={(e) => setF({ ...f, scale_barcode: e.target.checked ? '1' : '0' })} /> Weighing-scale labels</label>
+        <p className="mb-2 text-xs text-slate-500">For shops that weigh rice, sweets, fish or meat on a label-printing scale: the POS reads the product and its weight (or price) from the label.</p>
+        {f.scale_barcode === '1' && (
+          <div className="grid grid-cols-3 gap-2">
+            <label><span className="label">Starts with</span><input className="input-sm" disabled={!admin} inputMode="numeric" maxLength={2} value={f.scale_prefix} onChange={(e) => setF({ ...f, scale_prefix: e.target.value })} /></label>
+            <label><span className="label">Label holds</span>
+              <Select className="input-sm" disabled={!admin} value={f.scale_mode} onChange={(e) => setF({ ...f, scale_mode: e.target.value })}><option value="weight">Weight (grams)</option><option value="price">Price</option></Select>
+            </label>
+            {f.scale_mode === 'price' ? <label><span className="label">Price decimals</span><Select className="input-sm" disabled={!admin} value={f.scale_price_decimals} onChange={(e) => setF({ ...f, scale_price_decimals: e.target.value })}><option value="0">৳ 150 → 00150</option><option value="2">৳ 1.50 → 00150</option></Select></label> : <span />}
+            <p className="col-span-3 text-[11px] text-slate-500">Label <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{ex}</code> = prefix {f.scale_prefix || '2'} · item code 00123 (the product's barcode) · {f.scale_mode === 'price' ? 'price 01500' : 'weight 01250 g = 1.25 kg'} · check digit.</p>
+          </div>
+        )}
+      </div>
+      {admin && changed && <div className="lg:col-span-2"><button type="button" className="btn-primary" disabled={busy} onClick={save}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <Check className="h-4 w-4" />} Save</button></div>}
     </div>
   );
 }

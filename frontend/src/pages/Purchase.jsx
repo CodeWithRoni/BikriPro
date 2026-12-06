@@ -12,6 +12,7 @@ import { PageHeader, Tabs, Field, Empty, Pagination, Modal, Spinner, Badge, useD
 import FilterBar, { useFilters, toParams, Sum } from '../components/FilterBar';
 import { tk, num, todayStr, monthStart, fmtDate, variantLabel, cls } from '../utils/format';
 import { DateInput } from '../components/ui/DateInput';
+import useProductSettings from '../hooks/useProductSettings';
 
 export default function Purchase() {
   const [params, setParams] = useSearchParams();
@@ -53,12 +54,25 @@ function NewPurchase({ onDone }) {
     return () => { live = false; };
   }, [supplier?.id]);
 
-  const addRow = (p) => setRows((rs) => (rs.some((r) => r.variant_id === p.variant_id)
-    ? rs.map((r) => (r.variant_id === p.variant_id ? { ...r, qty: Number(r.qty) + 1 } : r))
-    : [...rs, { variant_id: p.variant_id, name: p.name, label: variantLabel(p), sku: p.sku, qty: 1, unit_cost: p.purchase_price || '', retail_price: p.retail_price ?? '', wholesale_price: p.wholesale_price ?? '' }]));
+  const ps = useProductSettings();
+  const addRow = (p, n = 1) => {
+    if (p.kind && p.kind !== 'standard') return toast.error(`${p.name} is a ${p.kind} — buy the products it is made of`);
+    const step = (p.scan?.kind === 'pack' ? Number(p.scan.qty) : 1) * (Number(n) || 1);
+    const serial = p.scan?.kind === 'serial' ? p.scan.serial : '';
+    setRows((rs) => (rs.some((r) => r.variant_id === p.variant_id)
+      ? rs.map((r) => (r.variant_id !== p.variant_id ? r : r.track_serial
+        ? { ...r, serials: [r.serials, serial].filter(Boolean).join('\n') }
+        : { ...r, qty: Number(r.qty) + step }))
+      : [...rs, {
+        variant_id: p.variant_id, name: p.name, label: variantLabel(p), sku: p.sku, qty: p.track_serial ? 0 : step, unit_cost: p.purchase_price || '', retail_price: p.retail_price ?? '', wholesale_price: p.wholesale_price ?? '',
+        track_serial: !!p.track_serial, serials: serial, pack_name: p.pack_name, pack_qty: p.pack_qty, unit: p.unit, batch_no: '', expiry_date: '',
+      }]));
+  };
   const set = (i, k, v) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const serialsOf = (r) => [...new Set(String(r.serials || '').split(/[\n,]+/).map((x) => x.trim()).filter(Boolean))];
+  const qtyOf = (r) => (r.track_serial ? serialsOf(r).length : Number(r.qty) || 0);
 
-  const subtotal = rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unit_cost) || 0), 0);
+  const subtotal = rows.reduce((s, r) => s + qtyOf(r) * (Number(r.unit_cost) || 0), 0);
   const grand = subtotal - (Number(discount) || 0) + (Number(other) || 0);
   const prevDue = Number(supInfo?.balance ?? supplier?.balance ?? 0); // > 0: we owe them · < 0: advance paid to them
   const thisDue = grand - (Number(paid) || 0);
@@ -66,17 +80,22 @@ function NewPurchase({ onDone }) {
 
   const onProductCreated = async ({ id }) => {
     const { data } = await api.get(`/products/${id}`);
-    data.variants.forEach((v) => addRow({ ...v, variant_id: v.id, name: data.name }));
+    data.variants.forEach((v) => addRow({ ...v, variant_id: v.id, name: data.name, kind: data.kind, track_serial: data.track_serial, pack_name: data.pack_name, pack_qty: data.pack_qty, unit: data.unit }));
   };
 
   const save = async () => {
     if (!supplier) return toast.error('Select a supplier');
     if (!rows.length) return toast.error('Add products');
+    const noSn = rows.find((x) => x.track_serial && !serialsOf(x).length);
+    if (noSn) return toast.error(`${noSn.name}: scan the serial numbers that came in`);
     setBusy(true);
     try {
       const { data } = await api.post('/purchases', {
         supplier_id: supplier.id, supplier_ref: ref, purchase_date: date, discount: Number(discount) || 0, other_cost: Number(other) || 0, note,
-        items: rows.map((r) => ({ variant_id: r.variant_id, qty: Number(r.qty), unit_cost: Number(r.unit_cost), retail_price: r.retail_price, wholesale_price: r.wholesale_price })),
+        items: rows.map((r) => ({
+          variant_id: r.variant_id, qty: qtyOf(r), unit_cost: Number(r.unit_cost), retail_price: r.retail_price, wholesale_price: r.wholesale_price,
+          serials: r.track_serial ? serialsOf(r) : undefined, batch_no: r.batch_no || undefined, expiry_date: r.expiry_date || undefined,
+        })),
         payments: Number(paid) > 0 ? [{ account_id: account, amount: Number(paid) }] : [],
       });
       toast.success(`${data.invoice_no} saved — stock updated`);
@@ -103,12 +122,32 @@ function NewPurchase({ onDone }) {
               <thead><tr><th>Product</th><th>Qty</th><th>Unit cost</th><th>New retail</th><th>New wholesale</th><th className="text-right">Line total</th><th /></tr></thead>
               <tbody>{rows.map((r, i) => (
                 <tr key={r.variant_id}>
-                  <td>{r.name}<div className="text-xs text-slate-500">{[r.label, r.sku].filter(Boolean).join(' · ')}</div></td>
-                  <td><input type="number" className="input w-20 py-1.5" value={r.qty} onChange={(e) => set(i, 'qty', e.target.value)} /></td>
+                  <td>
+                    {r.name}<div className="text-xs text-slate-500">{[r.label, r.sku].filter(Boolean).join(' · ')}</div>
+                    {r.track_serial && (
+                      <textarea rows={2} className="input-sm mt-1.5 w-56 font-mono text-xs" placeholder="Scan serial / IMEI numbers, one per line" value={r.serials} onChange={(e) => set(i, 'serials', e.target.value)} aria-label="Serial numbers" />
+                    )}
+                    {ps.trackExpiry && (
+                      <div className="mt-1.5 flex gap-1.5">
+                        <input className="input-sm w-24" placeholder="Batch" value={r.batch_no} onChange={(e) => set(i, 'batch_no', e.target.value)} aria-label="Batch" />
+                        <DateInput className="input-sm w-36" placeholder="Expiry" value={r.expiry_date} onChange={(e) => set(i, 'expiry_date', e.target.value)} aria-label="Expiry date" />
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    {r.track_serial ? <span className="inline-block w-20 py-1.5 text-center font-semibold">{qtyOf(r)}</span>
+                      : <input type="number" step="any" className="input w-20 py-1.5" value={r.qty} onChange={(e) => set(i, 'qty', e.target.value)} />}
+                    {Number(r.pack_qty) > 1 && !r.track_serial && (
+                      <label className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
+                        <input type="number" min="0" step="any" className="input-sm w-14 py-0.5" placeholder="0" aria-label={`${r.pack_name} count`}
+                          onChange={(e) => set(i, 'qty', String((Number(e.target.value) || 0) * Number(r.pack_qty)))} /> {r.pack_name} × {r.pack_qty}
+                      </label>
+                    )}
+                  </td>
                   <td><input type="number" className="input w-24 py-1.5" value={r.unit_cost} onChange={(e) => set(i, 'unit_cost', e.target.value)} /></td>
                   <td><input type="number" className="input w-24 py-1.5" value={r.retail_price} onChange={(e) => set(i, 'retail_price', e.target.value)} /></td>
                   <td><input type="number" className="input w-24 py-1.5" value={r.wholesale_price} onChange={(e) => set(i, 'wholesale_price', e.target.value)} /></td>
-                  <td className="text-right font-semibold">{tk((Number(r.qty) || 0) * (Number(r.unit_cost) || 0))}</td>
+                  <td className="text-right font-semibold">{tk(qtyOf(r) * (Number(r.unit_cost) || 0))}</td>
                   <td><button type="button" className="text-rose-500" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td>
                 </tr>
               ))}</tbody>

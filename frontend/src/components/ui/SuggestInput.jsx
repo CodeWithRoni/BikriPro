@@ -6,7 +6,7 @@ import { cls } from '../../utils/format';
  * A text box with BikriPro's own suggestion list (instead of the browser's <datalist>).
  * `options`: [{ value, color? }] or strings. Typing filters; ↑ ↓ Enter pick; free text is still allowed.
  */
-export default function SuggestInput({ value, onChange, options = [], className = 'input', placeholder, inputClassName, 'aria-label': ariaLabel, prefix }) {
+export default function SuggestInput({ value, onChange, options = [], className = 'input', placeholder, inputClassName, 'aria-label': ariaLabel, prefix, onPaste }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(-1);
   const [pos, setPos] = useState(null);
@@ -44,7 +44,7 @@ export default function SuggestInput({ value, onChange, options = [], className 
     <div ref={ref} className="relative">
       {prefix}
       <input className={cls(inputClassName || className)} value={value || ''} placeholder={placeholder} aria-label={ariaLabel} autoComplete="off"
-        onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKey}
+        onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKey} onPaste={onPaste}
         onChange={(e) => { onChange?.(e); setOpen(true); }} />
       {open && pos && list.length > 0 && createPortal(
         <ul ref={popRef} role="listbox" className="fixed z-[80] max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-pop dark:border-slate-700 dark:bg-slate-900"

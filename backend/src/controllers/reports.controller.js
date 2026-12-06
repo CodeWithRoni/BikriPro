@@ -28,7 +28,7 @@ export const dashboard = asyncHandler(async (req, res) => {
   const [stock] = await query(
     `SELECT COUNT(*) AS skus, COALESCE(SUM(bp_stock(v.id, @SCOPE)),0) AS qty, COALESCE(SUM(bp_stock(v.id, @SCOPE) * v.purchase_price),0) AS value,
             COUNT(*) FILTER (WHERE bp_stock(v.id, @SCOPE) <= v.low_stock_alert) AS low_stock
-     FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.is_active = true AND p.is_active = true`);
+     FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.is_active = true AND p.is_active = true AND p.kind = 'standard'`);
 
   // Due Collection Reminders: credit sales whose next payment date has arrived
   const dueReminders = await query(
@@ -55,7 +55,7 @@ export const dashboard = asyncHandler(async (req, res) => {
      GROUP BY si.product_name, si.variant_label ORDER BY qty DESC LIMIT 5`);
   const lowStock = await query(
     `SELECT p.name, v.sku, v.size, v.color, bp_stock(v.id, @SCOPE), v.low_stock_alert FROM product_variants v JOIN products p ON p.id = v.product_id
-     WHERE v.is_active = true AND p.is_active = true AND bp_stock(v.id, @SCOPE) <= v.low_stock_alert ORDER BY bp_stock(v.id, @SCOPE) LIMIT 10`);
+     WHERE v.is_active = true AND p.is_active = true AND p.kind = 'standard' AND bp_stock(v.id, @SCOPE) <= v.low_stock_alert ORDER BY bp_stock(v.id, @SCOPE) LIMIT 10`);
   const topLoyalty = await query(
     'SELECT id, name, phone, loyalty_points, total_purchase FROM customers WHERE is_active = true AND is_walk_in = false AND loyalty_points > 0 ORDER BY loyalty_points DESC LIMIT 5');
   const [loyaltyTotals] = await query('SELECT COALESCE(SUM(loyalty_points),0) AS outstanding_points, COUNT(*) FILTER (WHERE loyalty_points > 0) AS members FROM customers WHERE is_active = true');

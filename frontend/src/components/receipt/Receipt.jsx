@@ -75,6 +75,7 @@ export function Receipt({ sale, shop }) {
       {mushak ? <MushakLines sale={sale} rate={Number(s.vat_percent) || 0} N={N} d={d} /> : sale.items.map((i) => (
         <div key={i.id} style={{ marginBottom: 3 }}>
           <div>{i.product_name}{i.variant_label ? ` (${i.variant_label})` : ''}</div>
+          {i.serials?.length > 0 && <div style={{ fontSize: '0.9em' }}>SN: {i.serials.join(', ')}{i.warranty_until ? ` · Warranty till ${d(fmtDate(i.warranty_until))}` : ''}</div>}
           <div className={row}><span>{N(i.qty)} x {N(i.unit_price)}{i.discount > 0 ? ` -${N(i.discount)}` : ''}</span><span>{N(i.line_total)}</span></div>
         </div>
       ))}

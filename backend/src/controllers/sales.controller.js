@@ -273,7 +273,7 @@ async function loadSale(id) {
     `SELECT s.*, u.name AS cashier, e.name AS salesperson, cu.name AS cancelled_by_name FROM sales s LEFT JOIN users u ON u.id = s.user_id
      LEFT JOIN employees e ON e.id = s.salesperson_id LEFT JOIN users cu ON cu.id = s.cancelled_by WHERE s.id = ?`, [id]);
   if (!sale) return null;
-  sale.items = await query('SELECT * FROM sale_items WHERE sale_id = ? ORDER BY id', [id]);
+  sale.items = await query('SELECT si.*, (SELECT MAX(vs.warranty_until) FROM variant_serials vs WHERE vs.sale_item_id = si.id) AS warranty_until FROM sale_items si WHERE si.sale_id = ? ORDER BY si.id', [id]);
   sale.payments = await query(
     'SELECT sp.*, a.name AS account_name FROM sale_payments sp JOIN accounts a ON a.id = sp.account_id WHERE sp.sale_id = ?', [id]);
   sale.customer = sale.customer_id

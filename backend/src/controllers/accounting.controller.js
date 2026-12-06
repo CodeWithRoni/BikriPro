@@ -124,7 +124,7 @@ export const notifications = asyncHandler(async (req, res) => {
   const push = (type, level, title, text, link) => list.push({ type, level, title, text, link });
   const sc = '(@SCOPE IS NULL OR branch_id = @SCOPE)';
 
-  const [low] = await query('SELECT COUNT(*) AS n FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.is_active AND p.is_active AND bp_stock(v.id, @SCOPE) <= v.low_stock_alert AND bp_stock(v.id, @SCOPE) > 0');
+  const [low] = await query('SELECT COUNT(*) AS n FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.is_active AND p.is_active AND p.kind = \'standard\' AND bp_stock(v.id, @SCOPE) <= v.low_stock_alert AND bp_stock(v.id, @SCOPE) > 0');
   const [out] = await query('SELECT COUNT(*) AS n FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.is_active AND p.is_active AND bp_stock(v.id, @SCOPE) <= 0');
   if (Number(out.n)) push('stock', 'critical', `${out.n} product(s) out of stock`, 'Re-order before customers ask for them.', '/purchase?tab=reorder');
   if (Number(low.n)) push('stock', 'warning', `${low.n} product(s) running low`, 'Stock is at or below the alert level.', '/products');

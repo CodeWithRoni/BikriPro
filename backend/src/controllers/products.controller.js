@@ -160,6 +160,7 @@ export const list = asyncHandler(async (req, res) => {
   if (qs.expiry === 'expired') where.push('v.expiry_date IS NOT NULL AND v.expiry_date < bp_today()');
   else if (qs.expiry === 'soon') { where.push('v.expiry_date IS NOT NULL AND v.expiry_date >= bp_today() AND v.expiry_date <= bp_today() + ?::int'); params.push(Math.max(1, Number(qs.expiry_days) || 30)); }
   const stock = qs.stock || (qs.low_stock === '1' ? 'alert' : '');
+  if (stock) where.push("p.kind = 'standard'"); // services / bundles have no stock of their own
   if (stock === 'alert') where.push('bp_stock(v.id, @BRANCH) <= v.low_stock_alert'); // legacy low_stock=1: low or out
   else if (stock === 'in') where.push('bp_stock(v.id, @BRANCH) > v.low_stock_alert');
   else if (stock === 'low') where.push('bp_stock(v.id, @BRANCH) > 0 AND bp_stock(v.id, @BRANCH) <= v.low_stock_alert');
@@ -435,7 +436,7 @@ export const update = asyncHandler(async (req, res) => {
       await conn.query(`UPDATE product_variants SET is_active = false WHERE product_id = ? ${keep.length ? 'AND id NOT IN (?)' : ''}`, keep.length ? [id, keep] : [id]);
     }
   });
-  if (imagePath !== existing.image_path) await deleteUpload(existing.image_path);
+  if (imagePath !== existing.image_path) await deleteIfUnused(existing.image_path);
   await logActivity(req, 'products', 'update', id, { name: body.name ?? existing.name });
   res.json({ message: 'Product updated', image_path: imagePath });
 });
@@ -461,12 +462,23 @@ export const imagePreview = asyncHandler(async (req, res) => {
 });
 
 // ---------- More photos ----------
+/** A copied product shares its photos: delete the file only when nothing uses it any more. */
+async function deleteIfUnused(path) {
+  if (!path) return;
+  const used = await one('SELECT (SELECT COUNT(*) FROM products WHERE image_path = ?) + (SELECT COUNT(*) FROM product_images WHERE path = ?) AS n', [path, path]);
+  if (!Number(used.n)) await deleteUpload(path);
+}
+
 /** POST /products/:id/images (multipart "image", optional "color") */
 export const addImage = asyncHandler(async (req, res) => {
   if (!req.file) throw badRequest('No image uploaded');
   const p = await one('SELECT id, image_path FROM products WHERE id = ?', [req.params.id]);
   if (!p) throw notFound('Product not found');
-  const n = await one('SELECT COUNT(*)::int AS n FROM product_images WHERE product_id = ?', [p.id]);
+  let n = await one('SELECT COUNT(*)::int AS n FROM product_images WHERE product_id = ?', [p.id]);
+  if (!n.n && p.image_path) { // photo from before the gallery: it becomes photo 1
+    await query('INSERT INTO product_images (product_id, path, sort_order) VALUES (?,?,0)', [p.id, p.image_path]);
+    n = { n: 1 };
+  }
   if (n.n >= 12) throw badRequest('Up to 12 photos per product');
   const path = await saveProductImage(req.file.buffer);
   const color = req.body?.color ? String(req.body.color).trim().slice(0, 60) : null;
@@ -499,7 +511,7 @@ export const removeImage = asyncHandler(async (req, res) => {
     const next = await one('SELECT path FROM product_images WHERE product_id = ? ORDER BY sort_order, id LIMIT 1', [img.product_id]);
     await query('UPDATE products SET image_path = ? WHERE id = ?', [next?.path || null, img.product_id]);
   }
-  await deleteUpload(img.path);
+  await deleteIfUnused(img.path);
   res.json({ message: 'Photo removed' });
 });
 

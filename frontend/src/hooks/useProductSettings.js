@@ -15,5 +15,7 @@ export default function useProductSettings() {
     trackExpiry: s.track_expiry === '1',
     expiryDays: Math.max(1, Number(s.expiry_alert_days) || 30),
     businessType: s.business_type || '',
+    customFields: String(s.product_fields || '').split(',').map((x) => x.trim()).filter(Boolean),
+    scale: s.scale_barcode === '1',
   };
 }

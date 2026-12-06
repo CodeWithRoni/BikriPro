@@ -199,7 +199,7 @@ function OrderView({ id, onClose, onChanged, onEdit }) {
 export function ReorderSuggestions() {
   const [f, set, reset] = useFilters({ days: '', cover: '', supplier_id: null });
   const [q, setQ] = useState('');
-  const { data, loading } = useApi('/purchase-orders/suggestions', { days: f.days || 30, cover: f.cover || 30, supplier_id: f.supplier_id?.id || undefined });
+  const { data, loading, reload } = useApi('/purchase-orders/suggestions', { days: f.days || 30, cover: f.cover || 30, supplier_id: f.supplier_id?.id || undefined });
   const [pick, setPick] = useState({});
   const [form, setForm] = useState(null);
   const rows = useMemo(() => (data?.data || []).filter((r) => !q || `${r.name} ${r.sku} ${r.supplier_name || ''}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
@@ -213,8 +213,26 @@ export function ReorderSuggestions() {
     setForm({ supplier: sid ? { id: sid, name: first[0].supplier_name } : null, expected_date: addDays(7), note: '', items: first.map((r) => ({ variant_id: r.variant_id, name: r.name, label: variantLabel(r), sku: r.sku, stock: r.stock_qty, qty: pick[r.variant_id] || r.suggested_qty, unit_cost: r.last_cost })) });
   };
 
+  const [drafting, setDrafting] = useState(false);
+  const autoDraft = async () => {
+    const low = (data?.data || []).filter((r) => r.low);
+    if (!low.length) return toast('Nothing is at or below its alert level');
+    if (!(await confirmDialog({ title: 'Make draft orders for everything low on stock?', message: `${low.length} product(s) are at or below their alert level. One draft purchase order is made per supplier (the product's usual supplier, else the last one it was bought from). Nothing is sent — check and send them from Purchase orders.`, confirmText: 'Make drafts' }))) return;
+    setDrafting(true);
+    try {
+      const { data: d } = await api.post('/purchase-orders/auto-draft', { days: f.days || 30, cover: f.cover || 30 });
+      if (d.created.length) toast.success(`${d.created.length} draft order(s): ${d.created.map((c) => `${c.po_no} · ${c.supplier_name}`).join(', ')}`, { duration: 6000 });
+      if (d.no_supplier.length) toast(`${d.no_supplier.length} product(s) have no supplier yet — set "Usual supplier" in the product`, { icon: 'ℹ️', duration: 6000 });
+      reload();
+    } catch (e) { toast.error(e.message); } finally { setDrafting(false); }
+  };
+
   return (
     <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-ocean-300 bg-ocean-50/50 p-3 dark:border-ocean-800 dark:bg-ocean-950/20">
+        <p className="text-sm text-slate-600 dark:text-slate-300"><b>Auto re-order:</b> one draft purchase order per supplier for everything at or below its alert level (re-order qty from the product, else enough for the chosen days).</p>
+        <button type="button" className="btn-primary btn-sm" disabled={drafting} onClick={autoDraft}>{drafting ? <Spinner className="h-4 w-4 text-white" /> : <Sparkles className="h-4 w-4" />} Make draft orders</button>
+      </div>
       <FilterBar search={{ value: q, onChange: setQ, placeholder: 'Find a product…' }}
         values={f} onChange={set} onClear={reset}
         fields={[
@@ -231,7 +249,7 @@ export function ReorderSuggestions() {
       )}
       {loading && !data ? <div className="flex justify-center py-16"><Spinner /></div> : (
         <div className="table-wrap"><table className="table">
-          <thead><tr><th><input type="checkbox" className="accent-ocean-600" checked={rows.length > 0 && chosen.length === rows.length} onChange={(e) => setPick(e.target.checked ? Object.fromEntries(rows.map((r) => [r.variant_id, r.suggested_qty])) : {})} /></th><th>Product</th><th className="text-right">In stock</th><th className="text-right">Sells / day</th><th className="text-right">Runs out in</th><th className="text-right">On order</th><th>Last supplier</th><th className="w-28">Order qty</th></tr></thead>
+          <thead><tr><th><input type="checkbox" className="accent-ocean-600" checked={rows.length > 0 && chosen.length === rows.length} onChange={(e) => setPick(e.target.checked ? Object.fromEntries(rows.map((r) => [r.variant_id, r.suggested_qty])) : {})} /></th><th>Product</th><th className="text-right">In stock</th><th className="text-right">Sells / day</th><th className="text-right">Runs out in</th><th className="text-right">On order</th><th>Supplier</th><th className="w-28">Order qty</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.variant_id}>
               <td><input type="checkbox" className="accent-ocean-600" checked={pick[r.variant_id] !== undefined} onChange={(e) => setPick((p) => { const n = { ...p }; if (e.target.checked) n[r.variant_id] = r.suggested_qty; else delete n[r.variant_id]; return n; })} /></td>

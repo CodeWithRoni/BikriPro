@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Package, Plus, Search, Pencil, Trash2, Star, Settings2, SlidersHorizontal, X, Boxes, Layers, Coins, ArrowUpDown, RotateCcw,
+  Package, Plus, Search, Pencil, Trash2, Star, Settings2, SlidersHorizontal, X, Boxes, Layers, Coins, ArrowUpDown, RotateCcw, Copy, FileSpreadsheet, Hash,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { fileUrl } from '../api/client';
@@ -9,6 +9,7 @@ import useApi from '../hooks/useApi';
 import useCatalog from '../hooks/useCatalog';
 import useJump from '../hooks/useJump';
 import ProductForm from '../components/ProductForm';
+import ProductImport from '../components/product/ProductImport';
 import { PageHeader, Pagination, Empty, useDebounced, PageLoader } from '../components/ui';
 import { tk, num, cls, todayStr, fmtDate } from '../utils/format';
 import Select from '../components/ui/Select';
@@ -35,6 +36,7 @@ export default function Products() {
   const c = useCatalog();
   const facets = useApi('/products/facets');
   const [form, setForm] = useState({ open: false, id: null });
+  const [importing, setImporting] = useState(false);
   useJump(['q', 'edit', 'expiry'], ({ q: jq, edit, expiry }) => { if (jq) { setQ(jq); setPage(1); } if (edit) setForm({ open: true, id: Number(edit) }); if (expiry) { setF({ ...EMPTY, expiry }); setPage(1); } });
 
   const params = {
@@ -80,12 +82,22 @@ export default function Products() {
     try { await api.delete(`/products/${id}`); toast.success('Archived'); reloadAll(); } catch (e) { toast.error(e.message); }
   };
 
+  const duplicate = async (id) => {
+    try {
+      const { data: d } = await api.post(`/products/${id}/duplicate`, {});
+      toast.success(`Copied as "${d.name}"`);
+      reloadAll();
+      setForm({ open: true, id: d.id });
+    } catch (e) { toast.error(e.message); }
+  };
+
   const s = data?.summary;
   return (
     <div>
       <PageHeader icon={Package} title="Products" subtitle="Catalogue, variants, stock and photos"
         actions={<>
           <Link to="/product-setup" className="btn-secondary"><Settings2 className="h-4 w-4" /> Product Setup</Link>
+          <button type="button" className="btn-secondary" onClick={() => setImporting(true)}><FileSpreadsheet className="h-4 w-4" /> Import</button>
           <button type="button" className="btn-primary" onClick={() => setForm({ open: true, id: null })}><Plus className="h-4 w-4" /> New product</button>
         </>} />
 
@@ -186,7 +198,10 @@ export default function Products() {
                 <td>
                   <div className="flex items-center gap-3">
                     {p.image_path ? <img src={fileUrl(p.image_path)} alt="" className="h-10 w-10 rounded-lg border border-slate-100 object-contain dark:border-slate-800" /> : <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-400 dark:bg-slate-800">{p.name.slice(0, 2)}</span>}
-                    <span className="font-medium">{p.name}{p.is_favorite ? <Star className="ml-1 inline h-3.5 w-3.5 fill-amber-400 text-amber-400" /> : null}<div className="text-xs text-slate-500">{p.brand}</div></span>
+                    <span className="font-medium">{p.name}{p.is_favorite ? <Star className="ml-1 inline h-3.5 w-3.5 fill-amber-400 text-amber-400" /> : null}
+                      {p.kind && p.kind !== 'standard' && <span className="ml-1.5 rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-violet-700 dark:bg-violet-900/40 dark:text-violet-300">{p.kind}</span>}
+                      {p.track_serial && <Hash className="ml-1 inline h-3.5 w-3.5 text-slate-400" aria-label="Serial numbers" />}
+                      <div className="text-xs text-slate-500">{p.brand}</div></span>
                   </div>
                 </td>
                 <td>
@@ -202,12 +217,13 @@ export default function Products() {
                 <td className="text-right">{tk(p.purchase_price)}</td>
                 <td className="text-right font-semibold">{p.retail_price === null ? <span className="text-amber-600">Not set</span> : tk(p.retail_price)}</td>
                 <td className="text-right">
-                  <span className={cls('badge', p.stock_qty <= 0 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : p.stock_qty <= p.low_stock_alert ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300')}>
+                  {p.stock_qty === null ? <span className="text-xs text-slate-400">No stock</span> : <span className={cls('badge', p.stock_qty <= 0 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : p.stock_qty <= p.low_stock_alert ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300')}>
                     {num(p.stock_qty)} {p.unit && p.unit !== 'pcs' ? p.unit : ''}
-                  </span>
+                  </span>}
                 </td>
                 <td className="whitespace-nowrap text-right">
                   <button type="button" className="btn-ghost btn-sm" onClick={() => setForm({ open: true, id: p.product_id })} aria-label="Edit"><Pencil className="h-4 w-4" /></button>
+                  <button type="button" className="btn-ghost btn-sm" onClick={() => duplicate(p.product_id)} aria-label="Copy" title="Copy as a new product"><Copy className="h-4 w-4" /></button>
                   <button type="button" className="btn-ghost btn-sm text-rose-500" onClick={() => remove(p.product_id)} aria-label="Archive"><Trash2 className="h-4 w-4" /></button>
                 </td>
               </tr>
@@ -219,7 +235,8 @@ export default function Products() {
           <Pagination page={page} limit={data?.limit} total={data?.total} onPage={setPage} />
         </div>
       )}
-      <ProductForm open={form.open} editId={form.id} onClose={() => setForm({ open: false, id: null })} onSaved={reloadAll} />
+      <ProductForm open={form.open} editId={form.id} doneStep onClose={() => setForm({ open: false, id: null })} onSaved={reloadAll} />
+      <ProductImport open={importing} onClose={() => setImporting(false)} onDone={reloadAll} />
     </div>
   );
 }
