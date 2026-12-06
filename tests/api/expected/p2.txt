@@ -1,0 +1,30 @@
+== suggestions
+1 [('SHIR-00001', 3, 0.03, 1, 100)]
+== PO
+PO-000001 sent 9660 [('SHIR-00001', 12), ('JEAN-00003', 5)]
+recv1 PUR-000001 partial [('SHIR-00001', 8), ('JEAN-00003', 0)]
+recv2 received 2
+{"message":"This order is already received"}
+list 1 {'total': 1, 'amount': 9660, 'open': 0}
+supplier balance 8660
+== staff
+{"message":"That login is already linked to another employee"}
+sale INV-000007 Sohel 5000
+{"message":"Saved"}
+{"message":"Saved"}
+{"message":"Attendance cannot be marked for a future date"}
+att records 3 30
+{"id":1}
+{"id":2}
+staff [('Admin Owner', 0, 0, None, 0, 0, 0), ('Sohel', 0, 0, 0, 5000, 1, 1)]
+sheet [('Admin Owner', {'basic': 0, 'commission': 0, 'deduction': 0, 'advance_due': 0}), ('Sohel', {'basic': 15000, 'commission': 0, 'deduction': 750, 'advance_due': 5000})]
+paid {'id': 1, 'gross': 14850, 'net': 9850, 'recover': 5000}
+{"message":"Sohel's salary for 2026-11 is already paid"}
+advances [(2000, '2026-11'), (3000, '2026-11')]
+expense [('Staff Salary', 14850)]
+perf [('Admin Owner', 5200, 6, None), ('Sohel', 5000, 1, 25)]
+== insights
+sizes [{'name': 'M', 'qty': 6, 'revenue': 5800, 'stock': 10}, {'name': '32', 'qty': 2, 'revenue': 3000, 'stock': 14}, {'name': 'L', 'qty': 2, 'revenue': 1400, 'stock': 18}] colours [{'name': 'Navy', 'qty': 8, 'revenue': 7200, 'stock': 28}, {'name': '(none)', 'qty': 2, 'revenue': 3000, 'stock': 14}]
+dead {'items': 0, 'qty': 0, 'value': 0}
+heat [{'dow': 0, , 'invoices': 7, 'sales': 12200}] [{'dow': 0, 'invoices': 7, 'sales': 12200, 'days': 1}]
+compare 0 0 {'net_sales': None, 'invoices': None, 'avg_bill': None, 'gross_profit': None, 'items': None} []

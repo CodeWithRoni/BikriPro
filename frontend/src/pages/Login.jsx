@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Server, Sun, Moon, LogIn } from 'lucide-react';
 import toast from 'react-hot-toast';
-import api, { getServerUrl, setServerUrl } from '../api/client';
+import api, { getServerUrl, setServerUrl, SHOPS_DOMAIN } from '../api/client';
 import { loggedIn, toggleTheme } from '../store';
 import { Modal, Field, Spinner } from '../components/ui';
 
@@ -41,7 +41,7 @@ export default function Login() {
       <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-ocean-300/30 blur-3xl dark:bg-ocean-700/20" />
       <div className="pointer-events-none absolute -bottom-40 -right-24 h-[28rem] w-[28rem] rounded-full bg-sky-300/30 blur-3xl dark:bg-sky-800/20" />
       <div className="absolute right-4 top-4 flex gap-2">
-        <button type="button" className="btn-ghost" onClick={() => setSrvOpen(true)}><Server className="h-4 w-4" /> Server</button>
+        {!SHOPS_DOMAIN && <button type="button" className="btn-ghost" onClick={() => setSrvOpen(true)}><Server className="h-4 w-4" /> Server</button>}
         <button type="button" className="btn-ghost" onClick={() => dispatch(toggleTheme())} aria-label="Toggle theme">{theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
       </div>
 
@@ -57,7 +57,12 @@ export default function Login() {
             {busy ? <Spinner className="h-4 w-4 text-white" /> : <LogIn className="h-4 w-4" />} Sign in
           </button>
         </div>
-        {!shop && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Server not reachable. Tap “Server” to set the address of the shop's BikriPro server (e.g. http://192.168.0.10:5000).</p>}
+        {SHOPS_DOMAIN && getServerUrl() && (
+          <p className="mt-4 text-center text-xs text-slate-500">
+            {getServerUrl().replace(/^https?:\/\//, '')} · <button type="button" className="font-semibold text-ocean-600 hover:underline" onClick={() => { setServerUrl(''); window.location.reload(); }}>Change shop</button>
+          </p>
+        )}
+        {!shop && !SHOPS_DOMAIN && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Server not reachable. Tap “Server” to set the address of the shop's BikriPro server (e.g. http://192.168.0.10:5000).</p>}
       </form>
 
       <Modal open={srvOpen} onClose={() => setSrvOpen(false)} title="Server settings" size="sm"

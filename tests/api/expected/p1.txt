@@ -1,0 +1,46 @@
+== setup
+== shift
+SHF-000001 2000
+{"message":"You already have an open shift. Close it first."}
+sale1 INV-000001 800 200
+live expected 2650 in 800 out 150 {'invoices': 1, 'total': 800, 'due': 0}
+closed: expected 2650 counted 2600 variance -50 closed
+list short 1 {'total': 1, 'short': -50, 'over': 0, 'open': 0}
+== offers
+{"id":2}
+
+{"id":3}
+
+{"id":4}
+
+{"message":"Percent must be between 1 and 100"}
+active [('Eid 20%', [1]), ('Buy 2 get 1', [1]), ('Bill 5000 10%', [])]
+all [('Bill 5000 10%', 'running'), ('Buy 2 get 1', 'running'), ('Eid 20%', 'running'), ('Old', 'expired')]
+sale w offer INV-000002 200 1
+usage [('Bill 5000 10%', 0, 0)]
+== exchange
+bal before 0
+exch pay diff: INV-000004 grand 1500 credit 1000 paid 1500 due 0 SR-000001 leftover 0
+bal after 0
+exch refund: 600 credit 600 leftover 400 cash_refund 400
+bal after2 0
+orig status returned
+== stock
+{"adj_no":"ADJ-000001"}
+{"adj_no":"ADJ-000002"}
+adj 2 -1000 800 [('damage', -1000), ('found', 800)]
+count items [('Shirt A', 'M', 17, None), ('Shirt A', 'L', 18, None)]
+{"message":"No product with barcode/SKU \"NOPE\""}
+after scan [('SHIR-00001', 17, 3, -14), ('SHIR-00002', 18, None, None)]
+{"changed":1,"adj_no":"ADJ-000003"}
+applied applied [('SHIR-00001', 17, 3, 3), ('SHIR-00002', 18, None, 18)]
+profit {'net_sales': 3700, 'cogs': 2300, 'gross_profit': 1400, 'expenses': 150, 'stock_loss': 7200, 'net_profit': -5950, 'margin_percent': 37.84}
+== receipt link + sms
+
+public INV-000003 BikriPro Fashion {'name': 'Karim', 'is_walk_in': False, 'loyalty_points': 21} False
+bad 
+{"status":"sent","ref":"log-only"}
+due sale 1400
+{"sent":1,"total":1}
+{"sent":0,"total":0}
+{"message":"Invalid cron secret"}

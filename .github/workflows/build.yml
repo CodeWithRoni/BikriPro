@@ -1,20 +1,44 @@
-# Builds every BikriPro installer:
+# Builds every BikriPro app:
 #   Windows .exe (NSIS) · macOS .dmg · Linux .deb · Android .apk · iOS .ipa (unsigned)
-# Run manually (Actions → Build installers → Run workflow) or push a tag like v1.0.0
-# to also publish a GitHub Release with all files attached.
-name: Build installers
+# GitHub → Actions → "Build BikriPro apps" → Run workflow, or push a tag like v1.0.0 to also publish a
+# GitHub Release with all files attached. The same tests as "Build & test BikriPro" run first.
+# Which server the apps use ("server"):
+#   vps       one app for every shop: the first screen asks for the shop's address (<shop>.bikripro.bd)
+#   supabase  the Supabase API, as before (desktop keeps its optional embedded server)
+# Tag pushes use the repository variable APPS_SERVER, or vps.
+name: Build BikriPro apps
 
 on:
   workflow_dispatch:
+    inputs:
+      server:
+        description: 'Server the apps use'
+        type: choice
+        options: [vps, supabase]
+        default: vps
   push:
     tags: ['v*']
 
 permissions:
   contents: write
+  actions: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BIKRIPRO_SERVER: ${{ inputs.server || vars.APPS_SERVER || 'vps' }}
+  BUILD_SCRIPT: ${{ (inputs.server || vars.APPS_SERVER || 'vps') == 'supabase' && 'build' || 'build:shops' }}
 
 jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/ci.yml
+
   desktop:
     name: Desktop (${{ matrix.os }})
+    needs: tests
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install desktop tooling
         working-directory: desktop
         run: npm install --no-audit --no-fund
@@ -51,12 +75,13 @@ jobs:
 
   android:
     name: Android APK
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -65,7 +90,7 @@ jobs:
         working-directory: frontend
         run: |
           npm install --no-audit --no-fund
-          npm run build
+          npm run $BUILD_SCRIPT
           npx cap sync android
       - name: Build APK
         working-directory: frontend/android
@@ -81,17 +106,18 @@ jobs:
 
   ios:
     name: iOS IPA (unsigned)
+    needs: tests
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Build web + sync Capacitor
         working-directory: frontend
         run: |
           npm install --no-audit --no-fund
-          npm run build
+          npm run $BUILD_SCRIPT
           npx cap sync ios
       - name: Build unsigned IPA
         working-directory: frontend/ios/App
@@ -118,3 +144,4 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: out/**/*
+          body: "Apps for the ${{ env.BIKRIPRO_SERVER }} server. VPS apps ask for the shop's address (<shop>.bikripro.bd) on first start."

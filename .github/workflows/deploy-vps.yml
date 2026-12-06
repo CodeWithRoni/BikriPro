@@ -1,7 +1,8 @@
 name: Deploy to VPS
 # Sends a version to the BikriPro VPS (every shop at <shop>.<your domain>). Nothing reaches the VPS on its own:
-# GitHub → Actions → "Deploy to VPS" → Run workflow. Leave "commit" empty for the newest main, or give a commit.
-# The workflow first checks that the web app builds, then the VPS copies every shop database, updates
+# GitHub → Actions → "Deploy to VPS" → Run workflow. Only commits that passed "Build & test BikriPro" (ci.yml)
+# can go: leave "commit" empty for the newest passing main, or give a passing commit (e.g. to go back to it).
+# The VPS then copies every shop database, updates
 # (server/deploy/update.sh) and restarts. Undo there with bikripro-rollback.
 # One-time setup on the VPS: bash /srv/bikripro-src/server/deploy/enable-github-deploy.sh <VPS IP>, then add the
 # three secrets it prints: VPS_HOST, VPS_KNOWN_HOSTS, VPS_SSH_KEY.
@@ -9,11 +10,12 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: 'Commit to deploy (empty = newest main)'
+        description: 'Commit to deploy (empty = newest main that passed Build & test)'
         required: false
         default: ''
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: vps-deploy
   cancel-in-progress: false
@@ -23,33 +25,27 @@ jobs:
     timeout-minutes: 40
     environment: vps
     steps:
-      - name: Choose the commit
+      - name: Choose a tested commit
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT: ${{ inputs.commit }}
         run: |
           set -euo pipefail
-          REF="${INPUT:-main}"
-          if [ -n "$INPUT" ]; then
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs"
+          if [ -z "$INPUT" ]; then
+            # GitHub's status/branch filters on this list can lag behind for a while, so read the plain list and pick here.
+            SHA=$(gh api "$runs?per_page=50" --jq '[.workflow_runs[] | select(.head_branch == "main" and .conclusion == "success")][0].head_sha // empty')
+            [ -n "$SHA" ] || { echo "::error::No commit on main has passed 'Build & test BikriPro' yet."; exit 1; }
+          else
             echo "$INPUT" | grep -Eq '^[0-9a-fA-F]{7,40}$' || { echo "::error::'commit' must be a commit id (7-40 hex characters)."; exit 1; }
+            SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$INPUT" --jq .sha) || { echo "::error::Commit $INPUT not found."; exit 1; }
+            PASSED=$(gh api "$runs?per_page=100" --jq "[.workflow_runs[] | select(.head_sha == \"$SHA\" and .conclusion == \"success\")] | length")
+            [ "$PASSED" -gt 0 ] || { echo "::error::Commit ${SHA:0:7} has not passed 'Build & test BikriPro'. Push it to main and wait for that to finish first."; exit 1; }
           fi
-          SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha) || { echo "::error::Commit $REF not found."; exit 1; }
           MSG=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.commit.message | split("\n")[0]')
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           echo "### Deploying ${SHA:0:7} to the VPS" >> "$GITHUB_STEP_SUMMARY"
           echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SHA }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Check that it builds
-        run: |
-          set -euo pipefail
-          (cd frontend && npm ci --no-audit --no-fund && npm run build:vps)
-          (cd backend && npm ci --no-audit --no-fund && npm test)
-          (cd server && npm ci --no-audit --no-fund && node --check main.mjs && node --check cli.mjs)
       - name: Update the VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}

@@ -6,6 +6,8 @@ import { PageLoader } from './components/ui';
 import { canSee, NAV } from './components/layout/nav';
 import Login from './pages/Login';
 import { PausedScreen } from './components/Subscription';
+import ShopAddress from './pages/ShopAddress';
+import { needsShopAddress } from './api/client';
 
 const ProductSetup = lazy(() => import('./pages/ProductSetup'));
 const PublicReceipt = lazy(() => import('./pages/PublicReceipt'));
@@ -49,6 +51,8 @@ function RequireAuth({ children }) {
 
 export default function App() {
   const role = useSelector((s) => s.auth.user?.role);
+  // Desktop / phone app for the multi-shop server: ask which shop first
+  if (needsShopAddress()) return <ShopAddress />;
   return (
     <>
     <PausedScreen />

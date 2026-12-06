@@ -1,0 +1,83 @@
+name: Build & test BikriPro
+# Runs on every push to main (and by hand). A commit can be sent to the VPS ("Deploy to VPS") only after
+# this has passed for it — the same way Karvio works.
+#   1. web app builds (Supabase build, VPS build, shop-app build)
+#   2. backend unit tests + the multi-shop server loads
+#   3. API tests: five scripted shop days on a fresh PostgreSQL, compared with tests/api/expected
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:   # "Build BikriPro apps" runs the same tests first
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bikripro
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TZ: Asia/Dhaka
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/bikripro
+      PORT: '5055'
+      JWT_SECRET: ci-only-not-a-secret-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            backend/package-lock.json
+            server/package-lock.json
+      - name: Install
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund)
+          (cd backend && npm ci --no-audit --no-fund)
+          (cd server && npm ci --no-audit --no-fund)
+      - name: Build the web app (Supabase · VPS · shop apps)
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm run build
+          npm run build:vps
+          npm run build:shops
+      - name: Backend unit tests
+        working-directory: backend
+        run: npm test
+      - name: Multi-shop server loads
+        working-directory: server
+        run: |
+          set -euo pipefail
+          for f in main.mjs cli.mjs lib/*.mjs; do node --check "$f"; done
+          bash -n deploy/*.sh
+      - name: Start the API on a fresh database
+        working-directory: backend
+        run: |
+          (node src/server.js > /tmp/api.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://localhost:5055/api/settings/public > /dev/null && exit 0; sleep 1; done
+          cat /tmp/api.log; exit 1
+      - name: API tests (5 shop days)
+        env:
+          API: http://localhost:5055/api
+          PSQL: psql postgresql://postgres:postgres@127.0.0.1:5432/bikripro
+        run: bash tests/api/run.sh
+      - name: Server log
+        if: failure()
+        run: tail -200 /tmp/api.log || true
+      - name: Summary
+        run: |
+          echo "### ✅ ${GITHUB_SHA:0:7} built and passed every test" >> "$GITHUB_STEP_SUMMARY"
+          echo "It can now be sent to the VPS: Actions → Deploy to VPS → Run workflow." >> "$GITHUB_STEP_SUMMARY"

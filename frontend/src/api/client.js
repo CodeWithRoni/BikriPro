@@ -6,11 +6,21 @@ import axios from 'axios';
  *  2. VITE_API_URL at build time
  *  3. same origin (when the backend also serves the web app) / Vite proxy in dev
  */
+/** Apps built for the multi-shop VPS (build:shops): every shop lives at <shop>.<this domain>. */
+export const SHOPS_DOMAIN = import.meta.env.VITE_SHOPS_DOMAIN || '';
+const onShopSite = () => typeof window !== 'undefined' && SHOPS_DOMAIN && window.location.hostname.endsWith(`.${SHOPS_DOMAIN}`);
+/** An app (desktop / phone) for the multi-shop server that has not been told its shop yet. */
+export const needsShopAddress = () => {
+  if (!SHOPS_DOMAIN || onShopSite()) return false;
+  try { return !localStorage.getItem('bp_server_url'); } catch { return true; }
+};
+
 export function getServerUrl() {
   try {
     const saved = localStorage.getItem('bp_server_url');
     if (saved) return saved.replace(/\/+$/, '');
   } catch { /* ignore */ }
+  if (onShopSite()) return ''; // the web app on the shop's own address
   const envUrl = import.meta.env.VITE_API_URL;
   if (envUrl) return envUrl.replace(/\/+$/, '');
   if (typeof window !== 'undefined' && /^https?:/.test(window.location.protocol)) return '';

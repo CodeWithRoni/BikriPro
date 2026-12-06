@@ -1,0 +1,49 @@
+== setup
+variant 5
+== 1 cost hidden from cashier
+cashier sees purchase_price: False retail: 1000
+admin sees purchase_price: 600
+cashier dashboard profit: False stock value: False
+== 2 discount limit
+Manager approval needed: discount 15% is above the cashier limit of 10%. {'approval_required': True, 'reasons': ['discount 15% is above the cashier limit of 10%']}
+Wrong security PIN
+approved INV-000012 850
+10% ok INV-000013 900
+price cut 20%: Manager approval needed: discount 20% is above the cashier limit of 10%.
+below cost (no limit): Manager approval needed: Test Panjabi would sell below its cost.
+admin below cost: INV-000014
+== 3 offer check
+The offer on Test Panjabi has changed or ended. Refresh the POS and try again.
+real offer ok INV-000015 800 200
+inflated offer: The offer on Test Panjabi has changed or ended. Refresh the POS and try again.
+== 4 shift required
+Open your shift first (Day Closing)
+shift SHF-000002
+with shift INV-000016
+== 5 same checkout twice
+first 18 second 18 same=yes
+1
+== 6 held bills
+other cashier delete: You can remove only your own held bills
+0
+own delete: Held invoice removed
+== 7 cancel
+Write why the invoice is cancelled
+Wrong security PIN
+cancelled cancelled 2000 wrong items Cash One
+stock 22.00 -> 24.00
+sale|in|2000.00
+sale_cancel|out|2000.00
+0.00|0.00
+This invoice is already cancelled
+This invoice was cancelled
+== 8 points on paid part
+sale+points 20 5
+collection COL-000002
+20.00
+20.00
+== 9 quotation converted
+quotes before 1
+quotes after 0
+== 10 public receipt
+keys with cost: [] [] shop fmt: standard

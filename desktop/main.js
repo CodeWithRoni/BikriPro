@@ -25,6 +25,8 @@ const SERVER_DIR = path.join(RES, 'server');
 const USER = app.getPath('userData');
 const CONFIG = path.join(USER, 'server.env');
 const LOG = path.join(USER, 'server.log');
+// Apps for the multi-shop VPS (Build BikriPro apps → server: vps) carry no local server: they open <shop>.bikripro.bd
+const HAS_SERVER = fs.existsSync(path.join(SERVER_DIR, 'src', 'server.js'));
 
 let win = null;
 let serverProc = null;
@@ -138,11 +140,13 @@ function buildMenu() {
     {
       label: 'File',
       submenu: [
-        { label: 'Server settings…', click: () => shell.openPath(CONFIG) },
-        { label: 'Open server log', click: () => shell.openPath(LOG) },
-        { label: 'Open data folder', click: () => shell.openPath(USER) },
-        { label: 'Restart server', click: () => { stopServer(); setTimeout(startServer, 800); } },
-        { type: 'separator' },
+        ...(HAS_SERVER ? [
+          { label: 'Server settings…', click: () => shell.openPath(CONFIG) },
+          { label: 'Open server log', click: () => shell.openPath(LOG) },
+          { label: 'Open data folder', click: () => shell.openPath(USER) },
+          { label: 'Restart server', click: () => { stopServer(); setTimeout(startServer, 800); } },
+          { type: 'separator' },
+        ] : []),
         { role: 'quit' },
       ],
     },

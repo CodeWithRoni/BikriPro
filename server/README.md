@@ -68,9 +68,20 @@ sudo -u bikripro bikripro admin:password <name> | admin:2fa-off <name>
   shop database to `backups/pre-update-<release>`, migrates, restarts. Something wrong? `bikripro-rollback` lists
   releases, `bikripro-rollback previous` goes back one (code only; restore a database from its pre-update copy if
   needed). The last five releases are kept in `/srv/bikripro/releases`.
-- From GitHub: Actions → **Deploy to VPS** → Run workflow. One-time setup: on the VPS run
-  `bash /srv/bikripro-src/server/deploy/enable-github-deploy.sh <VPS IP>` and add the three secrets it prints
-  (`VPS_HOST`, `VPS_KNOWN_HOSTS`, `VPS_SSH_KEY`). That key can only run `bikripro-update <commit>`.
+- From GitHub, the same way as Karvio:
+  1. Push to main → **Build & test BikriPro** (`ci.yml`) builds the web app and runs the backend unit tests and
+     the API tests (`tests/api`, five shop days on a fresh PostgreSQL).
+  2. Actions → **Deploy to VPS** → Run workflow. Only a commit that passed step 1 can go: leave *commit* empty for
+     the newest passing main, or give an older passing commit to go back to it.
+  3. Actions → **Build BikriPro apps** → Run workflow (server: `vps`) builds the Windows / macOS / Linux / Android /
+     iOS apps. They ask for the shop's address (`<shop>.bikripro.bd`) on first start; a tag `v1.2.3` also publishes
+     a GitHub Release.
+
+  One-time setup: on the VPS run `bash /srv/bikripro-src/server/deploy/enable-github-deploy.sh <VPS IP>` and add
+  the three secrets it prints (`VPS_HOST`, `VPS_KNOWN_HOSTS`, `VPS_SSH_KEY`) under Settings → Secrets and
+  variables → Actions. That key can only run `bikripro-update <commit>`.
+- API tests locally: start the backend on a fresh database, then `PSQL="psql -d bikripro" bash tests/api/run.sh`
+  (`--update` re-records `tests/api/expected` after an intended change).
 
 ## Backups
 

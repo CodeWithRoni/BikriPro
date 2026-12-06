@@ -1,0 +1,33 @@
+bkash 3 cash 1
+order 1 ORD-000001 1660 new
+confirmed
+shipped INV-000009 cod 1460 pending
+history {'orders': 1, 'delivered': 0, 'returned': 0, 'cancelled': 0, 'customer': {'id': 3, 'name': 'Rima Online', 'address': 'Dhanmondi 27', 'area': None, 'balance': 1460}}
+delivered
+cod pending 1 1460
+{"orders":1,"cod":1460,"courier_charges":70,"received":1390}
+delivered settled 1390
+o2 shipped 900
+o2 returned SR-000003
+{"message":"Only a shipped order can come back"}
+fake balance [('Fake Buyer', 0)]
+o3 cancelled
+list 3 {'cancelled': 1, 'delivered': 1, 'returned': 1} {'total': 3, 'amount': 3360, 'to_ship': 0, 'on_the_way': 0, 'cod_pending': 0}
+---- accounting
+daybook 0 10860 16520 -5660 [('Staff advance', 'out', 2000, 2650), ('Expense', 'out', 9850, -7200), ('Sale', 'in', 200, -7000), ('Due collected', 'in', 1460, -5540), ('Expense', 'out', 70, -5610), ('Expense', 'out', 50, -5660)]
+pnl {'gross_sales': 15400, 'discounts': 800, 'vat': 0, 'delivery': 160, 'waivers': 0, 'returns': 2900, 'net_sales': 11860} 7060 4800 15120 -17570 ['Staff Salary', 'Other', 'Courier & Delivery']
+bs 16970 8660 8310
+   {'group': 'Cash, bank & MFS', 'name': 'Cash Drawer', 'amount': -7250}
+   {'group': 'Cash, bank & MFS', 'name': 'Nagad', 'amount': 1590}
+   {'group': 'Stock', 'name': 'Goods in stock (43 pcs, at cost)', 'amount': 21230}
+   {'group': 'Receivable', 'name': 'Customers owe (1)', 'amount': 1400}
+   {'group': 'Payable', 'name': 'Owed to suppliers (1)', 'amount': 8660}
+notif 2
+   critical Cash short in 1 shift(s)
+   warning 1 customer due(s) to collect today or overdue
+owner {'date': '', 'bills': 10, 'sales': 17760, 'returns': 2900, 'gross': 7420, 'due': 1400, 'expenses': 15120, 'collected': 1460, 'cash_variance': -50} {'sales': 17760, 'bills': 10, 'gross': 7420, 'expenses': 15120, 'net': -7700, 'last_month_same_days': 0} {'bank': 0, 'card': 0, 'cash': -4250, 'mfs': 1590} [{'product_name': 'Shirt A', 'qty': 11, 'sales': 12200}, {'product_name': 'Jeans B', 'qty': 4, 'sales': 5400}]
+settings ok
+{"status":"sent","message":"BikriPro Fashion : Sale 0 Tk (0 bills), Profit 0, Expense 0, Collected 0, Return 0, New due 0."}
+bigsale INV-000011 3000
+owner|sent|BikriPro Fashion : Sale 0 Tk (0 bills), Profit 0, Expense 0, Collected 0, Return 0, New due 0.
+owner|sent|BikriPro Fashion: big sale INV-000011 — 3000 Tk (paid 3000).

@@ -1,0 +1,25 @@
+branches [(1, 'Main Branch')] current 1 1
+{"id":2}
+stock main of v1:
+[('SHIR-00002', 18)]
+transfer 1 TRF-000001 in_transit
+{"message":"Not enough stock to send for Shirt A (SHIR-00002). Available: 14"}
+main after send [('SHIR-00002', 14)]
+by branch [('Main Branch', 14)]
+branch2 before receive [('SHIR-00002', 0)]
+recv received
+branch2 after [('SHIR-00002', 4)]
+branch2 accounts [('Cash Drawer', None), ('Cash — Mirpur Branch', 2), ('Nagad', None), ('bKash', None), ('Bank Account', None), ('Card (POS Machine)', None)]
+sale in branch2 INV-000008 2
+{"message":"Not enough stock for Shirt A (SHIR-00002). Available here: 1"}
+branch2 sales list 1
+main sales list 7
+all sales 8
+overview [('Main Branch', 12200, 38), ('Mirpur Branch', 3000, 1)] 15200
+main final [('SHIR-00002', 14)]
+ALL view stock (working=main) [('SHIR-00002', 14)]
+profit main 10200
+profit all 13200
+new prod 3
+new prod stock main [7]
+new prod stock branch2 [0]

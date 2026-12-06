@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "build:vps": "vite build --mode vps",
+    "build:shops": "vite build --mode shops",
     "preview": "vite preview",
     "cap:sync": "npm run build && npx cap sync",
     "cap:android": "npm run build && npx cap sync android && npx cap open android",
