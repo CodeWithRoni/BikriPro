@@ -10,17 +10,19 @@ import useCatalog from '../hooks/useCatalog';
 import useJump from '../hooks/useJump';
 import ProductForm from '../components/ProductForm';
 import { PageHeader, Pagination, Empty, useDebounced, PageLoader } from '../components/ui';
-import { tk, num, cls } from '../utils/format';
+import { tk, num, cls, todayStr, fmtDate } from '../utils/format';
 import Select from '../components/ui/Select';
 import { confirmDialog } from '../components/ui/Dialogs';
+import useProductSettings from '../hooks/useProductSettings';
 
-const EMPTY = { category_id: '', subcategory_id: '', brand_id: '', unit: '', stock: '', sizes: [], colors: [], min_price: '', max_price: '', favorite: false, price: '' };
+const EMPTY = { category_id: '', subcategory_id: '', brand_id: '', unit: '', stock: '', sizes: [], colors: [], min_price: '', max_price: '', favorite: false, price: '', expiry: '' };
 const STOCK = [['', 'All'], ['in', 'In stock'], ['low', 'Low stock'], ['out', 'Out of stock']];
 const SORTS = [['name', 'Name A–Z'], ['newest', 'Newest first'], ['price_asc', 'Price: low → high'], ['price_desc', 'Price: high → low'], ['stock_asc', 'Stock: low → high'], ['stock_desc', 'Stock: high → low']];
 const CHIP_LIMIT = 14;
 
 /** Product catalogue with a full filter bar. */
 export default function Products() {
+  const ps = useProductSettings();
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState('name');
@@ -33,12 +35,12 @@ export default function Products() {
   const c = useCatalog();
   const facets = useApi('/products/facets');
   const [form, setForm] = useState({ open: false, id: null });
-  useJump(['q', 'edit'], ({ q: jq, edit }) => { if (jq) { setQ(jq); setPage(1); } if (edit) setForm({ open: true, id: Number(edit) }); });
+  useJump(['q', 'edit', 'expiry'], ({ q: jq, edit, expiry }) => { if (jq) { setQ(jq); setPage(1); } if (edit) setForm({ open: true, id: Number(edit) }); if (expiry) { setF({ ...EMPTY, expiry }); setPage(1); } });
 
   const params = {
     q: dq || undefined, page, sort,
     category_id: f.category_id || undefined, subcategory_id: f.subcategory_id || undefined, brand_id: f.brand_id || undefined,
-    unit: f.unit || undefined, stock: f.stock || undefined, price: f.price || undefined,
+    unit: f.unit || undefined, stock: f.stock || undefined, price: f.price || undefined, expiry: f.expiry || undefined, expiry_days: f.expiry ? ps.expiryDays : undefined,
     size: f.sizes.length ? f.sizes.join(',') : undefined, color: f.colors.length ? f.colors.join(',') : undefined,
     min_price: dMin === '' ? undefined : dMin, max_price: dMax === '' ? undefined : dMax, favorite: f.favorite ? 1 : undefined,
   };
@@ -63,6 +65,7 @@ export default function Products() {
     f.subcategory_id && { k: 'sub', label: `Sub: ${name(c.subs, f.subcategory_id)}`, clear: { subcategory_id: '' } },
     f.brand_id && { k: 'brand', label: `Brand: ${name(c.brands, f.brand_id)}`, clear: { brand_id: '' } },
     f.unit && { k: 'unit', label: `Unit: ${f.unit}`, clear: { unit: '' } },
+    f.expiry && { k: 'expiry', label: f.expiry === 'expired' ? 'Expired' : `Expiring in ${ps.expiryDays} days`, clear: { expiry: '' } },
     f.stock && { k: 'stock', label: STOCK.find(([v]) => v === f.stock)[1], clear: { stock: '' } },
     f.price && { k: 'price', label: 'Price not set', clear: { price: '' } },
     f.favorite && { k: 'fav', label: 'POS favourites', clear: { favorite: false } },
@@ -130,15 +133,23 @@ export default function Products() {
                 </button>
               ))}
             </div>
+            {ps.trackExpiry && (
+              <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                {[['', 'Any expiry'], ['soon', `Expiring ≤ ${ps.expiryDays} days`], ['expired', 'Expired']].map(([v, l]) => (
+                  <button type="button" key={v || 'any'} onClick={() => set({ expiry: v })}
+                    className={cls('rounded-lg px-3 py-1.5 text-xs font-semibold transition', f.expiry === v ? (v === 'expired' ? 'bg-rose-600 text-white' : v ? 'bg-amber-500 text-white' : 'bg-ocean-600 text-white') + ' shadow-sm' : 'text-slate-600 hover:text-ocean-700 dark:text-slate-300')}>{l}</button>
+                ))}
+              </div>
+            )}
             <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"><input type="checkbox" className="accent-ocean-600" checked={f.price === 'unset'} onChange={(e) => set({ price: e.target.checked ? 'unset' : '' })} /> Price not set</label>
             <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"><input type="checkbox" className="accent-ocean-600" checked={f.favorite} onChange={(e) => set({ favorite: e.target.checked })} /><Star className="h-3.5 w-3.5 text-amber-400" /> POS favourites</label>
           </div>
 
           {sizeChips.length > 0 && (
-            <ChipRow label="Size" items={sizeChips} selected={f.sizes} onToggle={(v) => toggle('sizes', v)} more={showMore.sizes} onMore={() => setShowMore({ ...showMore, sizes: !showMore.sizes })} />
+            <ChipRow label={ps.l1} items={sizeChips} selected={f.sizes} onToggle={(v) => toggle('sizes', v)} more={showMore.sizes} onMore={() => setShowMore({ ...showMore, sizes: !showMore.sizes })} />
           )}
           {colorChips.length > 0 && (
-            <ChipRow label="Colour" items={colorChips} selected={f.colors} onToggle={(v) => toggle('colors', v)} swatch={c.colorHex} more={showMore.colors} onMore={() => setShowMore({ ...showMore, colors: !showMore.colors })} />
+            <ChipRow label={ps.l2} items={colorChips} selected={f.colors} onToggle={(v) => toggle('colors', v)} swatch={c.colorHex} more={showMore.colors} onMore={() => setShowMore({ ...showMore, colors: !showMore.colors })} />
           )}
         </div>
 
@@ -182,7 +193,8 @@ export default function Products() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     {p.size && <span className="badge bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{p.size}</span>}
                     {p.color && <span className="inline-flex items-center gap-1 text-sm">{c.colorHex(p.color) && <span className="h-3 w-3 rounded-full border border-black/10" style={{ background: c.colorHex(p.color) }} />}{p.color}</span>}
-                    {!p.size && !p.color && '—'}
+                    {!p.size && !p.color && !p.expiry_date && '—'}
+                    {p.expiry_date && <ExpiryBadge date={p.expiry_date} days={ps.expiryDays} batch={p.batch_no} />}
                   </div>
                 </td>
                 <td className="text-xs">{p.sku}<div className="text-slate-500">{p.barcode}</div></td>
@@ -253,4 +265,13 @@ function MiniStat({ icon: Icon, label, value }) {
       <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="truncate text-lg font-bold">{value}</p></div>
     </div>
   );
+}
+
+/** Expiry date of a variant: red when past, amber when within the warning days. */
+function ExpiryBadge({ date, days, batch }) {
+  const d = String(date).slice(0, 10);
+  const today = todayStr();
+  const left = Math.round((new Date(d) - new Date(today)) / 864e5);
+  const tone = left < 0 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : left <= days ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+  return <span className={cls('badge', tone)} title={batch ? `Batch ${batch}` : undefined}>{left < 0 ? 'Expired' : 'Exp.'} {fmtDate(d)}{batch ? ` · ${batch}` : ''}</span>;
 }

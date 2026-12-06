@@ -7,6 +7,7 @@ import { PageHeader, Tabs, Empty, Spinner, Badge, useDebounced } from '../compon
 import FilterBar, { useFilters, Sum, DATE_PRESETS } from '../components/FilterBar';
 import { tk, num, fmtDate, monthStart, todayStr, addDays, cls } from '../utils/format';
 import { DateInput } from '../components/ui/DateInput';
+import useProductSettings from '../hooks/useProductSettings';
 
 // Chart colours (validated for colour-blind separation in light & dark):
 // single measure = brand blue; two periods = blue (A) + amber (B).
@@ -28,12 +29,13 @@ function Tip({ children, text, className = '' }) {
 }
 
 export default function Insights() {
+  const ps = useProductSettings();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'size';
   return (
     <div>
       <PageHeader icon={Lightbulb} title="Smart Reports" subtitle="What sells, what doesn't, when the shop is busy, and how this season compares with the last" />
-      <Tabs tabs={[['size', 'Sizes & colours'], ['dead', 'Dead stock'], ['busy', 'Busy times'], ['compare', 'Compare periods']]} value={tab} onChange={(t) => setParams({ tab: t })} />
+      <Tabs tabs={[['size', `${ps.l1s} & ${ps.l2s.toLowerCase()}`], ['dead', 'Dead stock'], ['busy', 'Busy times'], ['compare', 'Compare periods']]} value={tab} onChange={(t) => setParams({ tab: t })} />
       {tab === 'size' && <SizeColour />}
       {tab === 'dead' && <DeadStock />}
       {tab === 'busy' && <BusyTimes />}
@@ -44,6 +46,7 @@ export default function Insights() {
 
 // ---------------------------------------------------------------- sizes & colours
 function SizeColour() {
+  const ps = useProductSettings();
   const c = useCatalog();
   const [from, setFrom] = useState(addDays(-89));
   const [to, setTo] = useState(todayStr());
@@ -56,11 +59,11 @@ function SizeColour() {
         sort={{ value: measure, onChange: setMeasure, options: [['qty', 'Show pieces sold'], ['revenue', 'Show sales (৳)']] }}
         values={f} onChange={set} onClear={reset}
         fields={[{ key: 'category_id', label: 'Category', type: 'select', options: c.main.map((x) => [x.id, x.name]), placeholder: 'All categories' }]}
-        summary={data && <><Sum label="Sizes" value={num(data.sizes.length)} /><Sum label="Colours" value={num(data.colours.length)} /></>} />
+        summary={data && <><Sum label={ps.l1s} value={num(data.sizes.length)} /><Sum label={ps.l2s} value={num(data.colours.length)} /></>} />
       {loading && !data ? <div className="flex justify-center py-16"><Spinner /></div> : (
         <div className="grid gap-4 lg:grid-cols-2">
-          <BarList title="Sizes" icon={Ruler} rows={data?.sizes || []} measure={measure} />
-          <BarList title="Colours" icon={Ruler} rows={data?.colours || []} measure={measure} colorDot />
+          <BarList title={ps.l1s} icon={Ruler} rows={data?.sizes || []} measure={measure} />
+          <BarList title={ps.l2s} icon={Ruler} rows={data?.colours || []} measure={measure} colorDot />
         </div>
       )}
     </>

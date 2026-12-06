@@ -124,7 +124,7 @@ export const attributes = {
 };
 
 // ---------- Products ----------
-const VARIANT_COLS = 'v.id AS variant_id, v.sku, v.barcode, v.size, v.color, v.purchase_price, v.retail_price, v.wholesale_price, bp_stock(v.id, @BRANCH) AS stock_qty, v.low_stock_alert';
+const VARIANT_COLS = 'v.id AS variant_id, v.sku, v.barcode, v.size, v.color, v.expiry_date, v.batch_no, v.purchase_price, v.retail_price, v.wholesale_price, bp_stock(v.id, @BRANCH) AS stock_qty, v.low_stock_alert';
 const PRODUCT_COLS = 'p.id AS product_id, p.name, p.image_path, p.is_favorite, p.unit, c.name AS category, b.name AS brand, p.category_id, p.brand_id';
 
 /**
@@ -149,6 +149,8 @@ export const list = asyncHandler(async (req, res) => {
   if (qs.size) { where.push('v.size IN (?)'); params.push(many(qs.size)); }
   if (qs.color) { where.push('v.color IN (?)'); params.push(many(qs.color)); }
   if (qs.unit) { where.push('p.unit = ?'); params.push(qs.unit); }
+  if (qs.expiry === 'expired') where.push('v.expiry_date IS NOT NULL AND v.expiry_date < bp_today()');
+  else if (qs.expiry === 'soon') { where.push('v.expiry_date IS NOT NULL AND v.expiry_date >= bp_today() AND v.expiry_date <= bp_today() + ?::int'); params.push(Math.max(1, Number(qs.expiry_days) || 30)); }
   const stock = qs.stock || (qs.low_stock === '1' ? 'alert' : '');
   if (stock === 'alert') where.push('bp_stock(v.id, @BRANCH) <= v.low_stock_alert'); // legacy low_stock=1: low or out
   else if (stock === 'in') where.push('bp_stock(v.id, @BRANCH) > v.low_stock_alert');
@@ -254,13 +256,15 @@ async function upsertVariants(conn, productId, productName, variants, userId) {
       wholesale_price: v.wholesale_price === '' || v.wholesale_price === null || v.wholesale_price === undefined ? null : Number(v.wholesale_price),
       low_stock_alert: v.low_stock_alert === undefined ? 3 : Number(v.low_stock_alert),
       barcode: v.barcode ? String(v.barcode).trim() : null,
+      expiry_date: /^\d{4}-\d{2}-\d{2}$/.test(String(v.expiry_date || '').slice(0, 10)) ? String(v.expiry_date).slice(0, 10) : null,
+      batch_no: v.batch_no ? String(v.batch_no).trim().slice(0, 60) : null,
     };
     if (v.id) {
       const old = await conn.one('SELECT * FROM product_variants WHERE id = ? AND product_id = ?', [v.id, productId]);
       if (!old) throw badRequest(`Variant ${v.id} does not belong to this product`);
       await conn.query(
-        `UPDATE product_variants SET sku=?, barcode=?, size=?, color=?, purchase_price=?, retail_price=?, wholesale_price=?, low_stock_alert=? WHERE id=?`,
-        [v.sku || old.sku, vals.barcode, vals.size, vals.color, vals.purchase_price, vals.retail_price, vals.wholesale_price, vals.low_stock_alert, v.id]
+        `UPDATE product_variants SET sku=?, barcode=?, size=?, color=?, purchase_price=?, retail_price=?, wholesale_price=?, low_stock_alert=?, expiry_date=?, batch_no=? WHERE id=?`,
+        [v.sku || old.sku, vals.barcode, vals.size, vals.color, vals.purchase_price, vals.retail_price, vals.wholesale_price, vals.low_stock_alert, vals.expiry_date, vals.batch_no, v.id]
       );
       if (old.purchase_price !== vals.purchase_price || old.retail_price !== vals.retail_price || old.wholesale_price !== vals.wholesale_price) {
         await conn.query(
@@ -273,10 +277,10 @@ async function upsertVariants(conn, productId, productName, variants, userId) {
     } else {
       const sku = v.sku ? String(v.sku).trim() : await genSku(conn, productName);
       const r = await conn.q(
-        `INSERT INTO product_variants (product_id, sku, barcode, size, color, purchase_price, retail_price, wholesale_price, stock_qty, low_stock_alert)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO product_variants (product_id, sku, barcode, size, color, purchase_price, retail_price, wholesale_price, stock_qty, low_stock_alert, expiry_date, batch_no)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
         [productId, sku, vals.barcode || sku, vals.size, vals.color, vals.purchase_price, vals.retail_price, vals.wholesale_price,
-          Number(v.opening_stock) || 0, vals.low_stock_alert]
+          Number(v.opening_stock) || 0, vals.low_stock_alert, vals.expiry_date, vals.batch_no]
       );
       keepIds.push(r.insertId);
     }

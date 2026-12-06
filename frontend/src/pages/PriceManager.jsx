@@ -9,6 +9,7 @@ import FilterBar, { useFilters, toParams, Sum } from '../components/FilterBar';
 import useCatalog from '../hooks/useCatalog';
 import { tk, num, cls } from '../utils/format';
 import Select from '../components/ui/Select';
+import useProductSettings from '../hooks/useProductSettings';
 
 const FILTERS = [
   ['', 'All products', null],
@@ -19,6 +20,7 @@ const FILTERS = [
 ];
 
 export default function PriceManager() {
+  const ps = useProductSettings();
   const [filter, setFilter] = useState('');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('name');
@@ -78,8 +80,8 @@ export default function PriceManager() {
           { key: 'category_id', label: 'Category', type: 'select', options: c.main.map((x) => [x.id, x.name]), placeholder: 'All categories' },
           { key: 'subcategory_id', label: 'Sub category', type: 'select', options: c.subsOf(f.category_id).map((x) => [x.id, x.name]), placeholder: f.category_id ? 'All sub categories' : 'Pick a category first' },
           { key: 'brand_id', label: 'Brand', type: 'select', options: c.brands.map((x) => [x.id, x.name]), placeholder: 'All brands' },
-          { key: 'size', label: 'Size', type: 'select', options: (facets.data?.sizes || []).map((x) => [x.name, x.name]), placeholder: 'Any size' },
-          { key: 'color', label: 'Colour', type: 'select', options: (facets.data?.colors || []).map((x) => [x.name, x.name]), placeholder: 'Any colour' },
+          { key: 'size', label: ps.l1, type: 'select', options: (facets.data?.sizes || []).map((x) => [x.name, x.name]), placeholder: `Any ${ps.l1.toLowerCase()}` },
+          { key: 'color', label: ps.l2, type: 'select', options: (facets.data?.colors || []).map((x) => [x.name, x.name]), placeholder: `Any ${ps.l2.toLowerCase()}` },
           { key: 'retail', label: 'Retail price (৳)', type: 'range' },
           { key: 'cost', label: 'Cost price (৳)', type: 'range' },
           { key: 'stock', label: 'Stock', type: 'segment', options: [['in', 'In stock'], ['out', 'Out of stock']] },

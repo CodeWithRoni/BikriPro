@@ -128,6 +128,14 @@ export const notifications = asyncHandler(async (req, res) => {
   const [out] = await query('SELECT COUNT(*) AS n FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.is_active AND p.is_active AND bp_stock(v.id, @SCOPE) <= 0');
   if (Number(out.n)) push('stock', 'critical', `${out.n} product(s) out of stock`, 'Re-order before customers ask for them.', '/purchase?tab=reorder');
   if (Number(low.n)) push('stock', 'warning', `${low.n} product(s) running low`, 'Stock is at or below the alert level.', '/products');
+  if (s.track_expiry === '1') {
+    const days = Math.max(1, Number(s.expiry_alert_days) || 30);
+    const [ex] = await query(`SELECT COUNT(*) FILTER (WHERE v.expiry_date < bp_today()) AS gone, COUNT(*) FILTER (WHERE v.expiry_date >= bp_today()) AS soon
+      FROM product_variants v JOIN products p ON p.id = v.product_id
+      WHERE v.is_active AND p.is_active AND v.expiry_date IS NOT NULL AND v.expiry_date <= bp_today() + ?::int AND bp_stock(v.id, @SCOPE) > 0`, [days]);
+    if (Number(ex.gone)) push('expiry', 'critical', `${ex.gone} product(s) past their expiry date`, 'Take them off the shelf.', '/products?expiry=expired');
+    if (Number(ex.soon)) push('expiry', 'warning', `${ex.soon} product(s) expire within ${days} days`, 'Sell or return them first.', '/products?expiry=soon');
+  }
   const [due] = await query(`SELECT COUNT(DISTINCT customer_id) AS n, COALESCE(SUM(due_amount),0) AS amount FROM sales WHERE ${sc} AND due_amount > 0 AND next_payment_date <= bp_today()`);
   if (Number(due.n)) push('due', 'warning', `${due.n} customer due(s) to collect today or overdue`, `৳${money(due.amount)} waiting.`, '/collection');
   const [short] = await query(`SELECT COUNT(*) AS n, COALESCE(SUM(variance),0) AS amount FROM cash_sessions WHERE ${sc} AND status = 'closed' AND variance < 0 AND closed_at >= bp_now() - interval '2 days'`);

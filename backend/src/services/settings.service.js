@@ -39,7 +39,13 @@ const DEFAULTS = {
   big_sale_sms: '0',                 // 1 = SMS the owner on a big sale
   online_default_delivery: '60',     // delivery charge suggested on a new online order
   // POS controls
-  cashier_max_discount: '10',        // % of the bill a cashier may give off (price cuts, discounts, round-off); more needs the security PIN; '' = no limit
+  cashier_max_discount: '10',
+  // Products: names of the two variation columns (Size / Colour for clothes, Shade / Volume for cosmetics…)
+  variant_label_1: 'Size',
+  variant_label_2: 'Colour',
+  track_expiry: '0', // expiry date + batch per variant (cosmetics, food, medicine)
+  expiry_alert_days: '30',
+  business_type: '',        // % of the bill a cashier may give off (price cuts, discounts, round-off); more needs the security PIN; '' = no limit
   // Receipt
   receipt_language: 'en',            // en | bn (Bangla labels and digits)
   receipt_format: 'standard',        // standard | mushak (Mushak-6.3 tax invoice for VAT-registered shops)

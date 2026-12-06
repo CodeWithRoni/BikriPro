@@ -5,6 +5,7 @@ import useApi from '../../hooks/useApi';
 import { Spinner } from '../ui';
 import { inScope } from '../../utils/offers';
 import { tk, num, cls } from '../../utils/format';
+import useProductSettings from '../../hooks/useProductSettings';
 
 const TABS = [['all', 'All products', Layers], ['best', 'Best selling', Flame], ['fav', 'Favourites', Heart], ['offer', 'On offer', Tag]];
 const PAGE = 48;
@@ -66,6 +67,7 @@ function FilterBox({ icon: Icon, label, value, placeholder, options, onChange, c
 
 /** Right-hand product browser: tabs, category / brand / size filters, category pills, product cards. */
 export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }) {
+  const ps = useProductSettings();
   const [tab, setTab] = useState(() => { const t = localStorage.getItem('bp_pos_tab'); return TABS.some(([k]) => k === t) ? t : 'all'; });
   const [cat, setCat] = useState('');   // Category box (main or sub category)
   const [pill, setPill] = useState(''); // pill under it (a sub-category of the box's category)
@@ -135,7 +137,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
       <div className="flex gap-2 px-3 pt-2.5">
         <FilterBox className="flex-1" icon={LayoutGrid} label="Category" placeholder="All" value={cat} onChange={setCat} options={catOptions} />
         <FilterBox className="flex-1" icon={Tag} label="Brand" placeholder="All brands" value={brand} onChange={setBrand} options={brandList.map((b) => ({ value: b.id, label: b.name }))} />
-        <FilterBox className="flex-[.7]" label="Size" placeholder="Any" value={size} onChange={setSize} options={(facets.data?.sizes || []).map((s) => ({ value: s.name, label: s.name }))} />
+        <FilterBox className="flex-[.7]" label={ps.l1} placeholder="Any" value={size} onChange={setSize} options={(facets.data?.sizes || []).map((s) => ({ value: s.name, label: s.name }))} />
       </div>
 
       {/* category pills */}

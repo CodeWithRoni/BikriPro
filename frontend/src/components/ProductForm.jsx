@@ -10,23 +10,35 @@ import { cls } from '../utils/format';
 import Select from './ui/Select';
 import { promptDialog } from './ui/Dialogs';
 import SuggestInput from './ui/SuggestInput';
+import { DateInput } from './ui/DateInput';
+import useProductSettings from '../hooks/useProductSettings';
 
-const newVariant = () => ({ size: '', color: '', sku: '', barcode: '', purchase_price: '', retail_price: '', wholesale_price: '', opening_stock: '', low_stock_alert: 3 });
+const newVariant = () => ({ size: '', color: '', sku: '', barcode: '', purchase_price: '', retail_price: '', wholesale_price: '', opening_stock: '', low_stock_alert: 3, expiry_date: '', batch_no: '' });
 const blankProduct = () => ({ name: '', main_id: '', sub_id: '', brand_id: '', description: '', unit: 'pcs', is_favorite: false });
 const split = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 
-/** Variant columns: fixed proportions so every field fits without sideways scrolling. */
-const COLS = (withStock) => (withStock
-  ? 'lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,.9fr)_minmax(0,.9fr)_minmax(0,.9fr)_minmax(0,.8fr)_minmax(0,.6fr)_2rem]'
-  : 'lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,.9fr)_minmax(0,.9fr)_minmax(0,.9fr)_minmax(0,.6fr)_2rem]');
+/** Variant columns for this form: [key, label, width]. Fixed proportions so every field fits without sideways scrolling. */
+const columns = ({ multi, withStock, expiry, l1, l2 }) => [
+  ...(multi ? [['size', l1, '.8fr'], ['color', l2, '1.1fr']] : []),
+  ['sku', 'SKU', '1.2fr'], ['barcode', 'Barcode', '1.2fr'],
+  ['purchase_price', 'Cost', '.85fr'], ['retail_price', 'Retail', '.85fr'], ['wholesale_price', 'Wholesale', '.85fr'],
+  ...(withStock ? [['opening_stock', 'Opening stock', '.8fr']] : []),
+  ['low_stock_alert', 'Alert ≤', '.6fr'],
+  ...(expiry ? [['expiry_date', 'Expiry', '1.25fr'], ['batch_no', 'Batch', '.8fr']] : []),
+];
+const template = (cols) => `${cols.map((c) => `minmax(0,${c[2]})`).join(' ')} 2rem`;
 
 /**
- * Create / edit a product with clothing variants (size × colour) and an image.
+ * Create / edit a product and its image. A product is either a single item (one price, one barcode) or
+ * comes in variations — two columns whose names the shop chooses (Size × Colour, Shade × Volume …).
  * Drop-downs and chips come from Product Setup. The image is normalised on the
  * device to 500×500 (nothing cropped), so the preview is exactly what is stored.
  */
 export default function ProductForm({ open, onClose, onSaved, editId = null }) {
   const c = useCatalog(open);
+  const ps = useProductSettings();
+  const [multi, setMulti] = useState(true); // "This product comes in different sizes / colours …"
+  const [multiTouched, setMultiTouched] = useState(false);
   const [f, setF] = useState(blankProduct);
   const [variants, setVariants] = useState([newVariant()]);
   const [file, setFile] = useState(null);
@@ -43,15 +55,29 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
     if (editId) {
       api.get(`/products/${editId}`).then(({ data }) => {
         setF({ name: data.name, main_id: data.category_id || '', sub_id: '', brand_id: data.brand_id || '', description: data.description || '', unit: data.unit || 'pcs', is_favorite: !!data.is_favorite, _category_id: data.category_id });
-        setVariants(data.variants.map((v) => ({ ...v, retail_price: v.retail_price ?? '', wholesale_price: v.wholesale_price ?? '' })));
+        setVariants(data.variants.map((v) => ({ ...v, retail_price: v.retail_price ?? '', wholesale_price: v.wholesale_price ?? '', expiry_date: v.expiry_date ? String(v.expiry_date).slice(0, 10) : '', batch_no: v.batch_no || '' })));
+        setMulti(data.variants.length > 1 || data.variants.some((v) => v.size || v.color));
+        setMultiTouched(true);
         setPreview(fileUrl(data.image_path));
       }).catch((e) => toast.error(e.message));
     } else {
       setF(blankProduct());
       setVariants([newVariant()]);
       setPreview(null);
+      setMultiTouched(false);
     }
   }, [open, editId]);
+
+  // A new product has variations when this shop uses sizes / colours (Product Setup); the owner can switch it.
+  useEffect(() => {
+    if (!open || editId || multiTouched || c.loading) return;
+    setMulti(c.sizes.length > 0 || c.colors.length > 0 || c.variations.length > 0);
+  }, [open, editId, multiTouched, c.loading, c.sizes.length, c.colors.length, c.variations.length]);
+  const switchMulti = (on) => {
+    setMultiTouched(true);
+    setMulti(on);
+    if (!on) setVariants((vs) => [{ ...(vs[0] || newVariant()), size: '', color: '' }, ...vs.slice(1).filter((v) => v.id)].slice(0, Math.max(1, vs.filter((v) => v.id).length)));
+  };
 
   // When editing a product filed under a sub-category, split it into main + sub once categories load
   useEffect(() => {
@@ -91,7 +117,7 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
   const generate = () => {
     const sizes = split(gen.sizes);
     const colors = split(gen.colors);
-    if (!sizes.length && !colors.length) return toast.error('Choose sizes and/or colours first');
+    if (!sizes.length && !colors.length) return toast.error(`Choose ${ps.l1s.toLowerCase()} and/or ${ps.l2s.toLowerCase()} first`);
     const base = variants[0] || newVariant();
     const existing = new Set(variants.map((v) => `${(v.size || '').toLowerCase()}|${(v.color || '').toLowerCase()}`));
     const combos = [];
@@ -143,8 +169,28 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
   const subs = c.subsOf(f.main_id);
   const units = c.units.some((u) => (u.value || u.name) === f.unit) || !f.unit ? c.units : [...c.units, { id: 'cur', name: f.unit, value: f.unit }];
   const withStock = !editId;
+  const cols = columns({ multi, withStock, expiry: ps.trackExpiry, l1: ps.l1, l2: ps.l2 });
+  const gridStyle = { '--cols': template(cols) };
   const genSizes = split(gen.sizes).map((x) => x.toLowerCase());
   const genColors = split(gen.colors).map((x) => x.toLowerCase());
+
+  const num = (v, i, k, mode = 'decimal') => <input type="number" min="0" step="any" inputMode={mode} className="input-sm no-spin text-right" value={v[k] ?? ''} onChange={(e) => setV(i, k, e.target.value)} />;
+  const field = (v, i, k) => {
+    if (k === 'size') return <SuggestInput className="input-sm" options={c.sizes.map((x) => x.name)} value={v.size || ''} onChange={(e) => setV(i, 'size', e.target.value)} />;
+    if (k === 'color') {
+      return (
+        <div className="relative">
+          {c.colorHex(v.color) && <span className="pointer-events-none absolute left-2 top-1/2 z-[1] h-3 w-3 -translate-y-1/2 rounded-full border border-black/10" style={{ background: c.colorHex(v.color) }} />}
+          <SuggestInput className={cls('input-sm w-full', c.colorHex(v.color) && 'pl-7')} options={c.colors.map((x) => ({ value: x.name, color: c.colorHex(x.name) }))} value={v.color || ''} onChange={(e) => setV(i, 'color', e.target.value)} />
+        </div>
+      );
+    }
+    if (k === 'sku') return <input className="input-sm" placeholder="auto" value={v.sku || ''} onChange={(e) => setV(i, 'sku', e.target.value)} />;
+    if (k === 'barcode') return <input className="input-sm" placeholder="= SKU" value={v.barcode || ''} onChange={(e) => setV(i, 'barcode', e.target.value)} />;
+    if (k === 'expiry_date') return <DateInput className="input-sm w-full" placeholder="No expiry" value={v.expiry_date || ''} onChange={(e) => setV(i, 'expiry_date', e.target.value)} aria-label="Expiry date" />;
+    if (k === 'batch_no') return <input className="input-sm" placeholder="—" value={v.batch_no || ''} onChange={(e) => setV(i, 'batch_no', e.target.value)} />;
+    return num(v, i, k, k === 'low_stock_alert' ? 'numeric' : 'decimal');
+  };
 
   return (
     <Modal open={open} onClose={onClose} title={editId ? 'Edit product' : 'New product'} size="2xl"
@@ -188,10 +234,19 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
 
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="accent-ocean-600" checked={f.is_favorite} onChange={(e) => setF({ ...f, is_favorite: e.target.checked })} /><Star className="h-4 w-4 text-amber-400" /> Show in POS Favorites</label>
 
+          {/* Does it come in variations? */}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-slate-500">This product</span>
+            <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              <button type="button" className={cls('rounded-lg px-3 py-1.5 text-xs font-semibold', !multi ? 'bg-white text-ocean-700 shadow-sm dark:bg-slate-900 dark:text-ocean-300' : 'text-slate-500')} onClick={() => switchMulti(false)}>is a single item</button>
+              <button type="button" className={cls('rounded-lg px-3 py-1.5 text-xs font-semibold', multi ? 'bg-white text-ocean-700 shadow-sm dark:bg-slate-900 dark:text-ocean-300' : 'text-slate-500')} onClick={() => switchMulti(true)}>comes in different {ps.l1s.toLowerCase()} / {ps.l2s.toLowerCase()}</button>
+            </div>
+          </div>
+
           {/* Variant generator */}
-          <div className="space-y-2.5 rounded-xl border border-dashed border-ocean-300 bg-ocean-50/50 p-3.5 dark:border-ocean-800 dark:bg-ocean-950/30">
+          {multi && <div className="space-y-2.5 rounded-xl border border-dashed border-ocean-300 bg-ocean-50/50 p-3.5 dark:border-ocean-800 dark:bg-ocean-950/30">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-ocean-700 dark:text-ocean-300"><Wand2 className="h-3.5 w-3.5" /> Generate variants (size × colour)</p>
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-ocean-700 dark:text-ocean-300"><Wand2 className="h-3.5 w-3.5" /> Generate variants ({ps.l1.toLowerCase()} × {ps.l2.toLowerCase()})</p>
               {c.variations.length > 0 && (
                 <Select className="input-sm w-auto py-1 text-xs" value={gen.set} onChange={(e) => pickSet(e.target.value)} aria-label="Variation set">
                   <option value="">Use a variation set…</option>
@@ -201,13 +256,13 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
             </div>
             {c.sizes.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="w-12 text-[11px] font-semibold uppercase text-slate-500">Size</span>
+                <span className="w-16 truncate text-[11px] font-semibold uppercase text-slate-500">{ps.l1}</span>
                 {c.sizes.map((s) => <button type="button" key={s.id} className={cls('chip py-0.5', genSizes.includes(s.name.toLowerCase()) && 'chip-active')} onClick={() => toggleGen('sizes', s.name)}>{s.name}</button>)}
               </div>
             )}
             {c.colors.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="w-12 text-[11px] font-semibold uppercase text-slate-500">Colour</span>
+                <span className="w-16 truncate text-[11px] font-semibold uppercase text-slate-500">{ps.l2}</span>
                 {c.colors.map((s) => (
                   <button type="button" key={s.id} className={cls('chip inline-flex items-center gap-1.5 py-0.5', genColors.includes(s.name.toLowerCase()) && 'chip-active')} onClick={() => toggleGen('colors', s.name)}>
                     {s.value && <span className="h-2.5 w-2.5 rounded-full border border-black/10" style={{ background: s.value }} />}{s.name}
@@ -216,50 +271,38 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
               </div>
             )}
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <input className="input-sm" placeholder="Sizes: S, M, L, XL" value={gen.sizes} onChange={(e) => setGen({ ...gen, sizes: e.target.value, set: '' })} />
-              <input className="input-sm" placeholder="Colours: Red, Navy" value={gen.colors} onChange={(e) => setGen({ ...gen, colors: e.target.value })} />
+              <input className="input-sm" placeholder={`${ps.l1s}: comma separated`} value={gen.sizes} onChange={(e) => setGen({ ...gen, sizes: e.target.value, set: '' })} />
+              <input className="input-sm" placeholder={`${ps.l2s}: comma separated`} value={gen.colors} onChange={(e) => setGen({ ...gen, colors: e.target.value })} />
               <button type="button" className="btn-primary btn-sm px-4" onClick={generate}><Wand2 className="h-3.5 w-3.5" /> Generate</button>
             </div>
-          </div>
+          </div>}
         </div>
       </div>
 
       {/* Variants */}
       <div className="mt-5">
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-sm font-bold">Variants <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{variants.length}</span></p>
+          <p className="text-sm font-bold">{multi ? 'Variants' : 'Price & stock'} {multi && <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{variants.length}</span>}</p>
           <p className="hidden text-[11px] text-slate-400 sm:block">SKU and barcode are created automatically when left empty.</p>
         </div>
         <div className="rounded-xl border border-slate-200 dark:border-slate-800">
-          <div className={cls('hidden gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 lg:grid', COLS(withStock))}>
-            <span>Size</span><span>Colour</span><span>SKU</span><span>Barcode</span><span>Cost</span><span>Retail</span><span>Wholesale</span>{withStock && <span>Opening stock</span>}<span>Alert ≤</span><span />
+          <div style={gridStyle} className="hidden gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 lg:grid lg:[grid-template-columns:var(--cols)]">
+            {cols.map(([k, l]) => <span key={k} className="truncate">{l}</span>)}<span />
           </div>
           <div className={cls('divide-y divide-slate-100 dark:divide-slate-800', variants.length > 6 && 'max-h-[19rem] overflow-y-auto')}>
             {variants.map((v, i) => (
               // eslint-disable-next-line react/no-array-index-key
-              <div key={v.id || `n${i}`} className={cls('relative grid grid-cols-2 gap-2 p-3 pr-11 sm:grid-cols-4 lg:items-center lg:py-2 lg:pr-3', COLS(withStock))}>
-                <Cell label="Size"><SuggestInput className="input-sm" options={c.sizes.map((x) => x.name)} value={v.size || ''} onChange={(e) => setV(i, 'size', e.target.value)} /></Cell>
-                <Cell label="Colour">
-                  <div className="relative">
-                    {c.colorHex(v.color) && <span className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border border-black/10" style={{ background: c.colorHex(v.color) }} />}
-                    <SuggestInput className={cls('input-sm w-full', c.colorHex(v.color) && 'pl-7')} options={c.colors.map((x) => ({ value: x.name, color: c.colorHex(x.name) }))} value={v.color || ''} onChange={(e) => setV(i, 'color', e.target.value)} />
-                  </div>
-                </Cell>
-                <Cell label="SKU"><input className="input-sm" placeholder="auto" value={v.sku || ''} onChange={(e) => setV(i, 'sku', e.target.value)} /></Cell>
-                <Cell label="Barcode"><input className="input-sm" placeholder="= SKU" value={v.barcode || ''} onChange={(e) => setV(i, 'barcode', e.target.value)} /></Cell>
-                <Cell label="Cost"><input type="number" min="0" inputMode="decimal" className="input-sm no-spin text-right" value={v.purchase_price} onChange={(e) => setV(i, 'purchase_price', e.target.value)} /></Cell>
-                <Cell label="Retail"><input type="number" min="0" inputMode="decimal" className="input-sm no-spin text-right" value={v.retail_price} onChange={(e) => setV(i, 'retail_price', e.target.value)} /></Cell>
-                <Cell label="Wholesale"><input type="number" min="0" inputMode="decimal" className="input-sm no-spin text-right" value={v.wholesale_price} onChange={(e) => setV(i, 'wholesale_price', e.target.value)} /></Cell>
-                {withStock && <Cell label="Opening stock"><input type="number" min="0" inputMode="numeric" className="input-sm no-spin text-right" value={v.opening_stock} onChange={(e) => setV(i, 'opening_stock', e.target.value)} /></Cell>}
-                <Cell label="Alert ≤"><input type="number" min="0" inputMode="numeric" className="input-sm no-spin text-right" value={v.low_stock_alert} onChange={(e) => setV(i, 'low_stock_alert', e.target.value)} /></Cell>
+              <div key={v.id || `n${i}`} style={gridStyle} className="relative grid grid-cols-2 gap-2 p-3 pr-11 sm:grid-cols-4 lg:items-center lg:py-2 lg:pr-3 lg:[grid-template-columns:var(--cols)]">
+                {cols.map(([k, l]) => <Cell key={k} label={l}>{field(v, i, k)}</Cell>)}
                 <div className="absolute right-2 top-2 lg:static lg:flex lg:justify-center">
-                  {variants.length > 1 && <button type="button" className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-900/30" onClick={() => setVariants(variants.filter((_, j) => j !== i))} aria-label="Remove variant"><Trash2 className="h-4 w-4" /></button>}
+                  {multi && variants.length > 1 && <button type="button" className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-900/30" onClick={() => setVariants(variants.filter((_, j) => j !== i))} aria-label="Remove variant"><Trash2 className="h-4 w-4" /></button>}
                 </div>
               </div>
             ))}
           </div>
         </div>
-        <button type="button" className="btn-ghost btn-sm mt-2 text-ocean-600" onClick={() => setVariants([...variants, newVariant()])}><Plus className="h-3.5 w-3.5" /> Add variant</button>
+        {multi && <button type="button" className="btn-ghost btn-sm mt-2 text-ocean-600" onClick={() => setVariants([...variants, newVariant()])}><Plus className="h-3.5 w-3.5" /> Add variant</button>}
+        {ps.trackExpiry && <p className="mt-1 text-[11px] text-slate-400">A new batch with a different expiry date? Add it as another variant with its own batch number.</p>}
       </div>
     </Modal>
   );

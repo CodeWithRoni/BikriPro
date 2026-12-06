@@ -198,6 +198,7 @@ export default function POS() {
     }
     if (p.retail_price === null && !(cart.priceMode === 'wholesale' && p.wholesale_price !== null)) toast('No selling price set — type it in the cart', { icon: '⚠️' });
     if (n(p.stock_qty) <= 0) toast(`${p.name} is out of stock here`, { icon: '📦' });
+    if (p.expiry_date && String(p.expiry_date).slice(0, 10) < todayStr()) toast.error(`${p.name} is past its expiry date (${String(p.expiry_date).slice(0, 10)})`, { duration: 5000 });
     rawDispatch({ type: 'add', product: p, qty });
     setSelected(p.variant_id);
   };

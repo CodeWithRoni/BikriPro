@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   Settings2, FolderTree, FolderOpen, BadgeCheck, Ruler, Layers, Palette, Shirt, ArrowLeft, Plus, Pencil, Trash2,
-  Check, X, Search, Package, Lightbulb,
+  Check, X, Search, Package, Lightbulb, Store, Sparkles, CalendarClock,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -12,6 +13,9 @@ import { cls } from '../utils/format';
 import Select from '../components/ui/Select';
 import { confirmDialog } from '../components/ui/Dialogs';
 import ColorPicker from '../components/ui/ColorPicker';
+import useProductSettings from '../hooks/useProductSettings';
+import { SHOP_TYPES, shopType } from '../utils/shopPresets';
+import { settingsLoaded } from '../store';
 
 const TONES = {
   ocean: 'bg-ocean-50 text-ocean-600 dark:bg-ocean-900/30 dark:text-ocean-300',
@@ -29,6 +33,7 @@ const TONES = {
  */
 export default function ProductSetup() {
   const c = useCatalog();
+  const ps = useProductSettings();
 
   const attrCrud = (kind) => ({
     save: async (v, id) => {
@@ -56,6 +61,8 @@ export default function ProductSetup() {
       <PageHeader icon={Settings2} title="Product Setup" subtitle="Categories, brands, units, sizes, colours and variations used when adding products"
         actions={<Link to="/products" className="btn-secondary"><ArrowLeft className="h-4 w-4" /> Back to Products</Link>} />
 
+      <ProductProfile c={c} />
+
       {c.loading && !c.categories.length ? <div className="flex justify-center py-16"><Spinner /></div> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <SetupCard title="Category" icon={FolderTree} tone="ocean" placeholder="e.g. Shirt"
@@ -81,22 +88,22 @@ export default function ProductSetup() {
             items={c.units.map((u) => ({ ...u, meta: u.value }))}
             {...attrCrud('unit')} />
 
-          <SetupCard title="Size" icon={Shirt} tone="sky" placeholder="e.g. XL, 32, Free Size"
+          <SetupCard title={ps.l1} icon={Shirt} tone="sky" placeholder={ps.l1 === 'Size' ? 'e.g. XL, 32, 50 ml' : `Add a ${ps.l1.toLowerCase()}`}
             items={c.sizes} chips
             {...attrCrud('size')} />
 
-          <SetupCard title="Color" icon={Palette} tone="rose" placeholder="e.g. Navy"
+          <SetupCard title={ps.l2} icon={Palette} tone="rose" placeholder={ps.l2 === 'Colour' ? 'e.g. Navy' : `Add a ${ps.l2.toLowerCase()}`}
             extra={{ key: 'value', type: 'color', default: '#1e3a8a' }}
             items={c.colors.map((x) => ({ ...x, swatch: x.value }))} chips
             {...attrCrud('color')} />
 
           <SetupCard title="Variation" icon={Layers} tone="slate" placeholder="Set name, e.g. Pant waist"
             extra={{ key: 'value', placeholder: 'Values: 28, 30, 32, 34', required: true, block: true }}
-            hint="A ready-made set of sizes. Pick it in the product form to create all variants in one click."
+            hint={`A ready-made set of ${ps.l1s.toLowerCase()}. Pick it in the product form to create all variants in one click.`}
             items={c.variations.map((v) => ({ ...v, meta: v.value }))}
             {...attrCrud('variation')} />
 
-          <HowItWorks counts={{ categories: c.main.length, subs: c.subs.length, brands: c.brands.length, sizes: c.sizes.length, colors: c.colors.length }} />
+          <HowItWorks ps={ps} counts={{ categories: c.main.length, subs: c.subs.length, brands: c.brands.length, sizes: c.sizes.length, colors: c.colors.length }} />
         </div>
       )}
     </div>
@@ -224,7 +231,7 @@ function SubmitButtons({ busy, editId, onCancel }) {
   );
 }
 
-function HowItWorks({ counts }) {
+function HowItWorks({ counts, ps }) {
   return (
     <div className="card flex h-[25rem] flex-col justify-between bg-gradient-to-br from-ocean-600 to-ocean-800 p-5 text-white dark:from-ocean-700 dark:to-slate-900">
       <div>
@@ -232,19 +239,134 @@ function HowItWorks({ counts }) {
         <p className="text-lg font-bold">How it is used</p>
         <ul className="mt-3 space-y-2 text-sm text-white/85">
           <li>• Category, Sub Category, Brand and Unit appear as drop-downs in <b>New product</b>.</li>
-          <li>• Sizes and Colours appear as one-tap chips to generate variants.</li>
-          <li>• A Variation set fills all its sizes at once.</li>
+          <li>• {ps.l1s} and {ps.l2s} appear as one-tap chips to generate variants.</li>
+          <li>• A Variation set fills all its {ps.l1s.toLowerCase()} at once.</li>
           <li>• Everything here also powers the Products filter.</li>
         </ul>
       </div>
       <div>
         <div className="mb-4 grid grid-cols-3 gap-2 text-center">
-          {[['Categories', counts.categories + counts.subs], ['Brands', counts.brands], ['Sizes', counts.sizes]].map(([l, n]) => (
+          {[['Categories', counts.categories + counts.subs], ['Brands', counts.brands], [ps.l1s, counts.sizes]].map(([l, n]) => (
             <div key={l} className="rounded-xl bg-white/10 py-2"><p className="text-xl font-extrabold">{n}</p><p className="text-[11px] text-white/70">{l}</p></div>
           ))}
         </div>
         <Link to="/products" className="btn w-full bg-white text-ocean-700 hover:bg-ocean-50"><Package className="h-4 w-4" /> Go to Products</Link>
       </div>
+    </div>
+  );
+}
+
+/**
+ * How this shop's products vary: kind of shop, names of the two variation columns, expiry tracking —
+ * plus an optional one-tap starter list for the kind of shop (a new shop starts empty).
+ */
+function ProductProfile({ c }) {
+  const dispatch = useDispatch();
+  const settings = useSelector((st) => st.settings.data) || {};
+  const role = useSelector((st) => st.auth.user?.role);
+  const admin = role === 'admin';
+  const ps = useProductSettings();
+  const [f, setF] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    setF({ business_type: ps.businessType, variant_label_1: ps.l1, variant_label_2: ps.l2, track_expiry: ps.trackExpiry ? '1' : '0', expiry_alert_days: String(ps.expiryDays) });
+  }, [ps.businessType, ps.l1, ps.l2, ps.trackExpiry, ps.expiryDays]);
+  if (!f) return null;
+  const type = shopType(f.business_type);
+  const changed = f.business_type !== ps.businessType || f.variant_label_1 !== ps.l1 || f.variant_label_2 !== ps.l2 || (f.track_expiry === '1') !== ps.trackExpiry || Number(f.expiry_alert_days) !== ps.expiryDays;
+
+  const pickType = (id) => {
+    const t = shopType(id);
+    setF((x) => ({ ...x, business_type: id, ...(t ? { variant_label_1: t.labels[0], variant_label_2: t.labels[1], track_expiry: t.expiry ? '1' : x.track_expiry } : {}) }));
+  };
+  const save = async () => {
+    const body = { ...f, variant_label_1: f.variant_label_1.trim() || 'Size', variant_label_2: f.variant_label_2.trim() || 'Colour', expiry_alert_days: String(Math.max(1, Number(f.expiry_alert_days) || 30)) };
+    setBusy(true);
+    try { await api.put('/settings', body); dispatch(settingsLoaded({ ...settings, ...body })); toast.success('Saved'); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+  };
+
+  // What the starter list would add (only what is not there yet)
+  const have = (list, name) => list.some((x) => x.name.toLowerCase() === String(name).toLowerCase());
+  const plan = type ? {
+    units: type.units.filter(([n]) => !have(c.units, n)),
+    sizes: type.sizes.filter((n) => !have(c.sizes, n)),
+    colors: type.colors.filter(([n]) => !have(c.colors, n)),
+    sets: type.sets.filter(([n]) => !have(c.variations, n)),
+    categories: type.categories.filter((n) => !have(c.main, n)),
+  } : null;
+  const planCount = plan ? Object.values(plan).reduce((a, l) => a + l.length, 0) : 0;
+  const addStarter = async () => {
+    const lines = [
+      plan.categories.length && `${plan.categories.length} categories: ${plan.categories.slice(0, 5).join(', ')}${plan.categories.length > 5 ? '…' : ''}`,
+      plan.units.length && `${plan.units.length} units: ${plan.units.map((u) => u[0]).join(', ')}`,
+      plan.sizes.length && `${plan.sizes.length} ${ps.l1s.toLowerCase()}: ${plan.sizes.slice(0, 6).join(', ')}${plan.sizes.length > 6 ? '…' : ''}`,
+      plan.colors.length && `${plan.colors.length} ${ps.l2s.toLowerCase()}: ${plan.colors.slice(0, 6).map((x) => x[0]).join(', ')}${plan.colors.length > 6 ? '…' : ''}`,
+      plan.sets.length && `${plan.sets.length} variation sets`,
+    ].filter(Boolean);
+    if (!(await confirmDialog({ title: `Add the ${type.label.toLowerCase()} starter lists?`, message: `${lines.join('\n')}\n\nYou can edit or delete any of them afterwards.`, confirmText: 'Add them' }))) return;
+    setAdding(true);
+    try {
+      let i = 0;
+      for (const [name, value] of plan.units) await api.post('/product-attributes/unit', { name, value, sort_order: ++i });
+      i = 0; for (const name of plan.sizes) await api.post('/product-attributes/size', { name, sort_order: c.sizes.length + ++i });
+      i = 0; for (const [name, value] of plan.colors) await api.post('/product-attributes/color', { name, value, sort_order: c.colors.length + ++i });
+      i = 0; for (const [name, value] of plan.sets) await api.post('/product-attributes/variation', { name, value, sort_order: c.variations.length + ++i });
+      for (const name of plan.categories) await api.post('/categories', { name });
+      c.reload();
+      toast.success(`${planCount} items added`);
+    } catch (e) { toast.error(e.message); c.reload(); } finally { setAdding(false); }
+  };
+
+  return (
+    <div className="card mb-4 p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 font-bold"><span className={cls('rounded-xl p-2', TONES.ocean)}><Store className="h-4 w-4" /></span> How your products vary</p>
+        {!admin && <p className="text-xs text-slate-500">Only the owner (admin) can change these.</p>}
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] xl:items-end">
+        <label className="block">
+          <span className="label">Kind of shop</span>
+          <Select className="input" value={f.business_type} disabled={!admin} placeholder="Choose your kind of shop" onChange={(e) => pickType(e.target.value)}>
+            <option value="">Not set</option>
+            {SHOP_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </Select>
+        </label>
+        <label className="block">
+          <span className="label">First variation name</span>
+          <input className="input" disabled={!admin} value={f.variant_label_1} maxLength={20} placeholder="Size" onChange={(e) => setF({ ...f, variant_label_1: e.target.value })} />
+        </label>
+        <label className="block">
+          <span className="label">Second variation name</span>
+          <input className="input" disabled={!admin} value={f.variant_label_2} maxLength={20} placeholder="Colour" onChange={(e) => setF({ ...f, variant_label_2: e.target.value })} />
+        </label>
+        <div>
+          <span className="label">Expiry dates</span>
+          <div className="flex h-[42px] items-center gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" className="accent-ocean-600" disabled={!admin} checked={f.track_expiry === '1'} onChange={(e) => setF({ ...f, track_expiry: e.target.checked ? '1' : '0' })} />
+              <CalendarClock className="h-4 w-4 text-slate-400" /> Track expiry &amp; batch
+            </label>
+            {f.track_expiry === '1' && (
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-500">warn
+                <input className="input-sm w-14 text-center" disabled={!admin} inputMode="numeric" value={f.expiry_alert_days} onChange={(e) => setF({ ...f, expiry_alert_days: e.target.value.replace(/\D/g, '') })} /> days before
+              </label>
+            )}
+          </div>
+        </div>
+        {admin && <button type="button" className="btn-primary" disabled={busy || !changed} onClick={save}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <Check className="h-4 w-4" />} Save</button>}
+      </div>
+      <p className="mt-2 text-xs text-slate-500">
+        The two variation names are the columns of every product with variations — e.g. Size × Colour for clothes, Size × Shade for cosmetics, Model × Colour for phone accessories. The second one can carry a colour swatch.
+        Products without variations (a single item with one price) need neither.
+      </p>
+      {admin && type && planCount > 0 && !changed && (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-ocean-50 px-3 py-2.5 text-sm dark:bg-ocean-950/40">
+          <Sparkles className="h-4 w-4 text-ocean-600" />
+          <span className="min-w-0 flex-1 text-ocean-900 dark:text-ocean-200">Quick start: add common categories, units, {ps.l1s.toLowerCase()} and {ps.l2s.toLowerCase()} for a {type.label.toLowerCase()} shop ({planCount} items). Optional — nothing is added unless you press the button.</span>
+          <button type="button" className="btn-secondary btn-sm" disabled={adding} onClick={addStarter}>{adding ? <Spinner className="h-4 w-4" /> : <Plus className="h-4 w-4" />} Add starter lists</button>
+        </div>
+      )}
     </div>
   );
 }
