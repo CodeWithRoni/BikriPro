@@ -4,7 +4,7 @@ import { addRange, orderBy, scopeFilter } from '../utils/filters.js';
 import { asyncHandler, requireFields, badRequest, notFound, forbidden, paging, money, today } from '../utils/http.js';
 import { logActivity } from '../utils/activity.js';
 import { nextNumber } from '../utils/numbering.js';
-import { adjustStock } from '../services/stock.service.js';
+import { itemInfo, unitCost, saleOut, saleBack } from '../services/items.service.js';
 import { recordTxn, methodFor } from '../services/accounts.service.js';
 import * as loyalty from '../services/loyalty.service.js';
 import * as settings from '../services/settings.service.js';
@@ -65,7 +65,9 @@ async function createSaleTx(conn, req, b, { exchange = null, online = false } = 
       const lineTotal = money(qty * unitPrice - discount);
       if (lineTotal < 0) throw badRequest(`Discount on ${v.product_name} is larger than its price`);
       const offerDiscount = it.offer_id ? Math.min(money(it.offer_discount || 0), discount) : 0;
-      lines.push({ v, qty, unitPrice, discount, lineTotal, offerId: offerDiscount > 0 ? it.offer_id : null, offerDiscount, label: [v.size, v.color].filter(Boolean).join(' / ') || null });
+      const info = await itemInfo(conn, v.id);
+      v.purchase_price = unitCost(info); // a bundle costs what its parts cost
+      lines.push({ v, info, qty, unitPrice, discount, lineTotal, offerId: offerDiscount > 0 ? it.offer_id : null, offerDiscount, label: [v.size, v.color].filter(Boolean).join(' / ') || null, serials: it.serials });
     }
     // ---- offers: the POS works them out; the server checks it claims no more than the running offers give ----
     let billOfferDiscount = b.bill_offer_id ? Math.min(money(b.bill_offer_discount || 0), money(b.invoice_discount || 0)) : 0;
@@ -179,11 +181,11 @@ async function createSaleTx(conn, req, b, { exchange = null, online = false } = 
     const saleId = r.insertId;
 
     for (const l of lines) {
-      await conn.query(
+      const si = await conn.q(
         `INSERT INTO sale_items (sale_id, variant_id, product_name, variant_label, qty, unit_price, cost_price, discount, line_total, offer_id, offer_discount)
          VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
         [saleId, l.v.id, l.v.product_name, l.label, l.qty, l.unitPrice, l.v.purchase_price, l.discount, l.lineTotal, l.offerId, l.offerDiscount]);
-      await adjustStock(conn, l.v.id, -l.qty);
+      await saleOut(conn, { info: l.info, qty: l.qty, serials: l.serials, saleId, saleItemId: si.insertId });
     }
 
     // Money in: subtract change from the last cash payment
@@ -432,7 +434,7 @@ async function returnTx(conn, req, b, { exchange = false, withDelivery = false }
       const unit = money(lineTotal / qty);
       total += lineTotal;
       cost += qty * Number(it.cost_price);
-      lines.push({ it, qty, unit, lineTotal, restock: r.restock !== false });
+      lines.push({ it, qty, unit, lineTotal, restock: r.restock !== false, serials: r.serials });
     }
     if (!lines.length) throw badRequest('Select at least one item to return');
     total = money(total);
@@ -453,7 +455,7 @@ async function returnTx(conn, req, b, { exchange = false, withDelivery = false }
       await conn.query('INSERT INTO sale_return_items (sale_return_id, sale_item_id, variant_id, qty, unit_price, line_total, restock) VALUES (?,?,?,?,?,?,?)',
         [ins.insertId, l.it.id, l.it.variant_id, l.qty, l.unit, l.lineTotal, l.restock ? 1 : 0]);
       await conn.query('UPDATE sale_items SET returned_qty = returned_qty + ? WHERE id = ?', [l.qty, l.it.id]);
-      if (l.restock && l.it.variant_id) await adjustStock(conn, l.it.variant_id, l.qty, { allowNegative: true });
+      await saleBack(conn, { item: l.it, qty: l.qty, restock: l.restock, serials: l.serials });
     }
     // Non-refunded value settles this invoice's due first
     const settle = exchange ? 0 : Math.min(money(total - refund), Number(sale.due_amount));
@@ -574,10 +576,8 @@ export const cancel = asyncHandler(async (req, res) => {
     if (await conn.one('SELECT 1 FROM customer_collections WHERE sale_id = ? LIMIT 1', [sale.id])) throw badRequest('A due collection was taken on this invoice — use Sales Return instead');
     if (await conn.one('SELECT 1 FROM online_orders WHERE sale_id = ? LIMIT 1', [sale.id])) throw badRequest('This invoice belongs to an online order — return the order instead');
 
-    const items = await conn.q('SELECT variant_id, qty FROM sale_items WHERE sale_id = ?', [sale.id]);
-    for (const it of items) {
-      if (it.variant_id) await adjustStock(conn, it.variant_id, Number(it.qty), { allowNegative: true, branchId: sale.branch_id });
-    }
+    const items = await conn.q('SELECT id, variant_id, qty FROM sale_items WHERE sale_id = ?', [sale.id]);
+    for (const it of items) await saleBack(conn, { item: it, qty: Number(it.qty), branchId: sale.branch_id });
     const pays = await conn.q('SELECT account_id, amount FROM sale_payments WHERE sale_id = ?', [sale.id]);
     for (const p of pays) {
       await recordTxn(conn, { accountId: p.account_id, direction: 'out', amount: Number(p.amount), refType: 'sale_cancel', refId: sale.id,

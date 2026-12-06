@@ -10,11 +10,12 @@ import { query, transaction } from '../config/db.js';
 // Parent tables first so a restore with FK checks on would also work.
 const TABLE_ORDER = [
   'branches', 'users', 'settings', 'number_sequences', 'accounts',
-  'categories', 'brands', 'product_attributes', 'products', 'product_variants', 'price_history', 'offers',
+  'categories', 'brands', 'product_attributes', 'products', 'product_variants', 'bundle_items', 'product_images', 'price_history', 'offers',
   'customers', 'customer_contacts', 'suppliers', 'supplier_contacts',
   'expense_categories',
   'sales', 'sale_items', 'sale_payments', 'held_invoices', 'sale_returns', 'sale_return_items',
   'purchases', 'purchase_items', 'purchase_payments', 'purchase_returns', 'purchase_return_items',
+  'variant_serials', 'stock_batches', 'sale_item_batches',
   'supplier_payments', 'customer_collections', 'ledger_adjustments',
   'expenses', 'account_transactions', 'loyalty_transactions', 'sms_logs', 'activity_logs',
   'cash_sessions', 'stock_counts', 'stock_count_items', 'stock_adjustments',

@@ -10,6 +10,7 @@ import { addRange, orderBy, scopeFilter } from '../utils/filters.js';
 import { logActivity } from '../utils/activity.js';
 import { nextNumber } from '../utils/numbering.js';
 import { adjustStock } from '../services/stock.service.js';
+import { takeBatches } from '../services/items.service.js';
 import { RANK } from '../middleware/auth.js';
 
 const isManager = (req) => (RANK[req.user.role] || 0) >= RANK.manager;
@@ -144,9 +145,11 @@ const REASONS = ['damage', 'lost', 'theft', 'expired', 'found', 'gift', 'other']
 
 /** Apply one stock adjustment inside a transaction. */
 async function addAdjustment(conn, { variantId, qtyChange, reason, note, refType = 'manual', refId = null, userId, adjNo, date, branchId = null }) {
-  const v = await conn.one('SELECT id, purchase_price FROM product_variants WHERE id = ?', [variantId]);
+  const v = await conn.one('SELECT v.id, v.purchase_price, p.kind FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?', [variantId]);
   if (!v) throw badRequest(`Product variant #${variantId} not found`);
+  if (v.kind !== 'standard') throw badRequest('Services and bundles have no stock of their own');
   await adjustStock(conn, variantId, qtyChange, { allowNegative: true, branchId });
+  if (Number(qtyChange) < 0) await takeBatches(conn, variantId, -Number(qtyChange)); // damaged / expired: from the earliest batch
   const cost = Number(v.purchase_price) || 0;
   await conn.query(
     `INSERT INTO stock_adjustments (adj_no, variant_id, qty_change, reason, unit_cost, value, note, ref_type, ref_id, adj_date, user_id, branch_id)
@@ -214,7 +217,7 @@ export const createCount = asyncHandler(async (req, res) => {
     const no = await nextNumber(conn, 'stock_count');
     const r = await conn.q('INSERT INTO stock_counts (count_no, title, note, created_by) VALUES (?,?,?,?)', [no, b.title || null, b.note || null, req.user.id]);
     if (b.category_id || b.brand_id || b.all) {
-      const where = ['p.is_active', 'v.is_active'];
+      const where = ['p.is_active', 'v.is_active', "p.kind = 'standard'"];
       const params = [];
       if (b.category_id) { where.push('p.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)'); params.push(b.category_id, b.category_id); }
       if (b.brand_id) { where.push('p.brand_id = ?'); params.push(b.brand_id); }

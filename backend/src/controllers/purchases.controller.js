@@ -4,12 +4,13 @@ import { asyncHandler, requireFields, badRequest, notFound, paging, money, today
 import { logActivity } from '../utils/activity.js';
 import { nextNumber } from '../utils/numbering.js';
 import { adjustStock } from '../services/stock.service.js';
+import { itemInfo, purchaseIn, takeBatches, cleanSerials } from '../services/items.service.js';
 import { recordTxn } from '../services/accounts.service.js';
 
 /**
  * POST /purchases
  * { supplier_id, supplier_ref?, purchase_date?, discount?, other_cost?, note?,
- *   items: [{ variant_id, qty, unit_cost, retail_price?, wholesale_price? }],
+ *   items: [{ variant_id, qty, unit_cost, retail_price?, wholesale_price?, serials?, batch_no?, expiry_date? }],
  *   payments: [{ account_id, amount }] }
  * Stock goes up, latest cost becomes the variant's purchase price, and an
  * optional new retail/wholesale price can be set straight from the purchase.
@@ -49,10 +50,13 @@ export async function createPurchaseTx(conn, req, b) {
     const id = r.insertId;
 
     for (const l of lines) {
-      await conn.query(
-        'INSERT INTO purchase_items (purchase_id, variant_id, product_name, variant_label, qty, unit_cost, line_total) VALUES (?,?,?,?,?,?,?)',
-        [id, l.v.id, l.v.product_name, [l.v.size, l.v.color].filter(Boolean).join(' / ') || null, l.qty, l.cost, l.lineTotal]);
-      await adjustStock(conn, l.v.id, l.qty, { allowNegative: true });
+      const info = await itemInfo(conn, l.v.id);
+      const exp = /^\d{4}-\d{2}-\d{2}$/.test(String(l.it.expiry_date || '').slice(0, 10)) ? String(l.it.expiry_date).slice(0, 10) : null;
+      const pi = await conn.q(
+        'INSERT INTO purchase_items (purchase_id, variant_id, product_name, variant_label, qty, unit_cost, line_total, batch_no, expiry_date) VALUES (?,?,?,?,?,?,?,?,?)',
+        [id, l.v.id, l.v.product_name, [l.v.size, l.v.color].filter(Boolean).join(' / ') || null, l.qty, l.cost, l.lineTotal, l.it.batch_no ? String(l.it.batch_no).slice(0, 60) : null, exp]);
+      const serials = await purchaseIn(conn, { info, qty: l.qty, purchaseId: id, serials: l.it.serials, batchNo: l.it.batch_no, expiryDate: exp });
+      if (serials.length) await conn.query("UPDATE purchase_items SET serials = string_to_array(?, E'\\n') WHERE id = ?", [serials.join('\n'), pi.insertId]);
 
       const newRetail = l.it.retail_price !== undefined && l.it.retail_price !== '' && l.it.retail_price !== null ? money(l.it.retail_price) : l.v.retail_price;
       const newWholesale = l.it.wholesale_price !== undefined && l.it.wholesale_price !== '' && l.it.wholesale_price !== null ? money(l.it.wholesale_price) : l.v.wholesale_price;
@@ -153,7 +157,7 @@ export const createReturn = asyncHandler(async (req, res) => {
       if (!it) throw badRequest('Item does not belong to this purchase');
       if (qty > Number(it.qty) - Number(it.returned_qty)) throw badRequest(`Cannot return more than purchased for ${it.product_name}`);
       const unit = money(Number(it.unit_cost) * ratio);
-      lines.push({ it, qty, unit, lineTotal: money(unit * qty) });
+      lines.push({ it, qty, unit, lineTotal: money(unit * qty), serials: r.serials });
       total += unit * qty;
     }
     if (!lines.length) throw badRequest('Select at least one item to return');
@@ -170,7 +174,22 @@ export const createReturn = asyncHandler(async (req, res) => {
       await conn.query('INSERT INTO purchase_return_items (purchase_return_id, purchase_item_id, variant_id, qty, unit_cost, line_total) VALUES (?,?,?,?,?,?)',
         [ins.insertId, l.it.id, l.it.variant_id, l.qty, l.unit, l.lineTotal]);
       await conn.query('UPDATE purchase_items SET returned_qty = returned_qty + ? WHERE id = ?', [l.qty, l.it.id]);
-      if (l.it.variant_id) await adjustStock(conn, l.it.variant_id, -l.qty);
+      if (l.it.variant_id) {
+        await adjustStock(conn, l.it.variant_id, -l.qty);
+        await takeBatches(conn, l.it.variant_id, l.qty, { purchaseId: pur.id }); // this purchase's batch first
+        // Serial numbers go back to the supplier: the ones chosen, else this purchase's pieces still in stock
+        const info = await itemInfo(conn, l.it.variant_id);
+        if (info.track_serial) {
+          let list = cleanSerials(l.serials);
+          if (!list.length) list = (await conn.q("SELECT serial FROM variant_serials WHERE variant_id = ? AND purchase_id = ? AND status = 'in_stock' ORDER BY id DESC LIMIT ?", [l.it.variant_id, pur.id, l.qty])).map((x) => x.serial);
+          if (list.length !== l.qty) throw badRequest(`${l.it.product_name}: choose ${l.qty} serial number(s) to send back`);
+          for (const sn of list) {
+            const row = await conn.one("SELECT id FROM variant_serials WHERE serial = ? AND variant_id = ? AND status = 'in_stock'", [sn, l.it.variant_id]);
+            if (!row) throw badRequest(`Serial ${sn} is not in stock`);
+            await conn.query('DELETE FROM variant_serials WHERE id = ?', [row.id]);
+          }
+        }
+      }
     }
     const settle = Math.min(money(total - refund), Number(pur.due_amount));
     const left = (await conn.one('SELECT SUM(qty - returned_qty) AS left_qty FROM purchase_items WHERE purchase_id = ?', [pur.id])).left_qty;

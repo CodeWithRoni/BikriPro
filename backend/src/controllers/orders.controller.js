@@ -162,12 +162,12 @@ export const remove = asyncHandler(async (req, res) => {
  * What to re-order: sales speed over the last `days`, enough stock for `cover` days
  * plus the low-stock alert level, minus stock on hand and stock already on order.
  */
-export const suggestions = asyncHandler(async (req, res) => {
-  const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 7), 365);
-  const cover = Math.min(Math.max(parseInt(req.query.cover, 10) || 30, 1), 180);
-  const where = ['p.is_active', 'v.is_active'];
+async function computeSuggestions(q) {
+  const days = Math.min(Math.max(parseInt(q.days, 10) || 30, 7), 365);
+  const cover = Math.min(Math.max(parseInt(q.cover, 10) || 30, 1), 180);
+  const where = ['p.is_active', 'v.is_active', "p.kind = 'standard'"];
   const params = [days, days];
-  if (req.query.category_id) { where.push('p.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)'); params.push(req.query.category_id, req.query.category_id); }
+  if (q.category_id) { where.push('p.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)'); params.push(q.category_id, q.category_id); }
   const rows = await query(
     `WITH sold AS (
         SELECT si.variant_id, SUM(si.qty - si.returned_qty) AS qty
@@ -179,22 +179,61 @@ export const suggestions = asyncHandler(async (req, res) => {
       last_buy AS (
         SELECT DISTINCT ON (pi.variant_id) pi.variant_id, pu.supplier_id, pi.unit_cost
         FROM purchase_items pi JOIN purchases pu ON pu.id = pi.purchase_id ORDER BY pi.variant_id, pu.id DESC)
-     SELECT v.id AS variant_id, p.name, v.sku, v.size, v.color, v.stock_qty, v.low_stock_alert, v.purchase_price,
+     SELECT v.id AS variant_id, p.name, v.sku, v.size, v.color, v.stock_qty, v.low_stock_alert, v.reorder_qty, v.purchase_price,
             c.name AS category, COALESCE(sold.qty, 0) AS sold, ROUND(COALESCE(sold.qty, 0)::numeric / ?, 2) AS per_day,
-            COALESCE(ordered.qty, 0) AS on_order, lb.supplier_id, sp.name AS supplier_name, COALESCE(lb.unit_cost, v.purchase_price) AS last_cost
+            COALESCE(ordered.qty, 0) AS on_order, COALESCE(p.supplier_id, lb.supplier_id) AS supplier_id, sp.name AS supplier_name, COALESCE(lb.unit_cost, v.purchase_price) AS last_cost
      FROM product_variants v JOIN products p ON p.id = v.product_id LEFT JOIN categories c ON c.id = p.category_id
      LEFT JOIN sold ON sold.variant_id = v.id LEFT JOIN ordered ON ordered.variant_id = v.id
-     LEFT JOIN last_buy lb ON lb.variant_id = v.id LEFT JOIN suppliers sp ON sp.id = lb.supplier_id
+     LEFT JOIN last_buy lb ON lb.variant_id = v.id LEFT JOIN suppliers sp ON sp.id = COALESCE(p.supplier_id, lb.supplier_id)
      WHERE ${where.join(' AND ')}`, params);
   const out = [];
   for (const r of rows) {
     const perDay = Number(r.per_day);
-    const need = Math.ceil(perDay * cover + Number(r.low_stock_alert) - Number(r.stock_qty) - Number(r.on_order));
+    let need = Math.ceil(perDay * cover + Number(r.low_stock_alert) - Number(r.stock_qty) - Number(r.on_order));
     const low = Number(r.stock_qty) <= Number(r.low_stock_alert);
+    // The shop's own "re-order this many" wins when stock is low and nothing is on order yet
+    if (low && Number(r.on_order) === 0 && Number(r.reorder_qty) > 0) need = Math.max(need, Number(r.reorder_qty));
     if (need <= 0 && !(low && Number(r.on_order) === 0 && perDay === 0 && Number(r.stock_qty) <= 0)) continue;
-    if (req.query.supplier_id && String(r.supplier_id) !== String(req.query.supplier_id)) continue;
-    out.push({ ...r, days_left: perDay > 0 ? Math.floor(Number(r.stock_qty) / perDay) : null, suggested_qty: Math.max(need, 1) });
+    if (q.supplier_id && String(r.supplier_id) !== String(q.supplier_id)) continue;
+    out.push({ ...r, low, days_left: perDay > 0 ? Math.floor(Number(r.stock_qty) / perDay) : null, suggested_qty: Math.max(need, 1) });
   }
-  out.sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999) || b.per_day - a.per_day);
-  res.json({ days, cover, data: out });
+  out.sort((a, b) => (a.days_left ?? 9999) - (b.days_left ?? 9999) || b.per_day - a.per_day || a.variant_id - b.variant_id);
+  return { days, cover, data: out };
+}
+
+export const suggestions = asyncHandler(async (req, res) => {
+  res.json(await computeSuggestions(req.query));
+});
+
+/**
+ * POST /purchase-orders/auto-draft { days?, cover?, only_low? (default true) }
+ * One draft order per supplier with what is low on stock (products without a known supplier are listed back).
+ */
+export const autoDraft = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const { data } = await computeSuggestions(b);
+  const rows = data.filter((r) => (b.only_low === false ? true : r.low));
+  const bySupplier = new Map();
+  const noSupplier = [];
+  for (const r of rows) {
+    if (!r.supplier_id) { noSupplier.push({ variant_id: r.variant_id, name: r.name, size: r.size, color: r.color }); continue; }
+    if (!bySupplier.has(r.supplier_id)) bySupplier.set(r.supplier_id, []);
+    bySupplier.get(r.supplier_id).push(r);
+  }
+  const created = await transaction(async (conn) => {
+    const out = [];
+    for (const [supplierId, items] of bySupplier) {
+      const no = await nextNumber(conn, 'purchase_order');
+      const total = money(items.reduce((t, i) => t + i.suggested_qty * Number(i.last_cost || 0), 0));
+      const po = await conn.q('INSERT INTO purchase_orders (po_no, supplier_id, status, order_date, note, total, created_by) VALUES (?,?,?,bp_today(),?,?,?)',
+        [no, supplierId, 'draft', 'Auto: low stock', total, req.user.id]);
+      for (const i of items) {
+        await conn.query('INSERT INTO purchase_order_items (po_id, variant_id, qty, unit_cost) VALUES (?,?,?,?)', [po.insertId, i.variant_id, i.suggested_qty, money(i.last_cost)]);
+      }
+      out.push({ id: po.insertId, po_no: no, supplier_id: supplierId, supplier_name: items[0].supplier_name, items: items.length, total });
+    }
+    return out;
+  });
+  if (created.length) await logActivity(req, 'purchase_orders', 'auto_draft', null, { orders: created.length });
+  res.status(created.length ? 201 : 200).json({ created, no_supplier: noSupplier });
 });

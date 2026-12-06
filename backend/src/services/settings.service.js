@@ -46,6 +46,12 @@ const DEFAULTS = {
   track_expiry: '0', // expiry date + batch per variant (cosmetics, food, medicine)
   expiry_alert_days: '30',
   business_type: '',
+  product_fields: '',        // extra fields on every product, comma separated: "Fabric, Origin, Model no"
+  // Weighing-scale labels: <prefix><item code 5 digits><weight in grams or price 5 digits><check digit>
+  scale_barcode: '0',
+  scale_prefix: '2',
+  scale_mode: 'weight',      // weight | price
+  scale_price_decimals: '0', // price on the label in paisa → 2
   // SMS gateway of this shop (Shop Setup → SMS gateway; the API key is a secret)
   sms_enabled: '0',          // main switch: off = no SMS at all
   sms_sender_id: '',

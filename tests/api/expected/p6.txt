@@ -1,0 +1,80 @@
+== service: sells without stock
+stock kept at 0.00
+service stock shown: None
+sale 450 None
+service stock after sale 0.00
+Alteration is a service — buy the products it is made of instead
+== bundle: takes the parts' stock
+Add the products this bundle is made of
+parts [('Soap Bar', 2), ('Face Wash', 1)]
+bundle stock (min of parts): 5
+soap 6.00 face wash 3.00 cost 230.00
+return 300
+after return soap 8.00 face wash 4.00
+too many: Not enough stock for Soap Bar (SOAP-00007). Available here: 8
+== serial numbers + warranty
+opening stock from serials 2.00
+Serial IMEI001 is already in stock
+Phone X: enter 2 serial numbers (got 1)
+purchase PUR-000003
+stock 4.00
+scan serial Phone X {'kind': 'serial', 'serial': 'IMEI003', 'status': 'in_stock', 'warranty_until': None}
+Phone X: scan 1 serial number (got 0)
+Serial NOPE is not in stock for Phone X
+{IMEI001,IMEI003}
+Serial IMEI001 was already sold
+warranty sold True True
+in stock ['IMEI002', 'IMEI004']
+Serial IMEI002 was not sold on this invoice line
+return 12000
+in stock ['IMEI002', 'IMEI003', 'IMEI004']
+Serial numbers are in stock for this product — sell or remove them before turning serials off
+Products with serial numbers cannot go in a bundle
+== batches: earliest expiry sells first
+purchase PUR-000004
+B-LATE||3.00
+B-SOON||4.00
+B-SOON||7.00
+B-SOON|4.00
+B-LATE|1.00
+B-LATE||2.00
+cancel cancelled
+B-LATE|3.00
+B-SOON|4.00
+B-SOON|7.00
+adjust True
+B-LATE|3.00
+B-SOON|2.00
+== pack + scale barcodes
+scan pack Egg {'kind': 'pack', 'qty': 30, 'price': 390}
+No product with this barcode/SKU
+scale weight Rice Miniket {'kind': 'scale', 'qty': 1.25}
+scale price Rice Miniket {'kind': 'scale', 'qty': 2, 'price': 150}
+weighed sale 93.75
+rice left 49.25
+== similar names + copy
+['Night Cream']
+0
+copy 16 Night Cream (copy)
+Night Cream (copy) 350 0 True None
+== import
+False 3 [(3, 'retail price "abc" is not a number'), (3, 'SKU LIP-R is also on row 2'), (4, 'Name is empty'), (5, 'Expiry "31/12/2027" — write it as YYYY-MM-DD'), (6, 'BARCODE EGG1 is already used by another product')] [6]
+True 2 3
+[('Pink', 1450, 4, 'Makeup', 'Glow'), ('Red', 450, 6, 'Makeup', 'Glow')]
+1
+K1|2.00
+== supplier, reorder, branches
+Product updated
+suggest Kinds Supplier 24 True
+no service/bundle: []
+drafts [('Kinds Supplier', 2)] no supplier: True
+draft orders 1
+branches 2 stock rows 1
+batches [('B-SOON', 2), ('B-LATE', 3)] purchases [('Kinds Supplier', 4)]
+serials [(3, 1)]
+== custom fields
+{'Fabric': 'Silk', 'Origin': 'Rajshahi'}
+search custom: ['Silk Saree']
+== purchase return of serial / batch
+purchase return True None
+in stock ['IMEI002', 'IMEI003']

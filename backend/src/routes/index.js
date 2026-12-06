@@ -62,11 +62,20 @@ r.get('/products', products.list);
 r.get('/products/facets', products.facets);
 r.get('/products/pos-grid', products.posGrid);
 r.get('/products/lookup/:code', products.lookup);
+r.get('/products/similar', products.similar);
+r.get('/products/serial/:serial', products.serialInfo);
+r.get('/products/variants/:vid/serials', products.serials);
+r.post('/products/import', M, products.importRows);
 r.post('/products/image-preview', M, imageUpload.single('image'), products.imagePreview);
 r.get('/products/:id', products.get);
 r.post('/products', M, imageUpload.single('image'), products.create);
 r.put('/products/:id', M, imageUpload.single('image'), products.update);
 r.patch('/products/:id/favorite', products.toggleFavorite);
+r.get('/products/:id/insights', products.insights);
+r.post('/products/:id/duplicate', M, products.duplicate);
+r.post('/products/:id/images', M, imageUpload.single('image'), products.addImage);
+r.put('/products/:id/images', M, products.arrangeImages);
+r.delete('/products/:id/images/:imageId', M, products.removeImage);
 r.delete('/products/:id', M, products.remove);
 
 // ---------- Customers & Suppliers ----------
@@ -134,6 +143,7 @@ r.post('/purchases', M, purchases.create);
 
 // ---------- Purchase orders ----------
 r.get('/purchase-orders/suggestions', M, orders.suggestions);
+r.post('/purchase-orders/auto-draft', M, orders.autoDraft);
 r.get('/purchase-orders', M, orders.list);
 r.post('/purchase-orders', M, orders.create);
 r.get('/purchase-orders/:id', M, orders.get);
