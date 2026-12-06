@@ -604,7 +604,7 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
                   <div>
                     <span className="label flex items-center gap-1"><Truck className="h-3.5 w-3.5" /> Usual supplier</span>
                     <PartyPicker type="supplier" value={f.supplier} onChange={(s) => setF({ ...f, supplier: s })} placeholder="Who supplies it (for re-order)" />
-                    <p className="mt-1 text-[11px] text-slate-400">Low stock → a Purchase Order draft for this supplier (Purchase Orders → Auto draft).</p>
+                    <p className="mt-1 text-[11px] text-slate-400">Low stock → a draft purchase order for this supplier (Purchase → Re-order suggestions → Make draft orders).</p>
                   </div>
                   <label><span className="label">Description</span><textarea rows={2} className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
                 </div>
