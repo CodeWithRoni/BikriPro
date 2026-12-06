@@ -191,7 +191,7 @@ export default function Select({
       >
         {Icon && <Icon className="h-4 w-4 shrink-0 text-slate-400" />}
         {current?.color && <span className="h-3 w-3 shrink-0 rounded-full border border-black/10" style={{ background: current.color }} />}
-        <span className={cls('min-w-0 flex-1 truncate', isBlank && 'text-slate-500 dark:text-slate-400')}>{current ? current.label : (placeholder || '—')}</span>
+        <span className={cls('min-w-0 flex-1 truncate', isBlank && 'text-slate-500 dark:text-slate-400')}>{isBlank && placeholder ? placeholder : current ? current.label : 'Choose…'}</span>
         <ChevronDown className={cls('pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-transform duration-200', open && 'rotate-180 text-ocean-500')} />
       </button>
 

@@ -3,6 +3,7 @@ import { Plus, Search, Pencil, BookOpen, Trash2, Gift, Download, Printer, Slider
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
+import useJump from '../hooks/useJump';
 import PartyForm from './PartyForm';
 import { PageHeader, Pagination, Empty, Modal, Field, DateRange, useDebounced, PageLoader, Badge } from './ui';
 import FilterBar, { useFilters, toParams, Sum } from './FilterBar';
@@ -33,6 +34,10 @@ export default function PartiesPage({ type, icon, title, subtitle }) {
   const { data, loading, reload } = useApi(path, { q: dq || undefined, page, sort, ...toParams(df, { balance_range: 'balance' }) });
   const [form, setForm] = useState({ open: false, id: null });
   const [ledgerOf, setLedgerOf] = useState(null);
+  useJump(['q', 'ledger'], ({ q: jq, ledger }) => {
+    if (jq) { setQ(jq); setPage(1); }
+    if (ledger) api.get(`${path}/${ledger}`).then((r) => setLedgerOf(r.data)).catch(() => {});
+  });
 
   const remove = async (p) => {
     if (!(await confirmDialog({ title: `Delete ${p.name}?`, message: 'Their old invoices and payments stay in the reports.', danger: true }))) return;

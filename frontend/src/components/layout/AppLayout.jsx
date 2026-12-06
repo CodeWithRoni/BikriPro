@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Menu, Sun, Moon, Bell, LogOut, KeyRound, ChevronDown, Cake, Store, AlertTriangle, AlertOctagon, Info, Sparkles } from 'lucide-react';
+import { Menu, Sun, Moon, Bell, Search, LogOut, KeyRound, ChevronDown, Cake, Store, AlertTriangle, AlertOctagon, Info, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Sidebar from './Sidebar';
+import CommandPalette, { openSearch, SEARCH_KEY } from './CommandPalette';
 import { NAV, isActivePath } from './nav';
 import { SubscriptionBanner } from '../Subscription';
 import api, { getBranch, setBranch } from '../../api/client';
@@ -103,6 +104,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-full">
       <Sidebar />
+      <CommandPalette />
       <div className={cls('flex min-h-screen flex-col transition-all duration-300 ease-in-out', collapsed || isPos ? 'lg:pl-[4.75rem]' : 'lg:pl-64')}>
         {/* Top bar */}
         {isPos ? (
@@ -121,6 +123,7 @@ export default function AppLayout() {
             ) : branchName && <span className={cls(POS_PILL, 'hidden md:inline-flex')}><Store className="h-[15px] w-[15px]" /> {branchName}</span>}
             <div id="pos-toolbar" className="flex min-w-0 flex-1 items-center gap-2.5" />
             <div className="flex shrink-0 items-center gap-2.5" ref={menuRef}>
+              <button type="button" onClick={openSearch} className={POS_BTN} aria-label="Search" title={`Search (${SEARCH_KEY})`}><Search className="h-[15px] w-[15px]" /></button>
               <button type="button" onClick={() => dispatch(toggleTheme())} className={cls(POS_BTN, 'hidden sm:inline-flex')} aria-label="Toggle theme" title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
                 {theme === 'dark' ? <Sun className="h-[15px] w-[15px]" /> : <Moon className="h-[15px] w-[15px]" />}
               </button>
@@ -146,7 +149,11 @@ export default function AppLayout() {
             <Menu className="h-5 w-5" />
           </button>
           <h2 className="truncate text-base font-bold text-slate-800 dark:text-white">{current?.label || 'BikriPro'}</h2>
+          <button type="button" onClick={openSearch} className="ml-2 hidden h-10 min-w-0 max-w-xs flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-400 transition hover:border-ocean-300 dark:border-slate-700 dark:bg-slate-800/60 md:flex" aria-label="Search">
+            <Search className="h-4 w-4 shrink-0" /><span className="flex-1 truncate text-left">Search…</span><kbd className="rounded-md border border-slate-200 bg-white px-1.5 text-[11px] font-semibold dark:border-slate-600 dark:bg-slate-900">{SEARCH_KEY}</kbd>
+          </button>
           <div className="ml-auto flex items-center gap-1.5" ref={menuRef}>
+            <button type="button" onClick={openSearch} className="rounded-xl p-2.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden" aria-label="Search"><Search className="h-5 w-5" /></button>
             {multiBranch && (user?.role === 'admin' ? (
               <Select className="input h-10 w-40 py-1.5 text-sm sm:w-48" aria-label="Branch" value={branchValue} onChange={(e) => switchBranch(e.target.value)}>
                 {branches.data.filter((b) => b.is_active).map((b) => <option key={b.id} value={String(b.id)} data-icon={Store}>{b.name}</option>)}

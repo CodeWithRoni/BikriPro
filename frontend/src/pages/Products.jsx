@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import api, { fileUrl } from '../api/client';
 import useApi from '../hooks/useApi';
 import useCatalog from '../hooks/useCatalog';
+import useJump from '../hooks/useJump';
 import ProductForm from '../components/ProductForm';
 import { PageHeader, Pagination, Empty, useDebounced, PageLoader } from '../components/ui';
 import { tk, num, cls } from '../utils/format';
@@ -32,6 +33,7 @@ export default function Products() {
   const c = useCatalog();
   const facets = useApi('/products/facets');
   const [form, setForm] = useState({ open: false, id: null });
+  useJump(['q', 'edit'], ({ q: jq, edit }) => { if (jq) { setQ(jq); setPage(1); } if (edit) setForm({ open: true, id: Number(edit) }); });
 
   const params = {
     q: dq || undefined, page, sort,
@@ -105,9 +107,9 @@ export default function Products() {
 
         <div className={cls('space-y-3 border-t border-slate-100 bg-slate-50/60 p-3 dark:border-slate-800 dark:bg-slate-900/40', !panelOpen && 'hidden lg:block')}>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-            <FilterSelect label="Category" value={f.category_id} onChange={(v) => set({ category_id: v, subcategory_id: '' })} options={c.main} placeholder="All categories" />
-            <FilterSelect label="Sub category" value={f.subcategory_id} onChange={(v) => set({ subcategory_id: v })} options={subs} placeholder={f.category_id ? (subs.length ? 'All sub categories' : 'No sub categories') : 'Pick a category first'} disabled={!subs.length} />
-            <FilterSelect label="Brand" value={f.brand_id} onChange={(v) => set({ brand_id: v })} options={c.brands} placeholder="All brands" />
+            <FilterSelect label="Category" value={f.category_id} onChange={(v) => set({ category_id: v, subcategory_id: '' })} options={c.main} placeholder="All category" />
+            <FilterSelect label="Sub category" value={f.subcategory_id} onChange={(v) => set({ subcategory_id: v })} options={subs} placeholder={f.category_id ? (subs.length ? 'All sub category' : 'No sub category') : 'Pick a category first'} disabled={!subs.length} />
+            <FilterSelect label="Brand" value={f.brand_id} onChange={(v) => set({ brand_id: v })} options={c.brands} placeholder="All brand" />
             <FilterSelect label="Unit" value={f.unit} onChange={(v) => set({ unit: v })} options={c.units.map((u) => ({ id: u.value || u.name, name: `${u.name}${u.value ? ` (${u.value})` : ''}` }))} placeholder="All units" />
             <div>
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Retail price (৳)</p>

@@ -118,7 +118,7 @@ export default function BarcodeLabels() {
           <div className="card space-y-3 p-4">
             <Field label="Load from recent purchase (last 10)">
               <Select className="input" value={purchaseId} onChange={(e) => loadPurchase(e.target.value)}>
-                <option value="">— select purchase invoice —</option>
+                <option value="">Select purchase invoice</option>
                 {recent.data?.map((p) => <option key={p.id} value={p.id}>{p.invoice_no} · {p.supplier_name || '—'} · {fmtDate(p.purchase_date)} · {num(p.total_qty)} pcs</option>)}
               </Select>
             </Field>

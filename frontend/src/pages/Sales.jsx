@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Receipt as ReceiptIcon, Search, Printer, Eye, Download, XCircle } from 'lucide-react';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
+import useJump from '../hooks/useJump';
 import { PageHeader, Pagination, Modal, Empty, Badge, useDebounced, PageLoader } from '../components/ui';
 import FilterBar, { useFilters, toParams, Sum, METHODS } from '../components/FilterBar';
 import { Receipt, printNode } from '../components/receipt/Receipt';
@@ -27,6 +28,7 @@ export default function Sales() {
   const canCancel = (s) => s && s.status === 'completed' && !s.exchange_return_id && String(s.sale_date).slice(0, 10) === todayStr();
 
   const open = async (id) => setView((await api.get(`/sales/${id}`)).data);
+  useJump(['q', 'open'], ({ q: jq, open: id }) => { if (jq) { setQ(jq); setFrom(''); setTo(''); setPage(1); } if (id) open(id).catch(() => {}); });
   const statusTone = { completed: 'green', returned: 'rose', partial_return: 'amber', cancelled: 'slate' };
 
   return (

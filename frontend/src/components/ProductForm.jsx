@@ -174,9 +174,9 @@ export default function ProductForm({ open, onClose, onSaved, editId = null }) {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <PickWithAdd label="Category" value={f.main_id} onChange={(v) => setF({ ...f, main_id: v, sub_id: '' })} options={c.main} onAdd={() => quickCreate('main')} />
-            <PickWithAdd label="Sub category" value={f.sub_id} onChange={(v) => setF({ ...f, sub_id: v })} options={subs} onAdd={() => quickCreate('sub')} disabled={!f.main_id} placeholder={f.main_id ? (subs.length ? '—' : 'None yet') : 'Pick category'} />
-            <PickWithAdd label="Brand" value={f.brand_id} onChange={(v) => setF({ ...f, brand_id: v })} options={c.brands} onAdd={() => quickCreate('brand')} />
+            <PickWithAdd label="Category" value={f.main_id} onChange={(v) => setF({ ...f, main_id: v, sub_id: '' })} options={c.main} onAdd={() => quickCreate('main')} placeholder="Select category" none="No category" />
+            <PickWithAdd label="Sub category" value={f.sub_id} onChange={(v) => setF({ ...f, sub_id: v })} options={subs} onAdd={() => quickCreate('sub')} disabled={!f.main_id} placeholder={f.main_id ? 'Select sub category' : 'Pick a category first'} none="No sub category" />
+            <PickWithAdd label="Brand" value={f.brand_id} onChange={(v) => setF({ ...f, brand_id: v })} options={c.brands} onAdd={() => quickCreate('brand')} placeholder="No brand" none="No brand" />
             <div>
               <span className="label">Unit</span>
               <Select className="input" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })}>
@@ -275,14 +275,16 @@ function Cell({ label, children }) {
   );
 }
 
-function PickWithAdd({ label, value, onChange, options, onAdd, disabled, placeholder = '—' }) {
+function PickWithAdd({ label, value, onChange, options, onAdd, disabled, placeholder, none }) {
+  const word = label.toLowerCase();
   return (
     <div className="min-w-0">
       <span className="label">{label}</span>
       <div className="flex gap-1.5">
-        <Select className="input min-w-0" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-          <option value="">{placeholder}</option>
+        <Select className="input min-w-0" value={value} disabled={disabled} placeholder={placeholder} onChange={(e) => onChange(e.target.value)}>
+          <option value="">{none}</option>
           {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          {!options.length && <option value="__none" disabled>{`No ${word === 'sub category' ? 'sub categories' : word === 'category' ? 'categories' : `${word}s`} yet — tap + to add`}</option>}
         </Select>
         <button type="button" className="btn-secondary shrink-0 px-2.5" onClick={onAdd} disabled={disabled} aria-label={`New ${label.toLowerCase()}`}><Plus className="h-4 w-4" /></button>
       </div>

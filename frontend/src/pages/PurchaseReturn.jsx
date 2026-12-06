@@ -42,7 +42,7 @@ export default function PurchaseReturn() {
       <div className="card mb-4 p-3">
         <Field label="Select purchase invoice">
           <Select className="input" value={pur?.id || ''} onChange={(e) => load(e.target.value)}>
-            <option value="">— choose —</option>
+            <option value="">Select purchase invoice</option>
             {recent.data?.data.map((p) => <option key={p.id} value={p.id}>{p.invoice_no} · {p.supplier_name} · {fmtDate(p.purchase_date)} · {tk(p.grand_total)}</option>)}
           </Select>
         </Field>

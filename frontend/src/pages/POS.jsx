@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Pause, UserPlus, Printer, X, Repeat2, Coins, Undo2, History, Wallet, Maximize, Minimize, ArrowLeftRight,
   CalendarDays, FileText, BookOpen, Layers, Banknote, ShoppingCart, Pencil, UserRound, ChevronUp, Tag, MonitorSmartphone,
@@ -200,6 +200,15 @@ export default function POS() {
     rawDispatch({ type: 'add', product: p, qty });
     setSelected(p.variant_id);
   };
+  // Product picked in the Ctrl+K search (cashiers): add it to the cart
+  const location = useLocation();
+  const goTo = useNavigate();
+  useEffect(() => {
+    const p = location.state?.addProduct;
+    if (!p) return;
+    goTo('.', { replace: true, state: null });
+    api.get(`/products/lookup/${encodeURIComponent(p.sku || p.barcode)}`).then((r) => add(r.data)).catch(() => add(p));
+  }, [location.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const reset = () => {
     const sp = cart.salesperson; const mode = cart.priceMode;
     dispatch({ type: 'clear' });
