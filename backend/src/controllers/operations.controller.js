@@ -218,7 +218,7 @@ export const createCount = asyncHandler(async (req, res) => {
       const params = [];
       if (b.category_id) { where.push('p.category_id IN (SELECT id FROM categories WHERE id = ? OR parent_id = ?)'); params.push(b.category_id, b.category_id); }
       if (b.brand_id) { where.push('p.brand_id = ?'); params.push(b.brand_id); }
-      await conn.query(`INSERT INTO stock_count_items (count_id, variant_id) SELECT ?, v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE ${where.join(' AND ')}`,
+      await conn.query(`INSERT INTO stock_count_items (count_id, variant_id) SELECT ?, v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE ${where.join(' AND ')} ORDER BY p.name DESC, v.id DESC`, // listed newest-first: so the sheet reads A→Z
         [r.insertId, ...params]);
     }
     return r.insertId;

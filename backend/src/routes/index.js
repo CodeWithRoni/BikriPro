@@ -237,6 +237,7 @@ r.put('/settings', A, settings.updateSettings);
 r.post('/settings/logo', A, imageUpload.single('logo'), settings.uploadLogo);
 r.post('/settings/pin', A, settings.setPin);
 r.get('/settings/backup/export', A, settings.exportDb);
+r.get('/settings/sms/balance', A, settings.smsBalanceInfo);
 r.get('/settings/drive', A, settings.driveStatus);
 r.put('/settings/drive', A, settings.driveUpdate);
 r.post('/settings/drive/connect', A, settings.driveConnect);

@@ -1,4 +1,6 @@
 == setup
+accounts ['Cash Drawer', 'Nagad', 'bKash', 'Bank Account', 'Card (POS Machine)']
+customers []
 == shift
 SHF-000001 2000
 {"message":"You already have an open shift. Close it first."}
@@ -39,8 +41,8 @@ profit {'net_sales': 3700, 'cogs': 2300, 'gross_profit': 1400, 'expenses': 150, 
 
 public INV-000003 BikriPro Fashion {'name': 'Karim', 'is_walk_in': False, 'loyalty_points': 21} False
 bad 
-{"status":"sent","ref":"log-only"}
+{"message":"No SMS gateway set (Shop Setup → SMS)"}
 due sale 1400
-{"sent":1,"total":1}
-{"sent":0,"total":0}
+{"sent":0,"total":1}
+{"sent":0,"total":1}
 {"message":"Invalid cron secret"}

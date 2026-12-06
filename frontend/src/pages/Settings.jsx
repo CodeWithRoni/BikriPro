@@ -19,6 +19,7 @@ export default function Settings() {
   const dispatch = useDispatch();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get('tab') || 'shop');
+  useEffect(() => { const t = params.get('tab'); if (t) setTab(t); }, [params]);
   const { data, reload } = useApi('/settings');
   const [s, setS] = useState({});
   useEffect(() => { if (data) setS(data); }, [data]);
@@ -51,7 +52,7 @@ export default function Settings() {
           </div>
         </Section>
       )}
-      {tab === 'sms' && <Sms s={s} bind={bind} toggle={toggle} save={save} />}
+      {tab === 'sms' && <Sms s={s} setS={setS} bind={bind} toggle={toggle} save={save} reload={reload} />}
       {tab === 'owner' && (
         <Section icon={Crown} title="Owner alerts on your mobile" onSave={() => save(['owner_phone', 'owner_daily_sms', 'big_sale_amount', 'big_sale_sms', 'online_default_delivery'])}>
           <Field label="Owner mobile number" hint="Summary and alert SMS go here"><input className="input" inputMode="tel" placeholder="01XXXXXXXXX" {...bind('owner_phone')} /></Field>
@@ -150,28 +151,131 @@ function ShopInfo({ s, bind, toggle, save, onLogo }) {
   );
 }
 
-function Sms({ s, bind, toggle, save }) {
-  const [phone, setPhone] = useState('');
-  const test = async () => { try { const { data } = await api.post('/settings/sms/test', { phone }); toast[data.status === 'sent' ? 'success' : 'error'](`SMS ${data.status}${data.error ? `: ${data.error}` : ''}`); } catch (e) { toast.error(e.message); } };
+function Sms({ s, setS, bind, toggle, save, reload }) {
   const birthdays = async () => { try { const { data } = await api.post('/settings/sms/birthdays'); toast.success(`Birthday wishes sent: ${data.sent ?? 0}`); } catch (e) { toast.error(e.message); } };
   return (
+    <div className="space-y-4">
+    <SmsGateway s={s} setS={setS} reload={reload} />
     <Section icon={MessageSquare} title="SMS notifications"
       onSave={() => save(['sms_on_sale', 'sms_birthday', 'sms_sale_template', 'sms_birthday_template', 'sms_due_reminder', 'sms_due_repeat_days', 'sms_due_template', 'sms_receipt_template'])}
       extra={<button type="button" className="btn-secondary" onClick={birthdays}><Cake className="h-4 w-4" /> Send today's birthday wishes now</button>}>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-ocean-600" {...toggle('sms_on_sale')} /> SMS customer after every purchase</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-ocean-600" {...toggle('sms_birthday')} /> Automatic birthday wishes (daily)</label>
-      <Field label="Purchase SMS template" className="sm:col-span-2" hint="Placeholders: {name} {shop} {invoice} {total} {paid} {due} {points}"><textarea rows={3} className="input" {...bind('sms_sale_template')} /></Field>
+      <Field label="Purchase SMS template" className="sm:col-span-2" hint="Placeholders: {name} {shop} {invoice} {total} {paid} {due} {points} {link} — {link} is the customer's receipt page on your shop's address"><textarea rows={3} className="input" {...bind('sms_sale_template')} /></Field>
       <Field label="Birthday SMS template" className="sm:col-span-2" hint="Placeholders: {name} {shop}"><textarea rows={2} className="input" {...bind('sms_birthday_template')} /></Field>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-ocean-600" {...toggle('sms_due_reminder')} /> Automatic due reminder on the next payment date</label>
       <Field label="Repeat for overdue dues every" hint="0 = remind only on the date">
         <Select className="input" {...bind('sms_due_repeat_days')}><option value="0">Don't repeat</option><option value="1">1 day</option><option value="2">2 days</option><option value="3">3 days</option><option value="7">7 days</option></Select>
       </Field>
-      <Field label="Due reminder template" className="sm:col-span-2" hint="Placeholders: {name} {shop} {due} {date}"><textarea rows={2} className="input" {...bind('sms_due_template')} /></Field>
+      <Field label="Due reminder template" className="sm:col-span-2" hint="Placeholders: {name} {shop} {due} {date} {link} — {link} opens the due invoice"><textarea rows={2} className="input" {...bind('sms_due_template')} /></Field>
       <Field label="Receipt link SMS template" className="sm:col-span-2" hint="Placeholders: {name} {shop} {invoice} {total} {link}"><textarea rows={2} className="input" {...bind('sms_receipt_template')} /></Field>
-      <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300 sm:col-span-2">
-        SMS gateway (BulkSMSBD, SSL Wireless, Alpha SMS…) is configured on the server in <code>backend/.env</code> (SMS_PROVIDER, SMS_API_URL, SMS_API_KEY, SMS_SENDER_ID). Until then messages are only logged — see Report Hub → SMS log.
-      </div>
-      <Field label="Send a test SMS"><div className="flex gap-2"><input className="input" placeholder="01XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} /><button type="button" className="btn-secondary" onClick={test}><Send className="h-4 w-4" /></button></div></Field>
+    </Section>
+    </div>
+  );
+}
+
+const GATEWAYS = [
+  ['', 'No gateway — SMS are not sent'],
+  ['mram', 'MRAM (sms.mram.com.bd)'],
+  ['onecodesoft', 'OneCodeSoft (Bulk SMS API v3)'],
+  ['custom', 'Other gateway — set it up yourself'],
+];
+
+/** Shop Setup → SMS: this shop's own SMS gateway account (MRAM, OneCodeSoft or any other). */
+function SmsGateway({ s, setS, reload }) {
+  const [key, setKey] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState('');
+  const [bal, setBal] = useState(null);
+  const [reply, setReply] = useState(null);
+  const g = s.sms_gateway || '';
+  const bind = (k) => ({ value: s[k] ?? '', onChange: (e) => setS({ ...s, [k]: e.target.value }) });
+  const KEYS = ['sms_gateway', 'sms_sender_id', 'sms_ocs_base', 'sms_method', 'sms_url', 'sms_body', 'sms_body_type', 'sms_headers', 'sms_number_format'];
+  const saveGateway = async () => {
+    setBusy('save');
+    try {
+      const body = Object.fromEntries(KEYS.map((k) => [k, s[k] ?? '']));
+      if (key.trim()) body.sms_api_key = key.trim();
+      await api.put('/settings', body);
+      setKey('');
+      reload();
+      toast.success('SMS gateway saved');
+    } catch (e) { toast.error(e.message); } finally { setBusy(''); }
+  };
+  const test = async () => {
+    setBusy('test'); setReply(null);
+    try {
+      const { data } = await api.post('/settings/sms/test', { phone });
+      setReply(data);
+      toast[data.status === 'sent' ? 'success' : 'error'](data.status === 'sent' ? 'Test SMS sent' : `Not sent: ${data.error || data.status}`);
+    } catch (e) { toast.error(e.message); } finally { setBusy(''); }
+  };
+  const checkBalance = async () => { setBusy('bal'); try { setBal((await api.get('/settings/sms/balance')).data); } catch (e) { toast.error(e.message); } finally { setBusy(''); } };
+  const keyHint = s.sms_api_key_hint;
+
+  return (
+    <Section icon={Send} title="SMS gateway" onSave={saveGateway}>
+      <p className="text-sm text-slate-500 sm:col-span-2">SMS go out through <b>your own</b> SMS account — the cost is on that account. Buy SMS from a Bangladeshi SMS company (e.g. MRAM, OneCodeSoft), then put its API key and your approved Sender ID here.</p>
+      <Field label="Gateway">
+        <Select className="input" value={g} onChange={(e) => setS({ ...s, sms_gateway: e.target.value })}>
+          {GATEWAYS.map(([v, l]) => <option key={v || 'none'} value={v}>{l}</option>)}
+        </Select>
+      </Field>
+      {g && (
+        <Field label="API key" hint={keyHint ? `Saved: ${keyHint} — type a new one only to change it` : 'From your SMS panel (API / developer page)'}>
+          <input className="input font-mono" type="password" autoComplete="new-password" placeholder={keyHint || 'Paste the API key'} value={key} onChange={(e) => setKey(e.target.value)} />
+        </Field>
+      )}
+      {g && <Field label="Sender ID" hint="The name or number customers see (approved by the gateway). Empty = the gateway's default."><input className="input" maxLength={20} placeholder="e.g. MyShop" {...bind('sms_sender_id')} /></Field>}
+      {g === 'onecodesoft' && <Field label="Base URL" hint="Shown in the OneCodeSoft dashboard › API, e.g. https://…/api"><input className="input font-mono text-xs" placeholder="https://" {...bind('sms_ocs_base')} /></Field>}
+      {g === 'custom' && (
+        <>
+          <Field label="Method">
+            <Select className="input" value={(s.sms_method || 'GET').toUpperCase()} onChange={(e) => setS({ ...s, sms_method: e.target.value })}>
+              <option value="GET">GET — everything in the address</option>
+              <option value="POST">POST — address + body</option>
+            </Select>
+          </Field>
+          <Field label="Number format">
+            <Select className="input" {...bind('sms_number_format')}>
+              <option value="intl">8801XXXXXXXXX</option>
+              <option value="local">01XXXXXXXXX</option>
+            </Select>
+          </Field>
+          <Field label="API address (link)" className="sm:col-span-2" hint="Use {api_key} {sender_id} {number} {message} {sms_type} — they are filled in for every SMS. HTTPS only.">
+            <input className="input font-mono text-xs" spellCheck={false} placeholder="https://gateway.example/api/send?api_key={api_key}&senderid={sender_id}&number={number}&message={message}" {...bind('sms_url')} />
+          </Field>
+          {(s.sms_method || 'GET').toUpperCase() === 'POST' && (
+            <>
+              <Field label="Body type">
+                <Select className="input" {...bind('sms_body_type')}>
+                  <option value="form">Form (key=value&amp;…)</option>
+                  <option value="json">JSON</option>
+                </Select>
+              </Field>
+              <div className="hidden sm:block" />
+              <Field label="Body" className="sm:col-span-2" hint="Same placeholders">
+                <textarea rows={3} className="input font-mono text-xs" spellCheck={false} placeholder={s.sms_body_type === 'json' ? '{"api_key":"{api_key}","senderid":"{sender_id}","number":"{number}","message":"{message}"}' : 'api_key={api_key}&senderid={sender_id}&number={number}&message={message}'} {...bind('sms_body')} />
+              </Field>
+            </>
+          )}
+          <Field label="Extra headers (optional)" className="sm:col-span-2" hint="One per line, e.g. Authorization: Bearer {api_key}">
+            <textarea rows={2} className="input font-mono text-xs" spellCheck={false} {...bind('sms_headers')} />
+          </Field>
+        </>
+      )}
+      {g && (
+        <div className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60 sm:col-span-2">
+          <p className="text-xs font-semibold text-slate-500">Save first, then check it works</p>
+          <div className="flex flex-wrap gap-2">
+            <input className="input max-w-[14rem]" inputMode="tel" placeholder="01XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Test number" />
+            <button type="button" className="btn-secondary" disabled={!phone || !!busy} onClick={test}>{busy === 'test' ? <Spinner className="h-4 w-4" /> : <Send className="h-4 w-4" />} Send test SMS</button>
+            {g === 'onecodesoft' && <button type="button" className="btn-secondary" disabled={!!busy} onClick={checkBalance}>{busy === 'bal' && <Spinner className="h-4 w-4" />} Check balance</button>}
+          </div>
+          {bal && <p className="text-sm">{bal.error ? <span className="text-rose-600">{bal.error}</span> : <>Balance: <b>{tk(bal.balance)}</b>{bal.estimate_sms !== null && <span className="text-slate-500"> · about {bal.estimate_sms} SMS</span>}</>}</p>}
+          {reply && <p className="break-all text-xs text-slate-500">Gateway answered: <code>{reply.response || reply.error || reply.status}</code></p>}
+        </div>
+      )}
     </Section>
   );
 }

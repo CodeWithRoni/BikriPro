@@ -11,7 +11,7 @@ import * as backup from '../services/backup.service.js';
 import * as drive from '../services/drive.service.js';
 import zlib from 'node:zlib';
 import { saveShopLogo } from '../services/image.service.js';
-import { sendSms } from '../services/sms.service.js';
+import { sendSms, balance as smsBalance, safeGatewayUrl } from '../services/sms.service.js';
 import { runBirthdayWishes, runDueReminders, runDailyJobs } from '../services/cron.service.js';
 import { asyncHandler, badRequest, forbidden, requireFields } from '../utils/http.js';
 import { logActivity } from '../utils/activity.js';
@@ -19,6 +19,10 @@ import { logActivity } from '../utils/activity.js';
 export const getSettings = asyncHandler(async (req, res) => {
   const all = await settings.getAll();
   all.security_pin_set = Boolean(await settings.get('security_pin_hash'));
+  const key = await settings.get('sms_api_key');
+  all.sms_api_key_hint = key ? `••••${String(key).slice(-4)}` : '';
+  // The gateway set-up is the owner's: not shown to cashiers and managers
+  if (req.user?.role !== 'admin') for (const k of ['sms_url', 'sms_body', 'sms_headers', 'sms_ocs_base', 'sms_sender_id', 'sms_api_key_hint']) delete all[k];
   res.json(all);
 });
 
@@ -33,7 +37,15 @@ export const updateSettings = asyncHandler(async (req, res) => {
   const body = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
   if (body.loyalty_spend_per_point !== undefined && !(Number(body.loyalty_spend_per_point) > 0)) throw badRequest('Spend per point must be greater than 0');
   if (body.loyalty_point_value !== undefined && !(Number(body.loyalty_point_value) >= 0)) throw badRequest('Point value cannot be negative');
+  if (body.sms_gateway !== undefined && !['', 'mram', 'onecodesoft', 'custom'].includes(body.sms_gateway)) throw badRequest('Unknown SMS gateway');
+  if (body.sms_method !== undefined && !['GET', 'POST'].includes(String(body.sms_method).toUpperCase())) throw badRequest('Method must be GET or POST');
+  for (const k of ['sms_url', 'sms_ocs_base']) {
+    if (body[k]) { try { safeGatewayUrl(String(body[k]).replace(/\{\w+\}/g, 'x')); } catch (e) { throw badRequest(e.message); } }
+  }
   await settings.setMany(body);
+  // A new API key (sent only when changed; never sent back)
+  if (typeof req.body?.sms_api_key === 'string' && req.body.sms_api_key.trim()) await settings.setSecret('sms_api_key', req.body.sms_api_key.trim());
+  if (req.body?.sms_api_key === null) await settings.setSecret('sms_api_key', '');
   await logActivity(req, 'settings', 'update', null, Object.keys(body));
   res.json(await settings.getAll());
 });
@@ -102,7 +114,7 @@ export const testSms = asyncHandler(async (req, res) => {
   requireFields(req.body, ['phone']);
   const s = await settings.getAll();
   const r = await sendSms({ phone: req.body.phone, message: req.body.message || `Test SMS from ${s.shop_name} (BikriPro)`, purpose: 'custom' });
-  res.json(r);
+  res.json({ ...r, error: r.error || (r.status !== 'sent' ? r.ref : undefined), response: r.ref || r.error || '' });
 });
 
 export const runBirthdays = asyncHandler(async (req, res) => {
@@ -165,3 +177,6 @@ export const driveDisconnect = asyncHandler(async (req, res) => {
   await logActivity(req, 'backup', 'drive_disconnect');
   res.json(await drive.status());
 });
+
+/** GET /settings/sms/balance — what is left on the SMS account (OneCodeSoft). */
+export const smsBalanceInfo = asyncHandler(async (req, res) => res.json(await smsBalance()));

@@ -83,6 +83,26 @@ sudo -u bikripro bikripro admin:password <name> | admin:2fa-off <name>
 - API tests locally: start the backend on a fresh database, then `PSQL="psql -d bikripro" bash tests/api/run.sh`
   (`--update` re-records `tests/api/expected` after an intended change).
 
+## Google Drive backup for the shops
+
+Each shop can back up to its owner's own Google Drive every day (Shop Setup → Backup & Reset → Connect Google Drive).
+One-time setup for the whole server:
+
+1. Google Cloud Console → APIs & Services → enable the **Google Drive API**.
+2. OAuth consent screen: External, app name BikriPro, scope `drive.file` (BikriPro only sees the files it makes).
+3. Credentials → Create OAuth client ID → **Web application**, authorised redirect URI `https://<your domain>/oauth/google`.
+4. Put `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI=https://<your domain>/oauth/google` in
+   `/etc/bikripro/bikripro.env`, then `sudo systemctl restart bikripro`.
+
+The Google sign-in is sealed in the shop's database (optionally with `BIKRIPRO_BACKUP_KEY`) and never written into a
+backup file. The admin panel shows each shop's Drive status (Server page, and the shop's Details).
+
+## SMS
+
+Each shop sends its customer SMS through its own SMS account: Shop Setup → SMS → SMS gateway (MRAM, OneCodeSoft, or
+any other gateway by address/body/headers with `{api_key} {sender_id} {number} {message} {sms_type}`). Without a gateway
+SMS are only written to the SMS log. The renewal SMS to shop owners use the gateway in the admin panel (Settings).
+
 ## Backups
 
 Every night at 02:30 (Dhaka) `bikripro-backup` dumps every shop database and the shop list, plus all product

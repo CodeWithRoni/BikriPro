@@ -24,9 +24,9 @@ const DEFAULTS = {
   // SMS
   sms_on_sale: '1',
   sms_birthday: '1',
-  sms_sale_template: 'Dear {name}, thanks for shopping at {shop}. Invoice {invoice}, Total {total} Tk, Paid {paid} Tk, Due {due} Tk. Points: {points}',
+  sms_sale_template: 'Thanks for shopping at {shop}. Invoice {invoice}: {total} Tk, due {due} Tk. Receipt: {link}',
   sms_birthday_template: 'Happy Birthday {name}! 🎉 Wishing you a wonderful year from all of us at {shop}.',
-  sms_due_template: 'Dear {name}, a friendly reminder from {shop}: your due of {due} Tk was scheduled for {date}.',
+  sms_due_template: 'Dear {name}, a reminder from {shop}: your due of {due} Tk was scheduled for {date}. {link}',
   sms_due_reminder: '1',             // auto SMS on the next payment date
   sms_due_repeat_days: '3',          // repeat for overdue dues every N days (0 = only on the date)
   sms_receipt_template: 'Dear {name}, thanks for shopping at {shop}. Invoice {invoice}, Total {total} Tk. View receipt: {link}',
@@ -46,6 +46,16 @@ const DEFAULTS = {
   track_expiry: '0', // expiry date + batch per variant (cosmetics, food, medicine)
   expiry_alert_days: '30',
   business_type: '',
+  // SMS gateway of this shop (Shop Setup → SMS): '' (none) | mram | onecodesoft | custom. The API key is a secret.
+  sms_gateway: '',
+  sms_sender_id: '',
+  sms_ocs_base: '',          // OneCodeSoft: base URL from its dashboard (Dashboard › API)
+  sms_method: 'GET',         // custom: GET | POST
+  sms_url: '',               // custom: address with {api_key} {sender_id} {number} {message} {sms_type}
+  sms_body: '',              // custom POST body
+  sms_body_type: 'form',     // form | json
+  sms_headers: '',           // custom: one "Name: value" per line
+  sms_number_format: 'intl', // intl = 8801XXXXXXXXX, local = 01XXXXXXXXX
   // Google Drive backup: on/off, hour of the day (Asia/Dhaka, 0-23) and how many backups to keep
   gdrive_on: '0',
   gdrive_hour: '0',
@@ -57,7 +67,7 @@ const DEFAULTS = {
 };
 
 // Keys never sent to the client
-const SECRET_KEYS = ['security_pin_hash', 'jwt_secret', 'cron_secret', 'gdrive_token', 'gdrive_state_key'];
+const SECRET_KEYS = ['security_pin_hash', 'jwt_secret', 'cron_secret', 'gdrive_token', 'gdrive_state_key', 'sms_api_key'];
 
 async function getAll({ includeSecret = false } = {}) {
   const rows = await query('SELECT setting_key, setting_value FROM settings');

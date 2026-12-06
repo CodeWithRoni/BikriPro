@@ -10,7 +10,7 @@
 import env from '../config/env.js';
 import { query } from '../config/db.js';
 import * as settings from './settings.service.js';
-import { sendSms, render } from './sms.service.js';
+import { sendSms, render, receiptLink } from './sms.service.js';
 
 async function runBirthdayWishes() {
   const s = await settings.getAll();
@@ -43,7 +43,8 @@ async function runDueReminders({ force = false, customerId = null } = {}) {
   let extra = '';
   if (customerId) { extra = ' AND c.id = ?'; params.push(customerId); }
   const rows = await query(
-    `SELECT c.id, c.name, c.phone, ROUND(b.balance, 2) AS due, MIN(s.next_payment_date) AS due_date
+    `SELECT c.id, c.name, c.phone, ROUND(b.balance, 2) AS due, MIN(s.next_payment_date) AS due_date,
+            (ARRAY_AGG(s.id ORDER BY s.next_payment_date NULLS LAST, s.sale_date))[1] AS sale_id
      FROM customers c JOIN v_customer_balance b ON b.customer_id = c.id JOIN sales s ON s.customer_id = c.id AND s.due_amount > 0
      WHERE c.is_active AND NOT c.is_walk_in AND c.phone IS NOT NULL AND b.balance > 0 ${extra}
      GROUP BY c.id, c.name, c.phone, b.balance
@@ -53,7 +54,8 @@ async function runDueReminders({ force = false, customerId = null } = {}) {
     params);
   let sent = 0;
   for (const c of rows) {
-    const message = render(s.sms_due_template, { name: c.name, shop: s.shop_name, due: c.due, date: c.due_date });
+    const link = /\{link\}/.test(s.sms_due_template || '') ? await receiptLink(c.sale_id) : '';
+    const message = render(s.sms_due_template, { name: c.name, shop: s.shop_name, due: c.due, date: c.due_date, link });
     const r = await sendSms({ phone: c.phone, message, purpose: 'due_reminder', customerId: c.id });
     if (r.status === 'sent') sent += 1;
   }

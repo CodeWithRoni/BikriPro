@@ -8,7 +8,7 @@ import { adjustStock } from '../services/stock.service.js';
 import { recordTxn, methodFor } from '../services/accounts.service.js';
 import * as loyalty from '../services/loyalty.service.js';
 import * as settings from '../services/settings.service.js';
-import { sendSaleSms, sendSms, render } from '../services/sms.service.js';
+import { sendSaleSms, sendSms, render, receiptLink } from '../services/sms.service.js';
 import { activeOffers, computeOffers } from '../utils/offers.js';
 import { HttpError } from '../utils/http.js';
 
@@ -633,15 +633,15 @@ export const publicReceipt = asyncHandler(async (req, res) => {
   });
 });
 
-/** POST /sales/:id/sms-receipt { link } — SMS the receipt link to the customer */
+/** POST /sales/:id/sms-receipt { phone? } — SMS the receipt link (made on the server) to the customer */
 export const smsReceipt = asyncHandler(async (req, res) => {
   const sale = await loadSale(req.params.id);
   if (!sale) throw notFound('Invoice not found');
   const phone = req.body?.phone || sale.customer?.phone;
   if (!phone) throw badRequest('This customer has no phone number');
   const st = await settings.getAll();
-  const message = render(st.sms_receipt_template, { name: sale.customer?.name || 'Customer', shop: st.shop_name, invoice: sale.invoice_no, total: sale.grand_total, link: req.body?.link || '' });
+  const message = render(st.sms_receipt_template, { name: sale.customer?.name || 'Customer', shop: st.shop_name, invoice: sale.invoice_no, total: sale.grand_total, link: await receiptLink(sale.id) }); // the server makes the link from the shop's own address
   const r = await sendSms({ phone, message, purpose: 'receipt', customerId: sale.customer?.id || null });
-  if (r.status === 'failed' || r.status === 'skipped') throw badRequest(r.error || 'SMS could not be sent');
+  if (r.status === 'failed' || r.status === 'skipped') throw badRequest(r.error || r.ref || 'SMS could not be sent');
   res.json(r);
 });
