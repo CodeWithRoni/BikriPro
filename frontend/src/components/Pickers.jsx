@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, ChevronDown, Package, Banknote, Smartphone, Building2, CreditCard, ScanBarcode } from 'lucide-react';
+import { Search, PlusCircle, Package, Banknote, Smartphone, Building2, CreditCard, ScanBarcode } from 'lucide-react';
 import api, { fileUrl } from '../api/client';
 import { useDebounced } from './ui';
 import { tk, variantLabel, cls } from '../utils/format';
@@ -10,13 +10,14 @@ import Select from './ui/Select';
 export const ACCOUNT_ICONS = { cash: Banknote, mfs: Smartphone, bank: Building2, card: CreditCard };
 
 /** Search-as-you-type picker for customers / suppliers. */
-export function PartyPicker({ type = 'customer', value, onChange, placeholder, allowClear = true, cashOption = false, renderCustomer }) {
+export function PartyPicker({ type = 'customer', value, onChange, placeholder, allowClear = true, cashOption = false, renderCustomer, onAddCustomer }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [list, setList] = useState([]);
   const dq = useDebounced(q, 250);
   const ref = useRef(null);
   const trigger = useRef(null);
+  const search = useRef(null);
   const path = type === 'customer' ? '/customers' : '/suppliers';
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
   const select = (party) => {
     onChange(party);
     setOpen(false);
+    search.current?.blur();
   };
 
   return (
@@ -48,27 +50,31 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
           e.preventDefault();
           e.stopPropagation();
           setOpen(false);
+          setQ('');
+          search.current?.blur();
           requestAnimationFrame(() => trigger.current?.focus());
         }
       } : undefined}>
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        {cashOption && !open ? (
-          <button ref={trigger} type="button" className="input flex items-center gap-2 pl-9 text-left"
+        {(!cashOption || open || !value) && <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />}
+        {cashOption && value && !open ? (
+          <button ref={trigger} type="button" className="input flex min-w-0 items-center gap-2 border-ocean-300 bg-ocean-50 pl-3 text-left dark:border-ocean-700 dark:bg-ocean-900/25"
             aria-label={`Customer: ${value?.name || 'Cash'}`} aria-expanded={false}
             onClick={() => { setQ(''); setOpen(true); }}>
             {value && renderCustomer ? renderCustomer(value) : <span className="min-w-0 flex-1 truncate font-medium">{value?.name || 'Cash'}</span>}
-            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
           </button>
         ) : <input
-          autoFocus={cashOption}
+          ref={cashOption ? search : undefined}
+          autoFocus={cashOption && open && Boolean(value)}
+          autoComplete={cashOption ? 'off' : undefined}
           aria-label={cashOption ? 'Search customers' : undefined}
           aria-expanded={cashOption ? true : undefined}
           className="input pl-9"
-          placeholder={value && !cashOption ? '' : placeholder || `Search ${type} by name / phone`}
-          value={open ? q : value ? `${value.name}${value.phone ? ` · ${value.phone}` : ''}` : ''}
+          placeholder={cashOption ? (open ? 'Search name or phone…' : placeholder) : value ? '' : placeholder || `Search ${type} by name / phone`}
+          value={open ? q : cashOption ? '' : value ? `${value.name}${value.phone ? ` · ${value.phone}` : ''}` : ''}
           onFocus={() => { setOpen(true); setQ(''); }}
-          onChange={(e) => setQ(e.target.value)}
+          onClick={cashOption ? () => setOpen(true) : undefined}
+          onChange={(e) => { setQ(e.target.value); if (cashOption) setOpen(true); }}
         />}
         {allowClear && value && !open && (
           <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 text-xs text-slate-400 hover:text-rose-500" onClick={() => onChange(null)}>clear</button>
@@ -91,6 +97,12 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
                 : type === 'supplier' && <span className="shrink-0 text-[11px] text-slate-400">No due</span>}
             </button>
           ))}
+          {cashOption && onAddCustomer && (
+            <button type="button" onClick={() => { setOpen(false); setQ(''); onAddCustomer(); }}
+              className="sticky bottom-0 flex w-full items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5 text-left text-sm font-semibold text-ocean-700 hover:bg-ocean-50 dark:border-slate-700 dark:bg-slate-900 dark:text-ocean-300 dark:hover:bg-slate-800">
+              <PlusCircle className="h-4 w-4" /> Add new customer
+            </button>
+          )}
         </div>
       )}
     </div>

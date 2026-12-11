@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Pause, UserPlus, Printer, X, Repeat2, Coins, Undo2, History, Wallet, Maximize, Minimize, ArrowLeftRight,
+  Pause, Printer, X, Repeat2, Coins, Undo2, History, Wallet, Maximize, Minimize, ArrowLeftRight,
   CalendarDays, FileText, BookOpen, Layers, Banknote, ShoppingCart, Pencil, UserRound, ChevronUp, Tag, MonitorSmartphone,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -656,9 +656,9 @@ function CustomerBox({ customer, onChange, onAdd, loyalty }) {
   const named = customer && !customer.is_walk_in ? customer : null;
   return (
     <div className="relative">
-      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named ? '[&_.input]:pr-[5rem]' : '[&_.input]:pr-12')}>
-        <PartyPicker type="customer" value={named} onChange={onChange} placeholder="Search name or phone…"
-          allowClear={false} cashOption renderCustomer={(party) => (
+      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named && '[&_.input]:pr-10')}>
+        <PartyPicker type="customer" value={named} onChange={onChange} placeholder="Cash sale or search customer"
+          allowClear={false} cashOption onAddCustomer={onAdd} renderCustomer={(party) => (
             <>
               <span className="min-w-0 flex-1">
                 <b className="block truncate leading-tight">{party.name}</b>
@@ -671,14 +671,10 @@ function CustomerBox({ customer, onChange, onAdd, loyalty }) {
       </div>
       {named && (
         <button type="button" aria-label="Remove customer" title="Back to Cash" onClick={() => onChange(null)}
-          className="absolute right-10 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
+          className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
           <X className="h-3.5 w-3.5" />
         </button>
       )}
-      <button type="button" onClick={onAdd} aria-label="Add a new customer" title="Add a new customer"
-        className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[9px] bg-ocean-50 text-ocean-600 transition hover:bg-ocean-100 dark:bg-ocean-900/40 dark:text-ocean-300">
-        <UserPlus className="h-[15px] w-[15px]" />
-      </button>
     </div>
   );
 }
