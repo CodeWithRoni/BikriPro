@@ -107,7 +107,7 @@ export default function POS() {
   const [printSale, setPrintSale] = useState(null);
   const [payMode, setPayMode] = useState(null); // 'pay' | 'credit' | null
   const [drawer, setDrawer] = useState(null); // tab name or null
-  const [quickAdd, setQuickAdd] = useState(false);
+  const [quickAdd, setQuickAdd] = useState(null);
   const [exOpen, setExOpen] = useState(false);
   const [expOpen, setExpOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
@@ -414,7 +414,7 @@ export default function POS() {
       <div className="grid gap-2.5 px-3.5 pb-2.5 pt-3.5 sm:grid-cols-[9.5rem_minmax(0,1fr)] xl:grid-cols-[10.5rem_minmax(0,1.55fr)_minmax(0,0.85fr)]">
         <InvoiceSearch onPick={openInvoice} />
         <ProductPicker variant="pos" onPick={add} autoFocus inputRef={searchRef} placeholder="Scan barcode or type product name, SKU…" suffix={<Kbd>F2</Kbd>} />
-        <div className="min-w-0 sm:col-span-2 xl:col-span-1"><CustomerBox customer={cart.customer} onChange={(c) => dispatch({ type: 'field', key: 'customer', value: c })} onAdd={() => setQuickAdd(true)} loyalty={settings.loyalty_enabled === '1'} /></div>
+        <div className="min-w-0 sm:col-span-2 xl:col-span-1"><CustomerBox customer={cart.customer} onChange={(c) => dispatch({ type: 'field', key: 'customer', value: c })} onAdd={(query) => setQuickAdd({ query })} loyalty={settings.loyalty_enabled === '1'} /></div>
       </div>
 
       {/* meta row */}
@@ -599,7 +599,7 @@ export default function POS() {
       <QuickExpense open={expOpen} onClose={() => setExpOpen(false)} onSaved={() => { accounts.reload(); shift.reload(); }} />
       <QuotationModal open={quoteOpen} onClose={() => setQuoteOpen(false)} total={t.grand} customer={cart.customer} onSave={saveQuote} />
 
-      <PartyForm type="customer" quick open={quickAdd} onClose={() => setQuickAdd(false)} onSaved={(c) => dispatch({ type: 'field', key: 'customer', value: c })} />
+      <PartyForm type="customer" quick open={Boolean(quickAdd)} initialName={quickAdd?.query} onClose={() => setQuickAdd(null)} onSaved={(c) => dispatch({ type: 'field', key: 'customer', value: c })} />
 
       <Modal open={!!done} onClose={() => setDone(null)} title={`Invoice ${done?.invoice_no || ''} completed`} size="sm"
         footer={<><button type="button" className="btn-secondary" onClick={() => setDone(null)}>New sale</button><button type="button" className="btn-primary" onClick={() => { setPrintSale(done); setDone(null); printNode(); }}><Printer className="h-4 w-4" /> Print receipt</button></>}>
@@ -656,7 +656,7 @@ function CustomerBox({ customer, onChange, onAdd, loyalty }) {
   const named = customer && !customer.is_walk_in ? customer : null;
   return (
     <div className="relative">
-      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named && '[&_.input]:pr-10')}>
+      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named && '[&_button.input]:pr-20')}>
         <PartyPicker type="customer" value={named} onChange={onChange} placeholder="Cash sale or search customer"
           allowClear={false} cashOption onAddCustomer={onAdd} renderCustomer={(party) => (
             <>
@@ -671,7 +671,7 @@ function CustomerBox({ customer, onChange, onAdd, loyalty }) {
       </div>
       {named && (
         <button type="button" aria-label="Remove customer" title="Back to Cash" onClick={() => onChange(null)}
-          className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
+          className="absolute right-10 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
           <X className="h-3.5 w-3.5" />
         </button>
       )}

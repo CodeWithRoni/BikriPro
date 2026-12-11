@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, PlusCircle, Package, Banknote, Smartphone, Building2, CreditCard, ScanBarcode } from 'lucide-react';
+import { Search, UserPlus, Package, Banknote, Smartphone, Building2, CreditCard, ScanBarcode } from 'lucide-react';
 import api, { fileUrl } from '../api/client';
 import { useDebounced } from './ui';
 import { tk, variantLabel, cls } from '../utils/format';
@@ -69,13 +69,20 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
           autoComplete={cashOption ? 'off' : undefined}
           aria-label={cashOption ? 'Search customers' : undefined}
           aria-expanded={cashOption ? true : undefined}
-          className="input pl-9"
+          className={cls('input pl-9', cashOption && onAddCustomer && 'pr-12')}
           placeholder={cashOption ? (open ? 'Search name or phone…' : placeholder) : value ? '' : placeholder || `Search ${type} by name / phone`}
           value={open ? q : cashOption ? '' : value ? `${value.name}${value.phone ? ` · ${value.phone}` : ''}` : ''}
           onFocus={() => { setOpen(true); setQ(''); }}
           onClick={cashOption ? () => setOpen(true) : undefined}
           onChange={(e) => { setQ(e.target.value); if (cashOption) setOpen(true); }}
         />}
+        {cashOption && onAddCustomer && (
+          <button type="button" aria-label="Add new customer" title="Add new customer"
+            className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-ocean-50 text-ocean-600 transition hover:bg-ocean-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-500 dark:bg-ocean-900/40 dark:text-ocean-300"
+            onClick={() => { onAddCustomer(open ? q.trim() : ''); setOpen(false); setQ(''); }}>
+            <UserPlus className="h-4 w-4" />
+          </button>
+        )}
         {allowClear && value && !open && (
           <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 text-xs text-slate-400 hover:text-rose-500" onClick={() => onChange(null)}>clear</button>
         )}
@@ -97,12 +104,6 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
                 : type === 'supplier' && <span className="shrink-0 text-[11px] text-slate-400">No due</span>}
             </button>
           ))}
-          {cashOption && onAddCustomer && (
-            <button type="button" onClick={() => { setOpen(false); setQ(''); onAddCustomer(); }}
-              className="sticky bottom-0 flex w-full items-center gap-2 border-t border-slate-200 bg-white px-4 py-2.5 text-left text-sm font-semibold text-ocean-700 hover:bg-ocean-50 dark:border-slate-700 dark:bg-slate-900 dark:text-ocean-300 dark:hover:bg-slate-800">
-              <PlusCircle className="h-4 w-4" /> Add new customer
-            </button>
-          )}
         </div>
       )}
     </div>
