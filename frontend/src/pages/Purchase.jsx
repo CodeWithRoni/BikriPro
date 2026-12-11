@@ -203,7 +203,7 @@ function PurchaseList() {
           <Sum label="Purchases" value={num(data.summary.total)} />
           <Sum label="Total" value={tk(data.summary.amount)} />
           <Sum label="Paid" value={tk(data.summary.paid)} tone="green" />
-          <Sum label="Due" value={tk(data.summary.due)} tone="rose" />
+          <Sum label="Due" value={tk(data.summary.due)} tone={data.summary.due > 0 ? "rose" : undefined} />
         </>} />
       <div className="table-wrap">
         <table className="table">
@@ -213,7 +213,7 @@ function PurchaseList() {
               <td className="font-semibold text-ocean-700 dark:text-ocean-300">{p.invoice_no}<div className="text-xs font-normal text-slate-500">{p.supplier_ref}</div></td>
               <td>{fmtDate(p.purchase_date)}</td><td>{p.supplier_name}</td><td className="text-right">{num(p.total_qty)}</td>
               <td className="text-right font-semibold">{tk(p.grand_total)}</td><td className="text-right">{tk(p.paid_amount)}</td>
-              <td className="text-right text-rose-600">{p.due_amount > 0 ? tk(p.due_amount) : '—'}</td>
+              <td className={cls('text-right tabular-nums', p.due_amount > 0 && 'text-rose-600')}>{p.due_amount > 0 ? tk(p.due_amount) : '0'}</td>
               <td><Badge tone={p.status === 'received' ? 'green' : 'amber'}>{p.status.replace('_', ' ')}</Badge></td><td><Eye className="h-4 w-4 text-slate-400" /></td>
             </tr>
           ))}</tbody>
@@ -227,7 +227,7 @@ function PurchaseList() {
             <p>{view.supplier_name} · {fmtDate(view.purchase_date)} {view.supplier_ref && `· Bill ${view.supplier_ref}`}</p>
             <table className="table"><thead><tr><th>Item</th><th className="text-right">Qty</th><th className="text-right">Cost</th><th className="text-right">Total</th></tr></thead>
               <tbody>{view.items.map((i) => <tr key={i.id}><td>{i.product_name} <span className="text-slate-500">{i.variant_label}</span></td><td className="text-right">{num(i.qty)}</td><td className="text-right">{tk(i.unit_cost)}</td><td className="text-right">{tk(i.line_total)}</td></tr>)}</tbody></table>
-            <div className="flex flex-wrap justify-end gap-4"><span>Total <b>{tk(view.grand_total)}</b></span><span>Paid <b>{tk(view.paid_amount)}</b></span><span>Due <b className="text-rose-600">{tk(view.due_amount)}</b></span></div>
+            <div className="flex flex-wrap justify-end gap-4"><span>Total <b>{tk(view.grand_total)}</b></span><span>Paid <b>{tk(view.paid_amount)}</b></span><span>Due <b className={cls(view.due_amount > 0 && 'text-rose-600')}>{tk(view.due_amount)}</b></span></div>
           </div>
         )}
       </Modal>

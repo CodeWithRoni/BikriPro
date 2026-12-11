@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Search, Package, Banknote, Smartphone, Building2, CreditCard, ScanBarcode } from 'lucide-react';
+import { Search, ChevronDown, Package, Banknote, Smartphone, Building2, CreditCard, ScanBarcode } from 'lucide-react';
 import api, { fileUrl } from '../api/client';
 import { useDebounced } from './ui';
 import { tk, variantLabel, cls } from '../utils/format';
@@ -10,17 +10,23 @@ import Select from './ui/Select';
 export const ACCOUNT_ICONS = { cash: Banknote, mfs: Smartphone, bank: Building2, card: CreditCard };
 
 /** Search-as-you-type picker for customers / suppliers. */
-export function PartyPicker({ type = 'customer', value, onChange, placeholder, allowClear = true }) {
+export function PartyPicker({ type = 'customer', value, onChange, placeholder, allowClear = true, cashOption = false, renderCustomer }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [list, setList] = useState([]);
   const dq = useDebounced(q, 250);
   const ref = useRef(null);
+  const trigger = useRef(null);
   const path = type === 'customer' ? '/customers' : '/suppliers';
 
   useEffect(() => {
     if (!open) return;
-    api.get(path, { params: { q: dq, limit: 15 } }).then((r) => setList(r.data.data)).catch(() => {});
+    let active = true;
+    setList([]);
+    api.get(path, { params: { q: dq, limit: 15 } }).then((r) => {
+      if (active) setList(r.data.data);
+    }).catch(() => {});
+    return () => { active = false; };
   }, [dq, open, path]);
 
   useEffect(() => {
@@ -29,26 +35,56 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
     return () => document.removeEventListener('mousedown', close);
   }, []);
 
+  const select = (party) => {
+    onChange(party);
+    setOpen(false);
+  };
+
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref}
+      onBlur={cashOption ? (e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false); } : undefined}
+      onKeyDown={cashOption ? (e) => {
+        if (open && e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+          requestAnimationFrame(() => trigger.current?.focus());
+        }
+      } : undefined}>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
+        {cashOption && !open ? (
+          <button ref={trigger} type="button" className="input flex items-center gap-2 pl-9 text-left"
+            aria-label={`Customer: ${value?.name || 'Cash'}`} aria-expanded={false}
+            onClick={() => { setQ(''); setOpen(true); }}>
+            {value && renderCustomer ? renderCustomer(value) : <span className="min-w-0 flex-1 truncate font-medium">{value?.name || 'Cash'}</span>}
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+          </button>
+        ) : <input
+          autoFocus={cashOption}
+          aria-label={cashOption ? 'Search customers' : undefined}
+          aria-expanded={cashOption ? true : undefined}
           className="input pl-9"
-          placeholder={value ? '' : placeholder || `Search ${type} by name / phone`}
+          placeholder={value && !cashOption ? '' : placeholder || `Search ${type} by name / phone`}
           value={open ? q : value ? `${value.name}${value.phone ? ` · ${value.phone}` : ''}` : ''}
           onFocus={() => { setOpen(true); setQ(''); }}
           onChange={(e) => setQ(e.target.value)}
-        />
+        />}
         {allowClear && value && !open && (
           <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 text-xs text-slate-400 hover:text-rose-500" onClick={() => onChange(null)}>clear</button>
         )}
       </div>
       {open && (
         <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          {cashOption && (
+            <button type="button" onClick={() => select(null)}
+              className={cls('block w-full px-4 py-2 text-left text-sm font-semibold hover:bg-ocean-50 dark:hover:bg-slate-800', !value && 'bg-ocean-50 text-ocean-700 dark:bg-ocean-900/40 dark:text-ocean-300')}>
+              Cash
+            </button>
+          )}
           {list.length === 0 && <p className="px-4 py-3 text-sm text-slate-500">{q ? 'No match' : `No ${type}s yet — use + to add one`}</p>}
-          {list.map((p) => (
-            <button type="button" key={p.id} onClick={() => { onChange(p); setOpen(false); }} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-sm hover:bg-ocean-50 dark:hover:bg-slate-800">
+          {list.filter((p) => !cashOption || !p.is_walk_in).map((p) => (
+            <button type="button" key={p.id} onClick={() => select(p)} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-sm hover:bg-ocean-50 dark:hover:bg-slate-800">
               <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-slate-500">{p.phone || p.company || p.address || ''}</span></span>
               {Number(p.balance) !== 0
                 ? <span className={cls('shrink-0 text-right text-xs font-semibold', p.balance > 0 ? 'text-rose-600' : 'text-emerald-600')}><span className="block text-[10px] font-medium uppercase text-slate-400">{p.balance > 0 ? (type === 'supplier' ? 'Due' : 'Owes') : 'Advance'}</span>{tk(Math.abs(p.balance))}</span>

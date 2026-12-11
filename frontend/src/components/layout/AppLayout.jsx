@@ -70,7 +70,7 @@ export default function AppLayout() {
               <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 <p className="border-b border-slate-100 px-4 py-3 text-sm font-bold dark:border-slate-800">Notifications</p>
                 <div className="max-h-[26rem] overflow-y-auto">
-                  {alerts.notes.length === 0 && alerts.due.length === 0 && alerts.birthdays.length === 0 && <p className="px-4 py-6 text-center text-sm text-slate-500">All caught up 🎉</p>}
+                  {alerts.notes.length === 0 && alerts.due.length === 0 && alerts.birthdays.length === 0 && <p className="px-4 py-6 text-center text-sm text-slate-500">All caught up</p>}
                   {alerts.notes.map((n, i) => {
                     const I = { critical: AlertOctagon, warning: AlertTriangle, good: Sparkles, info: Info }[n.level];
                     const tone = { critical: 'text-rose-600', warning: 'text-amber-600', good: 'text-emerald-600', info: 'text-ocean-600' }[n.level];

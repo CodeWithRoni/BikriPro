@@ -90,7 +90,7 @@ export default function Collection() {
                     </tr>
                   ))}</tbody>
                 </table>
-                {!rows.length && (recv.data?.length ? <Empty title="No customer matches these filters" /> : <Empty title="No dues 🎉" hint="Every customer is settled." />)}
+                {!rows.length && (recv.data?.length ? <Empty title="No customer matches these filters" /> : <Empty title="No dues" hint="Every customer is settled." />)}
               </div>
             </>
           ) : <History />}

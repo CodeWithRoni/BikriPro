@@ -9,6 +9,14 @@ import App from './App';
 import { DialogHost } from './components/ui/Dialogs';
 import './index.css';
 
+// Release focused number fields on wheel so scrolling cannot step their value.
+document.addEventListener('wheel', (event) => {
+  const input = event.target;
+  if (input instanceof HTMLInputElement && input.type === 'number' && input === document.activeElement) {
+    input.blur();
+  }
+}, { capture: true, passive: true });
+
 // Expired/invalid token anywhere → back to login
 setUnauthorizedHandler(() => {
   store.dispatch(loggedOut());

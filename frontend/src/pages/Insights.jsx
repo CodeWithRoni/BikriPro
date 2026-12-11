@@ -150,7 +150,7 @@ function DeadStock() {
               <td className="text-right text-slate-500">{num(r.sold_total)}</td>
             </tr>
           ))}</tbody>
-        </table>{!rows.length && <Empty icon={PackageSearch} title="No dead stock 🎉" hint="Everything in stock has sold recently." />}</div>
+        </table>{!rows.length && <Empty icon={PackageSearch} title="No dead stock" hint="Everything in stock has sold recently." />}</div>
       )}
     </>
   );

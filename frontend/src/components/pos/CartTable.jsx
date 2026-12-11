@@ -100,7 +100,7 @@ export default function CartTable({ items, offers, offerList, dispatch, selected
         <colgroup>
           <col className="w-10" /><col />
           <col className="w-[6.75rem] xl:w-[7.6rem]" /><col className="w-[5.75rem] xl:w-[7.4rem]" /><col className="w-[4.75rem] xl:w-[6.25rem]" />
-          <col className="w-24 xl:w-[6.9rem]" /><col className="w-11" />
+          <col className="w-24 xl:w-[6.9rem]" /><col className="w-14" />
         </colgroup>
         <thead className="sticky top-0 z-[1] bg-slate-50 text-[10.5px] font-bold uppercase tracking-[.06em] text-slate-500 dark:bg-slate-950/60 dark:text-slate-400">
           <tr className="border-b border-slate-200 dark:border-slate-800">
@@ -143,8 +143,8 @@ export default function CartTable({ items, offers, offerList, dispatch, selected
                       value={fmt(i.discount)} onFocus={(e) => e.target.select()} onChange={(e) => set(i, 'discount', e.target.value.replace(/[^\d.]/g, ''))} />
                   </td>
                   <td className="px-2.5 py-2.5 text-right text-[14px] font-bold tabular-nums text-slate-900 dark:text-white">{tk(line(i))}</td>
-                  <td className="px-1 py-2.5 text-center">
-                    <button type="button" aria-label="Remove" className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30" onClick={(e) => { e.stopPropagation(); dispatch({ type: 'remove', id: i.variant_id }); }}>
+                  <td className="py-2.5 pl-1 pr-4 text-center">
+                    <button type="button" aria-label="Remove" title="Remove item" className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20" onClick={(e) => { e.stopPropagation(); dispatch({ type: 'remove', id: i.variant_id }); }}>
                       <Trash2 className="h-[15px] w-[15px]" />
                     </button>
                   </td>

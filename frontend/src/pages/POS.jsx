@@ -651,32 +651,28 @@ function ApprovalModal({ state, busy, onClose, onApprove }) {
   );
 }
 
-/** Customer box: rich card (initials, name, phone, old due, points) or a search field (empty = Cash). */
+/** POS uses the walk-in customer (Cash) when no named customer is selected. */
 function CustomerBox({ customer, onChange, onAdd, loyalty }) {
-  const [editing, setEditing] = useState(false);
-  const wrap = useRef(null);
-  const named = customer && !customer.is_walk_in;
-  const initials = named ? customer.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() : '';
-  const show = named && !editing;
+  const named = customer && !customer.is_walk_in ? customer : null;
   return (
-    <div ref={wrap} className="relative"
-      onFocusCapture={() => setEditing(true)}
-      onBlurCapture={() => setTimeout(() => { if (wrap.current && !wrap.current.contains(document.activeElement)) setEditing(false); }, 150)}>
-      <div className="[&_input]:h-11 [&_input]:rounded-xl [&_input]:pr-12 [&_input]:text-[13.5px]">
-        <PartyPicker type="customer" value={customer} onChange={(c) => { onChange(c); setEditing(false); }} placeholder="Cash — search name or phone…" allowClear={false} />
+    <div className="relative">
+      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named ? '[&_.input]:pr-[5rem]' : '[&_.input]:pr-12')}>
+        <PartyPicker type="customer" value={named} onChange={onChange} placeholder="Search name or phone…"
+          allowClear={false} cashOption renderCustomer={(party) => (
+            <>
+              <span className="min-w-0 flex-1">
+                <b className="block truncate leading-tight">{party.name}</b>
+                <span className="block truncate text-[11.5px] text-slate-500 dark:text-slate-400">{[party.phone, party.area].filter(Boolean).join(' · ')}</span>
+              </span>
+              {n(party.balance) > 0 && <span className="shrink-0 text-[11px] font-bold text-rose-600 dark:text-rose-300">Due {tk(party.balance)}</span>}
+              {loyalty && <span className="hidden shrink-0 text-[11px] font-bold text-violet-600 dark:text-violet-300 2xl:inline">{num(party.loyalty_points || 0)} pts</span>}
+            </>
+          )} />
       </div>
-      {show && (
-        <button type="button" onClick={() => wrap.current?.querySelector('input')?.focus()}
-          className="group absolute inset-0 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white pl-3 pr-12 text-left dark:border-slate-700 dark:bg-slate-900" title="Change customer">
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-violet-50 text-xs font-bold text-violet-600 dark:bg-violet-900/40 dark:text-violet-300">{initials}</span>
-          <span className="min-w-0 flex-1">
-            <b className="block truncate text-[13.5px] leading-tight text-slate-900 dark:text-white">{customer.name}</b>
-            <span className="block truncate text-[11.5px] text-slate-500 dark:text-slate-400">{[customer.phone, customer.area].filter(Boolean).join(' · ')}</span>
-          </span>
-          {n(customer.balance) > 0 && <span className="inline-flex h-[22px] shrink-0 items-center rounded-full bg-rose-50 px-2 text-[11px] font-bold text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">Due {tk(customer.balance)}</span>}
-          {loyalty && <span className="hidden h-[22px] shrink-0 items-center rounded-full bg-violet-50 px-2 text-[11px] font-bold text-violet-600 dark:bg-violet-900/30 dark:text-violet-300 2xl:inline-flex">{num(customer.loyalty_points || 0)} pts</span>}
-          <span role="button" tabIndex={-1} aria-label="Remove customer" title="Back to Cash" onClick={(e) => { e.stopPropagation(); onChange(null); }}
-            className="shrink-0 rounded-md p-1 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:hover:bg-rose-900/30"><X className="h-3.5 w-3.5" /></span>
+      {named && (
+        <button type="button" aria-label="Remove customer" title="Back to Cash" onClick={() => onChange(null)}
+          className="absolute right-10 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
+          <X className="h-3.5 w-3.5" />
         </button>
       )}
       <button type="button" onClick={onAdd} aria-label="Add a new customer" title="Add a new customer"
