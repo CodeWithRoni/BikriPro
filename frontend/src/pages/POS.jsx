@@ -6,6 +6,7 @@ import {
   Pause, Printer, X, Repeat2, Coins, Undo2, History, Wallet, Maximize, Minimize, ArrowLeftRight,
   CalendarDays, FileText, Gift, BookOpen, Banknote, ShoppingCart, Pencil, UserRound, ChevronUp, Tag, MonitorSmartphone,
 } from 'lucide-react';
+import { can } from '../components/layout/nav';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
@@ -92,8 +93,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 export default function POS() {
   const settings = useSelector((s) => s.settings.data);
   const user = useSelector((s) => s.auth.user);
-  const role = user?.role;
-  const isManager = role === 'manager' || role === 'admin';
+  const canDo = (k) => can(user, k);
   const [cart, rawDispatch] = useReducer(reducer, user?.id, loadSaved);
   const allowNegative = settings.allow_negative_stock === '1';
   /** Stops the cashier going over the stock here (unless Shop Setup allows selling below zero). */
@@ -454,8 +454,8 @@ export default function POS() {
         {held.data?.length > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[10.5px] font-bold text-white dark:border-slate-900">{held.data.length}</span>}
       </button>
       <button type="button" className={POS_BTN} onClick={() => setDrawer('sales')} title="Recent transactions"><History className="h-[15px] w-[15px]" /><span className="hidden md:inline">Recent</span></button>
-      {isManager && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex', cart.exchange && '!border-amber-400 !text-amber-700')} onClick={() => setExOpen(true)} title="Exchange"><ArrowLeftRight className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Exchange</span></button>}
-      {isManager && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex')} onClick={() => setExpOpen(true)} title="Add expense"><Wallet className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Expense</span></button>}
+      {canDo('sales.return') && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex', cart.exchange && '!border-amber-400 !text-amber-700')} onClick={() => setExOpen(true)} title="Exchange"><ArrowLeftRight className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Exchange</span></button>}
+      {canDo('expenses') && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex')} onClick={() => setExpOpen(true)} title="Add expense"><Wallet className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Expense</span></button>}
       <Link to="/day-closing" className={cls(POS_BTN, 'hidden sm:inline-flex')} title={shiftOn ? 'Close shift' : 'Open shift'}><Coins className="h-[15px] w-[15px]" /><span className="hidden xl:inline">{shiftOn ? 'Close shift' : 'Open shift'}</span></Link>
       <button type="button" className={cls(POS_BTN, 'hidden lg:inline-flex')} title="Customer display — open it on the screen facing the customer" aria-label="Customer display" onClick={openDisplay}><MonitorSmartphone className="h-[15px] w-[15px]" /></button>
       <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex')} title={full ? 'Exit full screen' : 'Full screen'} aria-label="Full screen" onClick={toggleFull}>{full ? <Minimize className="h-[15px] w-[15px]" /> : <Maximize className="h-[15px] w-[15px]" />}</button>
@@ -568,7 +568,7 @@ export default function POS() {
           <div className="absolute bottom-full left-[38%] z-20 mb-2 w-64 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-xl animate-[bpPopUp_150ms_ease-out] dark:border-slate-700 dark:bg-slate-900">
             <p className="font-bold">VAT {n(settings.vat_percent)}%</p>
             <p className="mt-1 text-xs text-slate-500">VAT is added on the bill after discounts. Change the rate in Shop Setup → Shop info.</p>
-            {role === 'admin' && <Link to="/settings" className="mt-2 inline-block text-xs font-bold text-ocean-600 hover:underline">Open Shop Setup →</Link>}
+            {canDo('settings') && <Link to="/settings" className="mt-2 inline-block text-xs font-bold text-ocean-600 hover:underline">Open Shop Setup →</Link>}
           </div>
         )}
         {pop === 'round' && (
@@ -608,7 +608,7 @@ export default function POS() {
         <button type="button" className={plain} disabled={empty} onClick={hold}><Pause className="h-[15px] w-[15px]" /> Hold <Kbd>F4</Kbd></button>
         <button type="button" className={plain} disabled={empty || Boolean(cart.exchange)} onClick={() => setQuoteOpen(true)}><FileText className="h-[15px] w-[15px]" /> Quotation</button>
         <button type="button" className={plain} disabled={empty} onClick={() => openPay('credit')}><BookOpen className="h-[15px] w-[15px]" /> Credit sale <Kbd>F6</Kbd></button>
-        {isManager && <Link to="/sales-return" className={plain} title="Sales return"><Undo2 className="h-[15px] w-[15px]" /> Return</Link>}
+        {canDo('sales.return') && <Link to="/sales-return" className={plain} title="Sales return"><Undo2 className="h-[15px] w-[15px]" /> Return</Link>}
         <div className="min-w-2 flex-1" />
         <button type="button" className={cls(act, 'h-[46px] border-0 bg-emerald-600 px-[18px] text-white hover:bg-emerald-700')} disabled={empty || busy} onClick={quickCash}><Banknote className="h-[15px] w-[15px]" /> Cash <Kbd light>F9</Kbd></button>
         <button type="button" className={cls(act, 'h-[46px] border-0 bg-gradient-to-br from-[#1a7cee] to-[#0b5cc0] px-[22px] text-white hover:brightness-110')} disabled={empty} onClick={() => openPay('pay')}>

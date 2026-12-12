@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import AppLayout from './components/layout/AppLayout';
 import { PageLoader } from './components/ui';
-import { canSee, NAV } from './components/layout/nav';
+import { canSee, can, NAV } from './components/layout/nav';
 import Login from './pages/Login';
 import { PausedScreen } from './components/Subscription';
 import ShopAddress from './pages/ShopAddress';
@@ -28,6 +28,7 @@ const pages = {
   '/profit': lazy(() => import('./pages/Profit')),
   '/reports': lazy(() => import('./pages/ReportHub')),
   '/settings': lazy(() => import('./pages/Settings')),
+  '/users': lazy(() => import('./pages/Users')),
   '/activity': lazy(() => import('./pages/ActivityLog')),
   '/barcode': lazy(() => import('./pages/BarcodeLabels')),
   '/price-manager': lazy(() => import('./pages/PriceManager')),
@@ -50,7 +51,9 @@ function RequireAuth({ children }) {
 }
 
 export default function App() {
-  const role = useSelector((s) => s.auth.user?.role);
+  const user = useSelector((s) => s.auth.user);
+  // the first page this person may open (POS for most); someone with no permission at all gets a note
+  const home = NAV.find((n) => canSee(user, n))?.to || '/no-access';
   // Desktop / phone app for the multi-shop server: ask which shop first
   if (needsShopAddress()) return <ShopAddress />;
   return (
@@ -61,15 +64,25 @@ export default function App() {
       <Route path="/r/:token" element={<Suspense fallback={<PageLoader />}><PublicReceipt /></Suspense>} />
       <Route path="/customer-display" element={<Suspense fallback={<PageLoader />}><CustomerDisplay /></Suspense>} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
-        <Route index element={<Navigate to="/pos" replace />} />
-        {NAV.filter((n) => canSee(role, n.minRole)).map((n) => {
+        <Route index element={<Navigate to={home} replace />} />
+        {NAV.filter((n) => canSee(user, n)).map((n) => {
           const Page = pages[n.to];
           return <Route key={n.to} path={`${n.to}/*`} element={<Suspense fallback={<PageLoader />}><Page /></Suspense>} />;
         })}
-        {canSee(role, 'manager') && <Route path="/product-setup" element={<Suspense fallback={<PageLoader />}><ProductSetup /></Suspense>} />}
-        <Route path="*" element={<Navigate to="/pos" replace />} />
+        {can(user, 'products') && <Route path="/product-setup" element={<Suspense fallback={<PageLoader />}><ProductSetup /></Suspense>} />}
+        <Route path="/no-access" element={<NoAccess />} />
+        <Route path="*" element={<Navigate to={home} replace />} />
       </Route>
     </Routes>
     </>
+  );
+}
+
+function NoAccess() {
+  return (
+    <div className="mx-auto mt-20 max-w-md text-center">
+      <p className="text-lg font-bold">Nothing to open yet</p>
+      <p className="mt-1 text-sm text-slate-500">Your account has no permissions. Ask the shop admin to turn on what you need in Users &amp; Permissions.</p>
+    </div>
   );
 }

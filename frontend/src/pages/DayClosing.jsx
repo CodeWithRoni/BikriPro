@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Coins as Vault, PlayCircle, StopCircle, Clock, ArrowDownLeft, ArrowUpRight, Wallet, Calculator, Eye, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { can } from '../components/layout/nav';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
@@ -47,7 +48,7 @@ export function VarianceBadge({ v }) {
 
 export default function DayClosing() {
   const user = useSelector((s) => s.auth.user);
-  const isManager = ['manager', 'admin'].includes(user?.role);
+  const isManager = can(user, 'shifts.all'); // everyone's shifts
   const cur = useApi('/cash-sessions/current');
   const [openForm, setOpenForm] = useState(null);
   const [closeOf, setCloseOf] = useState(null);

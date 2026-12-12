@@ -13,6 +13,12 @@ const authSlice = createSlice({
       localStorage.setItem('bp_token', payload.token);
       localStorage.setItem('bp_user', JSON.stringify(payload.user));
     },
+    /** Fresh user details from the server (permissions changed by the admin apply at the next page load) */
+    userRefreshed(state, { payload }) {
+      if (!state.token || !payload) return;
+      state.user = { ...state.user, ...payload };
+      localStorage.setItem('bp_user', JSON.stringify(state.user));
+    },
     loggedOut(state) {
       state.token = null; state.user = null;
       localStorage.removeItem('bp_token'); localStorage.removeItem('bp_user'); localStorage.removeItem('bp_branch');
@@ -47,7 +53,7 @@ const settingsSlice = createSlice({
   },
 });
 
-export const { loggedIn, loggedOut } = authSlice.actions;
+export const { loggedIn, loggedOut, userRefreshed } = authSlice.actions;
 export const { toggleTheme, toggleSidebar, setMobileNav } = uiSlice.actions;
 export const { settingsLoaded } = settingsSlice.actions;
 

@@ -109,7 +109,7 @@ async function createSaleTx(conn, req, b, { exchange = null, online = false } = 
     }
 
     // ---- cashier limits: discount above the shop's limit, or selling below cost, needs the security PIN ----
-    if (!online && req.user.role === 'cashier') {
+    if (!online && !req.can('discount')) {
       const needs = [];
       const limit = s.cashier_max_discount === '' || s.cashier_max_discount === null || s.cashier_max_discount === undefined ? null : Number(s.cashier_max_discount);
       const wholesale = b.price_mode === 'wholesale';
@@ -390,7 +390,7 @@ async function removeHeld(conn, req, id, { loaded = false } = {}) {
   const role = req.user.role;
   const sameBranch = role === 'admin' || !req.branchId || Number(h.branch_id) === Number(req.branchId);
   const mine = Number(h.user_id) === Number(req.user.id);
-  if (!sameBranch || (role === 'cashier' && !mine && !loaded)) throw forbidden('You can remove only your own held bills');
+  if (!sameBranch || (!req.can('shifts.all') && !mine && !loaded)) throw forbidden('You can remove only your own held bills');
   await conn.query('DELETE FROM held_invoices WHERE id = ?', [id]);
 }
 

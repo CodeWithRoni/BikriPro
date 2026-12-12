@@ -11,9 +11,7 @@ import { logActivity } from '../utils/activity.js';
 import { nextNumber } from '../utils/numbering.js';
 import { adjustStock } from '../services/stock.service.js';
 import { takeBatches } from '../services/items.service.js';
-import { RANK } from '../middleware/auth.js';
-
-const isManager = (req) => (RANK[req.user.role] || 0) >= RANK.manager;
+const isManager = (req) => req.can('shifts.all'); // see and close everyone's shifts
 
 // =====================================================================
 // Cash drawer shifts

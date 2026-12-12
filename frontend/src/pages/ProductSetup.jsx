@@ -5,6 +5,7 @@ import {
   Settings2, FolderTree, FolderOpen, BadgeCheck, Ruler, Layers, Palette, Shirt, ArrowLeft, Plus, Pencil, Trash2,
   Check, X, Search, Package, Lightbulb, Store, Sparkles, CalendarClock,
 } from 'lucide-react';
+import { can } from '../components/layout/nav';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import useCatalog from '../hooks/useCatalog';
@@ -264,8 +265,7 @@ function HowItWorks({ counts, ps }) {
 function ProductProfile({ c }) {
   const dispatch = useDispatch();
   const settings = useSelector((st) => st.settings.data) || {};
-  const role = useSelector((st) => st.auth.user?.role);
-  const admin = role === 'admin';
+  const admin = can(useSelector((st) => st.auth.user), 'settings'); // the shop's product profile is saved in Shop Setup
   const ps = useProductSettings();
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -376,7 +376,7 @@ function ProductProfile({ c }) {
 function ProductExtras() {
   const dispatch = useDispatch();
   const settings = useSelector((st) => st.settings.data) || {};
-  const admin = useSelector((st) => st.auth.user?.role) === 'admin';
+  const admin = can(useSelector((st) => st.auth.user), 'settings');
   const init = () => ({ product_fields: settings.product_fields || '', scale_barcode: settings.scale_barcode || '0', scale_prefix: settings.scale_prefix || '2', scale_mode: settings.scale_mode || 'weight', scale_price_decimals: settings.scale_price_decimals || '0' });
   const [f, setF] = useState(init);
   const [busy, setBusy] = useState(false);

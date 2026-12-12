@@ -1,0 +1,29 @@
+== permissions list and role defaults
+5 27 cashier: ['barcode', 'collect', 'customers', 'dashboard', 'dayclose', 'online', 'pos', 'sales.cancel', 'sales.view']
+manager has cost/users/settings: True False False
+== a cashier with their own permissions
+own: True ['cost', 'pos', 'purchase']
+me: cashier ['cost', 'pos', 'purchase'] True
+purchases allowed: True
+expenses: You do not have permission for this. Ask the admin (Users → permissions).
+sees cost: True
+add customer from POS: True
+users page: You do not have permission for this. Ask the admin (Users → permissions).
+== take POS away: no selling
+User updated
+sell: You do not have permission for this. Ask the admin (Users → permissions).
+sees cost: False
+== back to the role list; change the cashier role
+User updated
+saved: {'manager': ['pos', 'reports'], 'cashier': ['pos', 'expenses']}
+expenses now: True
+purchases now: You do not have permission for this. Ask the admin (Users → permissions).
+cashier sets roles: This action needs admin access
+== a manager who may manage users, but not permissions or admins
+make admin: Only an admin can make another admin
+perms ignored: False ['pos']
+edit admin: Only an admin can change an admin account
+set roles: This action needs admin access
+settings: You do not have permission for this. Ask the admin (Users → permissions).
+== defaults back
+cashier: ['barcode', 'collect', 'customers', 'dashboard', 'dayclose', 'online', 'pos', 'sales.cancel', 'sales.view']

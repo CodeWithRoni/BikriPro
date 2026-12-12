@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import { appSecret } from '../services/settings.service.js';
+import { effective, rolePerms } from '../services/perms.service.js';
 
 /**
  * JWT signing key: JWT_SECRET env var, else a random secret kept in the database.
@@ -49,10 +50,13 @@ async function authenticate(req, res, next) {
     } catch {
       throw new HttpError(401, 'Session expired, please log in again');
     }
-    const user = await one('SELECT id, name, username, role, is_active, branch_id FROM users WHERE id = ?', [payload.sub]);
+    const user = await one('SELECT id, name, username, role, is_active, branch_id, perms FROM users WHERE id = ?', [payload.sub]);
     if (!user || !user.is_active) throw new HttpError(401, 'Account disabled');
+    user.own_perms = Array.isArray(user.perms);
+    user.perms = effective(user, await rolePerms());
     req.user = user;
-    if (user.role === 'cashier') {
+    req.can = (k) => user.role === 'admin' || user.perms.includes(k);
+    if (!req.can('cost')) {
       const send = res.json.bind(res);
       res.json = (body) => send(stripCost(body));
     }
@@ -73,6 +77,13 @@ async function authenticate(req, res, next) {
   }
 }
 
+/** Permission guard: the user needs at least one of these permissions (admins always pass). */
+const need = (...keys) => (req, res, next) => {
+  if (!req.user) return next(new HttpError(401, 'Authentication required'));
+  if (req.user.role === 'admin' || keys.some((k) => req.user.perms?.includes(k))) return next();
+  return next(new HttpError(403, 'You do not have permission for this. Ask the admin (Users → permissions).'));
+};
+
 /**
  * Role guard. Roles are hierarchical: admin > manager > cashier.
  * authorize('manager') lets managers and admins through.
@@ -89,4 +100,4 @@ async function signToken(user) {
   return jwt.sign({ sub: user.id, role: user.role }, await jwtSecret(), { expiresIn: env.jwtExpiresIn });
 }
 
-export { authenticate, authorize, signToken, RANK };
+export { authenticate, authorize, need, signToken, RANK };

@@ -27,7 +27,7 @@ export const dashboard = asyncHandler(async (req, res) => {
     ? 'SELECT COALESCE(SUM(balance),0) AS amount, COUNT(*) AS customers FROM v_customer_balance WHERE balance > 0'
     : `SELECT COALESCE(SUM(due_amount),0) AS amount, COUNT(DISTINCT customer_id) AS customers FROM sales
        WHERE branch_id = @SCOPE AND due_amount > 0 AND status <> 'cancelled'`);
-  const [payable] = req.user.role === 'cashier' ? [] : await query(req.branchScope == null
+  const [payable] = !req.can('suppliers') ? [] : await query(req.branchScope == null
     ? 'SELECT COALESCE(SUM(balance),0) AS amount FROM v_supplier_balance WHERE balance > 0'
     : `SELECT COALESCE(SUM(due_amount),0) AS amount FROM purchases
        WHERE branch_id = @SCOPE AND due_amount > 0 AND status <> 'cancelled'`);
@@ -162,7 +162,7 @@ export const dashboardAnalytics = asyncHandler(async (req, res) => {
      WHERE v.is_active AND p.is_active AND v.expiry_date BETWEEN bp_today() AND bp_today() + 30
        AND bp_stock(v.id, @SCOPE) > 0 ORDER BY v.expiry_date, v.id LIMIT 10`);
   const [trend, trendPrevious, topCategories, categoriesTotal, topProducts, topCustomers, upcomingExpiry, finance] = await Promise.all([
-    overview, previous, categories, categoryTotal, products, customers, expiry, ['manager', 'admin'].includes(req.user.role) ? details() : null,
+    overview, previous, categories, categoryTotal, products, customers, expiry, req.can('reports') ? details() : null,
   ]);
   res.json({ trend, trendPrevious, topCategories, categoriesTotal: categoriesTotal?.amount ?? 0, topProducts, topCustomers, upcomingExpiry, finance });
 });

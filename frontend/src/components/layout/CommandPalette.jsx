@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { Search, Package, Users, Truck, Receipt, CornerDownLeft, Loader2 } from 'lucide-react';
 import api from '../../api/client';
-import { NAV, canSee } from './nav';
+import { NAV, canSee, can } from './nav';
 import { cls, tk, fmtDate } from '../../utils/format';
 
 const norm = (v) => String(v || '').toLowerCase();
@@ -26,9 +26,11 @@ export default function CommandPalette() {
   const [found, setFound] = useState({ q: '', products: [], customers: [], suppliers: [], sales: [] });
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
-  const role = useSelector((s) => s.auth.user?.role);
+  const user = useSelector((s) => s.auth.user);
+  const role = user?.role;
   const inputRef = useRef(null), listRef = useRef(null);
-  const manager = canSee(role, 'manager');
+  const manager = can(user, 'products'); // product rows open the product (else they go to the cart)
+  const seeSuppliers = can(user, 'suppliers') || can(user, 'purchase');
 
   useEffect(() => {
     const onKey = (e) => {
@@ -51,7 +53,7 @@ export default function CommandPalette() {
       const [products, customers, suppliers, sales] = await Promise.all([
         get('/products', { q: s, limit: 20 }),
         get('/customers', { q: s, limit: LIMIT }),
-        manager ? get('/suppliers', { q: s, limit: LIMIT }) : [],
+        seeSuppliers ? get('/suppliers', { q: s, limit: LIMIT }) : [],
         get('/sales', { q: s, limit: LIMIT, sort: 'newest' }),
       ]);
       if (!live) return;
@@ -66,13 +68,13 @@ export default function CommandPalette() {
       setBusy(false);
     }, 220);
     return () => { live = false; clearTimeout(t); };
-  }, [q, open, manager]);
+  }, [q, open, manager, seeSuppliers]);
 
   const items = useMemo(() => {
     const words = norm(q).trim().split(/\s+/).filter(Boolean);
     const hit = (text) => words.every((w) => norm(text).includes(w));
     const out = [];
-    const pages = NAV.filter((n) => canSee(role, n.minRole) && (!words.length || hit(`${n.label} ${n.short || ''} ${n.group || ''}`)));
+    const pages = NAV.filter((n) => canSee(user, n) && (!words.length || hit(`${n.label} ${n.short || ''} ${n.group || ''}`)));
     pages.slice(0, words.length ? LIMIT : 9).forEach((n) => out.push({ section: 'Pages', key: `p${n.to}`, icon: n.icon, title: n.label, go: () => nav(n.to) }));
     if (found.q && found.q === q.trim()) {
       found.products.forEach((p) => out.push({

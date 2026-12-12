@@ -3,7 +3,7 @@ name: Build & test BikriPro
 # this has passed for it — the same way Karvio works.
 #   1. web app builds (Supabase build, VPS build, shop-app build)
 #   2. backend unit tests + the multi-shop server loads
-#   3. API tests: six scripted shop days on a fresh PostgreSQL, compared with tests/api/expected
+#   3. API tests: seven scripted shop days on a fresh PostgreSQL, compared with tests/api/expected
 #   4. Google Drive backup and the SMS gateways against a fake network
 on:
   push:

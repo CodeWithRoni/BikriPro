@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BikriPro API tests: six scripted shop days (sales, offers, returns, exchanges, purchases, branches,
+# BikriPro API tests: seven scripted shop days (sales, offers, returns, exchanges, purchases, branches,
 # online orders, cancels, cashier limits, …) against a running API on a FRESH database, compared line by
 # line with the expected answers in expected/. Dates and times are masked, everything else must match.
 #   API=http://localhost:5055/api  PSQL="psql postgresql://…/bikripro"  bash tests/api/run.sh
@@ -14,7 +14,7 @@ curl -sf -XPOST "$API/auth/login" -H 'Content-Type: application/json' -d '{"user
   || { echo "✘ The API at $API is not answering, or admin/admin123 cannot sign in (fresh database needed)."; exit 1; }
 $PSQL -tAc 'select 1' > /dev/null || { echo "✘ PSQL cannot reach the database: $PSQL"; exit 1; }
 fail=0
-for i in 1 2 3 4 5 6; do
+for i in 1 2 3 4 5 6 7; do
   out="$(bash "$HERE/p$i.sh" 2>&1 | norm)"
   if [ "${1:-}" = "--update" ]; then
     printf '%s\n' "$out" > "$HERE/expected/p$i.txt"; echo "p$i: expected answers updated"

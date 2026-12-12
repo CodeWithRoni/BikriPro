@@ -21,12 +21,12 @@ export default function Sidebar({ collapsed, onToggle }) {
   const dispatch = useDispatch();
   const { pathname } = useLocation();
   const mobileOpen = useSelector((s) => s.ui.mobileNavOpen);
-  const role = useSelector((s) => s.auth.user?.role);
+  const user = useSelector((s) => s.auth.user);
   const shopName = useSelector((s) => s.settings.data.shop_name);
   const shopLogo = useSelector((s) => s.settings.data.shop_logo);
 
-  const pinned = PINNED.filter((n) => canSee(role, n.minRole));
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => canSee(role, n.minRole)) })).filter((g) => g.items.length);
+  const pinned = PINNED.filter((n) => canSee(user, n));
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => canSee(user, n)) })).filter((g) => g.items.length);
   const activeGroup = groups.find((g) => g.items.some((i) => isActivePath(pathname, i.to)))?.id;
 
   // Which group is unfolded (expanded mode). Follows the current page.

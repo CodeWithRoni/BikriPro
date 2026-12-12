@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import { Settings as SettingsIcon, Save, Upload, UserPlus, Pencil, Gift, Store, KeyRound, Crown, Printer } from 'lucide-react';
+import { UsersPanel } from './Users';
+import { useSelector } from 'react-redux';
+import { can } from '../components/layout/nav';
 import toast from 'react-hot-toast';
 import api, { fileUrl } from '../api/client';
 import useApi from '../hooks/useApi';
@@ -14,12 +17,17 @@ import { chooseDrawerPort, kickDrawer, serialSupported } from '../utils/drawer';
 import { SmsGatewayTab, SmsSettingsTab } from '../components/settings/SmsTabs';
 import { DatabaseTab, DriveTab } from '../components/settings/DatabaseTabs';
 
-const TABS = [['shop', 'Shop info'], ['loyalty', 'Loyalty'], ['sms', 'SMS gateway'], ['smsfeatures', 'SMS settings'], ['owner', 'Owner alerts'], ['users', 'Users'], ['security', 'Security PIN'], ['database', 'Database'], ['drive', 'Google Drive']];
+// The SMS account, PIN, backup and reset stay with the admin, even for staff allowed into Shop Setup
+const ADMIN_TABS = ['sms', 'security', 'database', 'drive'];
+const TABS = [['shop', 'Shop info'], ['loyalty', 'Loyalty'], ['sms', 'SMS gateway'], ['smsfeatures', 'SMS settings'], ['owner', 'Owner alerts'], ['users', 'Users & permissions'], ['security', 'Security PIN'], ['database', 'Database'], ['drive', 'Google Drive']];
 
 export default function Settings() {
   const dispatch = useDispatch();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get('tab') || 'shop');
+  const me = useSelector((st) => st.auth.user);
+  const isAdmin = me?.role === 'admin';
+  const canUsers = can(me, 'users');
   useEffect(() => { const t = params.get('tab'); if (t) setTab(t); }, [params]);
   const { data, reload } = useApi('/settings');
   const [s, setS] = useState({});
@@ -39,7 +47,7 @@ export default function Settings() {
   return (
     <div>
       <PageHeader icon={SettingsIcon} title="Shop Setup" />
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
+      <Tabs tabs={TABS.filter(([k]) => isAdmin || (k === 'users' ? canUsers : !ADMIN_TABS.includes(k)))} value={tab} onChange={setTab} />
       {tab === 'shop' && <ShopInfo s={s} bind={bind} toggle={toggle} save={save} onLogo={reload} />}
       {tab === 'shop' && <div className="mt-4"><ReceiptTill bind={bind} save={save} s={s} /></div>}
       {tab === 'loyalty' && (
@@ -67,7 +75,7 @@ export default function Settings() {
           </div>
         </Section>
       )}
-      {tab === 'users' && <UsersTab />}
+      {tab === 'users' && <UsersPanel />}
       {tab === 'security' && <PinTab pinSet={data?.security_pin_set} onDone={reload} />}
       {(tab === 'database' || tab === 'data') && <DatabaseTab onOpenDrive={() => setTab('drive')} />}
       {tab === 'drive' && <DriveTab />}
@@ -157,50 +165,6 @@ function ShopInfo({ s, bind, toggle, save, onLogo }) {
       <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="accent-ocean-600" {...toggle('shift_required')} /> Cashiers must open a shift (Day Closing) before selling</label>
       <Field label="Public receipt link address" className="sm:col-span-2" hint="Where receipt links sent by SMS / WhatsApp open. Default: the BikriPro web app on GitHub Pages."><input className="input" placeholder="https://codewithroni.github.io/BikriPro/app/" {...bind('public_app_url')} /></Field>
     </Section>
-  );
-}
-
-function UsersTab() {
-  const { data, reload } = useApi('/users');
-  const branches = useApi('/branches');
-  const brList = (branches.data?.data || []).filter((b) => b.is_active);
-  const [u, setU] = useState(null);
-  const save = async () => {
-    try { if (u.id) await api.put(`/users/${u.id}`, u); else await api.post('/users', u); toast.success('Saved'); setU(null); reload(); } catch (e) { toast.error(e.message); }
-  };
-  return (
-    <div className="max-w-4xl">
-      <div className="mb-3 flex justify-end"><button type="button" className="btn-primary" onClick={() => setU({ name: '', username: '', phone: '', password: '', role: 'cashier', is_active: 1 })}><UserPlus className="h-4 w-4" /> Add user</button></div>
-      <div className="table-wrap"><table className="table">
-        <thead><tr><th>Name</th><th>Username</th><th>Role</th>{brList.length > 1 && <th>Branch</th>}<th>Status</th><th>Last login</th><th /></tr></thead>
-        <tbody>{data?.map((x) => (
-          <tr key={x.id}><td className="font-semibold">{x.name}<div className="text-xs font-normal text-slate-500">{x.phone}</div></td><td>{x.username}</td>
-            <td><Badge tone={{ admin: 'rose', manager: 'ocean', cashier: 'slate' }[x.role]}>{x.role}</Badge></td>
-            {brList.length > 1 && <td>{x.branch_name || <span className="text-slate-400">{x.role === 'admin' ? 'All' : 'Main'}</span>}</td>}
-            <td>{x.is_active ? <Badge tone="green">active</Badge> : <Badge>disabled</Badge>}</td><td className="text-slate-500">{fmtDateTime(x.last_login_at)}</td>
-            <td><button type="button" className="btn-ghost btn-sm" onClick={() => setU({ ...x, password: '' })}><Pencil className="h-4 w-4" /></button></td></tr>
-        ))}</tbody>
-      </table></div>
-      <p className="mt-3 text-xs text-slate-500"><b>Cashier</b>: POS, sales, customers, collections, labels · <b>Manager</b>: + purchases, returns, suppliers, payments, prices, reports · <b>Admin</b>: everything incl. settings, users, backup &amp; reset.</p>
-      <Modal open={!!u} onClose={() => setU(null)} title={u?.id ? 'Edit user' : 'Add user'} size="sm" footer={<><button type="button" className="btn-secondary" onClick={() => setU(null)}>Cancel</button><button type="button" className="btn-primary" onClick={save}>Save</button></>}>
-        {u && <div className="space-y-3">
-          <Field label="Full name"><input className="input" value={u.name} onChange={(e) => setU({ ...u, name: e.target.value })} /></Field>
-          {!u.id && <Field label="Username"><input className="input" value={u.username} onChange={(e) => setU({ ...u, username: e.target.value })} /></Field>}
-          <Field label="Phone"><input className="input" value={u.phone || ''} onChange={(e) => setU({ ...u, phone: e.target.value })} /></Field>
-          <Field label="Role"><Select className="input" value={u.role} onChange={(e) => setU({ ...u, role: e.target.value })}><option value="cashier">Cashier</option><option value="manager">Manager</option><option value="admin">Admin</option></Select></Field>
-          {brList.length > 1 && (
-            <Field label="Works in branch" hint={u.role === 'admin' ? 'Admins can switch branch from the top bar' : 'This user sells and sees stock of this branch only'}>
-              <Select className="input" value={String(u.branch_id || '')} onChange={(e) => setU({ ...u, branch_id: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">Main branch</option>
-                {brList.filter((b) => !b.is_main).map((b) => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
-              </Select>
-            </Field>
-          )}
-          <Field label={u.id ? 'New password (leave blank to keep)' : 'Password'}><input type="password" className="input" value={u.password} onChange={(e) => setU({ ...u, password: e.target.value })} /></Field>
-          {u.id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-ocean-600" checked={!!u.is_active} onChange={(e) => setU({ ...u, is_active: e.target.checked ? 1 : 0 })} /> Active</label>}
-        </div>}
-      </Modal>
-    </div>
   );
 }
 

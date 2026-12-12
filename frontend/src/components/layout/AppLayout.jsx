@@ -9,7 +9,7 @@ import { NAV, isActivePath } from './nav';
 import { SubscriptionBanner } from '../Subscription';
 import api, { getBranch, setBranch } from '../../api/client';
 import Select from '../ui/Select';
-import { toggleTheme, toggleSidebar, setMobileNav, loggedOut, settingsLoaded } from '../../store';
+import { toggleTheme, toggleSidebar, setMobileNav, loggedOut, settingsLoaded, userRefreshed } from '../../store';
 import { cls, tk } from '../../utils/format';
 import { Modal, Field } from '../ui';
 
@@ -36,6 +36,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     api.get('/settings').then((r) => dispatch(settingsLoaded(r.data))).catch(() => {});
+    api.get('/auth/me').then((r) => dispatch(userRefreshed(r.data.user))).catch(() => {});
   }, [dispatch]);
 
   // Due collection reminders in the top bar (refresh every 5 min)

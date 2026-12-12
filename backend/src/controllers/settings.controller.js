@@ -33,7 +33,9 @@ export const publicSettings = asyncHandler(async (req, res) => {
 });
 
 export const updateSettings = asyncHandler(async (req, res) => {
-  const allowed = Object.keys(settings.DEFAULTS);
+  // The SMS gateway account and Google Drive schedule stay with the admin, even for staff allowed into Shop Setup
+  const ADMIN_ONLY = ['sms_enabled', 'sms_url', 'sms_method', 'sms_body', 'sms_body_type', 'sms_headers', 'sms_sender_id', 'sms_number_format', 'gdrive_on', 'gdrive_time', 'gdrive_keep', 'cashier_max_discount'];
+  const allowed = Object.keys(settings.DEFAULTS).filter((k) => req.user.role === 'admin' || !ADMIN_ONLY.includes(k));
   const body = Object.fromEntries(Object.entries(req.body || {}).filter(([k]) => allowed.includes(k)));
   if (body.loyalty_spend_per_point !== undefined && !(Number(body.loyalty_spend_per_point) > 0)) throw badRequest('Spend per point must be greater than 0');
   if (body.loyalty_point_value !== undefined && !(Number(body.loyalty_point_value) >= 0)) throw badRequest('Point value cannot be negative');
@@ -48,8 +50,8 @@ export const updateSettings = asyncHandler(async (req, res) => {
   }
   await settings.setMany(body);
   // A new API key (sent only when changed; never sent back)
-  if (typeof req.body?.sms_api_key === 'string' && req.body.sms_api_key.trim()) await settings.setSecret('sms_api_key', req.body.sms_api_key.trim());
-  if (req.body?.sms_api_key === null) await settings.setSecret('sms_api_key', '');
+  if (req.user.role === 'admin' && typeof req.body?.sms_api_key === 'string' && req.body.sms_api_key.trim()) await settings.setSecret('sms_api_key', req.body.sms_api_key.trim());
+  if (req.user.role === 'admin' && req.body?.sms_api_key === null) await settings.setSecret('sms_api_key', '');
   await logActivity(req, 'settings', 'update', null, Object.keys(body));
   res.json(await settings.getAll());
 });

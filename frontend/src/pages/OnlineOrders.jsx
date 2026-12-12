@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import {
   Globe, Plus, Trash2, Truck, PackageCheck, CheckCircle2, XCircle, Undo2, HandCoins, Phone, MapPin, Pencil, ShieldAlert, Package, Printer,
 } from 'lucide-react';
+import { can } from '../components/layout/nav';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
@@ -33,7 +34,7 @@ function StatusBadge({ s }) {
 
 export default function OnlineOrders() {
   const [params, setParams] = useSearchParams();
-  const role = useSelector((s) => s.auth.user?.role);
+  const user = useSelector((s) => s.auth.user);
   const [tab, setTab] = useState(params.get('cod') === 'pending' ? 'cod' : 'open');
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
@@ -60,7 +61,7 @@ export default function OnlineOrders() {
     <div>
       <PageHeader icon={Globe} title="Online Orders" subtitle="Facebook, website & phone orders — ship by courier and track cash on delivery"
         actions={<>
-          {role !== 'cashier' && <button type="button" className="btn-secondary" onClick={() => setSettleOpen(true)}><HandCoins className="h-4 w-4" /> Courier paid COD</button>}
+          {can(user, 'accounts') && <button type="button" className="btn-secondary" onClick={() => setSettleOpen(true)}><HandCoins className="h-4 w-4" /> Courier paid COD</button>}
           <button type="button" className="btn-primary" onClick={() => setForm({})}><Plus className="h-4 w-4" /> New order</button>
         </>} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
