@@ -21,7 +21,7 @@ export function offerBadge(o) {
 }
 
 /** Filter box: icon · label · value chip · clear — opens a small list. */
-function FilterBox({ icon: Icon, label, value, placeholder, options, onChange, className }) {
+function FilterBox({ icon: Icon, label, value, placeholder, options, onChange, className, allCount }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -51,17 +51,29 @@ function FilterBox({ icon: Icon, label, value, placeholder, options, onChange, c
       {open && (
         <div role="listbox" className="absolute left-0 z-30 mt-1 max-h-72 w-full min-w-[12rem] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl animate-[bpPop_150ms_ease-out] dark:border-slate-700 dark:bg-slate-900">
           <button type="button" onClick={() => { onChange(''); setOpen(false); }} className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] hover:bg-ocean-50 dark:hover:bg-slate-800">
-            {placeholder}{!current && <Check className="h-4 w-4 text-ocean-600" />}
+            <span className="truncate">{placeholder}</span><FilterOptionMeta count={allCount} selected={!current} />
           </button>
           {options.map((o) => (
             <button type="button" key={o.value} onClick={() => { onChange(String(o.value)); setOpen(false); }}
               className={cls('flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] hover:bg-ocean-50 dark:hover:bg-slate-800', o.sub && 'pl-6 text-slate-600 dark:text-slate-300')}>
-              <span className="truncate">{o.label}</span>{String(o.value) === String(value) && <Check className="h-4 w-4 shrink-0 text-ocean-600" />}
+              <span className="truncate">{o.label}</span><FilterOptionMeta count={o.count} selected={String(o.value) === String(value)} />
             </button>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+function FilterOptionMeta({ count, selected }) {
+  return (
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1.5">
+      {count != null && (
+        <span title={`${num(count)} products`} aria-label={`${num(count)} products`}
+          className="min-w-6 rounded-full bg-slate-100 px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">{num(count)}</span>
+      )}
+      <Check aria-hidden="true" className={cls('h-4 w-4 text-ocean-600 dark:text-ocean-300', !selected && 'invisible')} />
+    </span>
   );
 }
 
@@ -79,6 +91,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
 
   const cats = useApi('/categories');
   const brands = useApi('/brands');
+  const totals = useApi('/products', { limit: 1, k: reloadKey });
   const facets = useApi('/products/facets');
   const grid = useApi(['best', 'fav'].includes(tab) ? '/products/pos-grid' : null, { k: reloadKey });
   const list = useApi(['all', 'offer'].includes(tab) ? '/products' : null, {
@@ -92,7 +105,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
   const countOf = (c) => Number(c.product_count || 0) + subsOf(c.id).reduce((t, s) => t + Number(s.product_count || 0), 0);
   const active = pill || cat;
   const inCat = (p) => !active || Number(p.category_id) === Number(active) || subsOf(active).some((s) => Number(s.id) === Number(p.category_id));
-  const catOptions = mains.flatMap((c) => [{ value: c.id, label: c.name }, ...subsOf(c.id).map((s) => ({ value: s.id, label: s.name, sub: true }))]);
+  const catOptions = mains.flatMap((c) => [{ value: c.id, label: c.name, count: countOf(c) }, ...subsOf(c.id).map((s) => ({ value: s.id, label: s.name, sub: true, count: countOf(s) }))]);
   const pillCats = cat ? subsOf(cat) : [];
 
   const items = useMemo(() => {
@@ -137,8 +150,8 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
 
       {/* filters */}
       <div className="flex shrink-0 gap-2 px-3 py-2.5">
-        <FilterBox className="flex-1" icon={LayoutGrid} label="Category" placeholder="All" value={cat} onChange={(next) => { setCat(next); setPill(''); }} options={catOptions} />
-        <FilterBox className="flex-1" icon={Tag} label="Brand" placeholder="All brands" value={brand} onChange={setBrand} options={brandList.map((b) => ({ value: b.id, label: b.name }))} />
+        <FilterBox className="flex-1" icon={LayoutGrid} label="Category" placeholder="All" value={cat} onChange={(next) => { setCat(next); setPill(''); }} options={catOptions} allCount={totals.data?.summary?.products} />
+        <FilterBox className="flex-1" icon={Tag} label="Brand" placeholder="All brands" value={brand} onChange={setBrand} options={brandList.map((b) => ({ value: b.id, label: b.name, count: b.product_count }))} allCount={totals.data?.summary?.products} />
         <FilterBox className="flex-[.7]" label={ps.l1} placeholder="Any" value={size} onChange={setSize} options={(facets.data?.sizes || []).map((s) => ({ value: s.name, label: s.name }))} />
       </div>
 
