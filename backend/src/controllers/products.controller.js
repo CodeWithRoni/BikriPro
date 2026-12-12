@@ -187,7 +187,7 @@ export const list = asyncHandler(async (req, res) => {
 /** GET /products/facets — values in use, for the filter bar */
 export const facets = asyncHandler(async (req, res) => {
   const [sizes, colors, price] = await Promise.all([
-    query(`SELECT v.size AS name, COUNT(*) AS n FROM product_variants v JOIN products p ON p.id = v.product_id
+    query(`SELECT v.size AS name, COUNT(*) AS n, COUNT(DISTINCT p.id) AS product_count FROM product_variants v JOIN products p ON p.id = v.product_id
       WHERE p.is_active AND v.is_active AND COALESCE(v.size, '') <> '' GROUP BY v.size ORDER BY v.size`),
     query(`SELECT v.color AS name, COUNT(*) AS n FROM product_variants v JOIN products p ON p.id = v.product_id
       WHERE p.is_active AND v.is_active AND COALESCE(v.color, '') <> '' GROUP BY v.color ORDER BY v.color`),

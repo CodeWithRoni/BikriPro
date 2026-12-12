@@ -22,6 +22,29 @@ function normalisePhone(phone) {
   return /^8801[3-9]\d{8}$/.test(p) ? p : null;
 }
 
+export function ownerRecipients(value) {
+  const entries = String(value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean);
+  const parsed = entries.map((entry) => /^\+?[\d\s()-]+$/.test(entry) ? normalisePhone(entry) : null);
+  return { phones: [...new Set(parsed.filter(Boolean))], invalid: parsed.includes(null) };
+}
+
+export async function sendOwnerSms({ numbers, message }) {
+  const { phones } = ownerRecipients(numbers);
+  const results = [];
+  for (const phone of phones) {
+    try {
+      results.push(await sendSms({ phone, message, purpose: 'owner' }));
+    } catch {
+      results.push({ status: 'failed' });
+    }
+  }
+  const sent = results.filter((result) => result.status === 'sent').length;
+  const failed = results.filter((result) => result.status === 'failed').length;
+  const skipped = results.length - sent - failed;
+  const status = sent === results.length && sent > 0 ? 'sent' : sent > 0 ? 'partial' : failed > 0 ? 'failed' : 'skipped';
+  return { status, sent, failed, skipped, total: results.length };
+}
+
 /** Only public HTTPS gateways (a shop must not make the server call its own network). */
 function safeGatewayUrl(raw) {
   let url;

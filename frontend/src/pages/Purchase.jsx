@@ -37,7 +37,6 @@ function NewPurchase({ onDone }) {
   const [ref, setRef] = useState('');
   const [rows, setRows] = useState([]);
   const [discount, setDiscount] = useState('');
-  const [other, setOther] = useState('');
   const [paid, setPaid] = useState('');
   const [account, setAccount] = useState(null);
   const [note, setNote] = useState('');
@@ -73,7 +72,7 @@ function NewPurchase({ onDone }) {
   const qtyOf = (r) => (r.track_serial ? serialsOf(r).length : Number(r.qty) || 0);
 
   const subtotal = rows.reduce((s, r) => s + qtyOf(r) * (Number(r.unit_cost) || 0), 0);
-  const grand = subtotal - (Number(discount) || 0) + (Number(other) || 0);
+  const grand = subtotal - (Number(discount) || 0);
   const prevDue = Number(supInfo?.balance ?? supplier?.balance ?? 0); // > 0: we owe them · < 0: advance paid to them
   const thisDue = grand - (Number(paid) || 0);
   const totalDue = prevDue + thisDue;
@@ -91,7 +90,7 @@ function NewPurchase({ onDone }) {
     setBusy(true);
     try {
       const { data } = await api.post('/purchases', {
-        supplier_id: supplier.id, supplier_ref: ref, purchase_date: date, discount: Number(discount) || 0, other_cost: Number(other) || 0, note,
+        supplier_id: supplier.id, supplier_ref: ref, purchase_date: date, discount: Number(discount) || 0, note,
         items: rows.map((r) => ({
           variant_id: r.variant_id, qty: qtyOf(r), unit_cost: Number(r.unit_cost), retail_price: r.retail_price, wholesale_price: r.wholesale_price,
           serials: r.track_serial ? serialsOf(r) : undefined, batch_no: r.batch_no || undefined, expiry_date: r.expiry_date || undefined,
@@ -156,24 +155,32 @@ function NewPurchase({ onDone }) {
         )}
       </div>
 
-      <div className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6">
-        <Field label="Discount"><input type="number" className="input" value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
-        <Field label="Transport / other"><input type="number" className="input" value={other} onChange={(e) => setOther(e.target.value)} /></Field>
-        <div className="rounded-xl bg-ocean-50 p-3 dark:bg-ocean-900/30"><p className="text-xs text-slate-500">Grand total</p><p className="text-xl font-bold">{tk(grand)}</p></div>
-        <Field label="Paid now"><input type="number" className="input" value={paid} placeholder="0" onChange={(e) => setPaid(e.target.value)} /></Field>
-        <Field label="Paid from"><AccountSelect value={account} onChange={setAccount} /></Field>
-        <div className="rounded-xl bg-rose-50 p-3 dark:bg-rose-900/20">
-          <p className="text-xs text-slate-500">Due to supplier</p>
-          <p className={cls('text-xl font-bold', totalDue > 0 ? 'text-rose-600' : 'text-emerald-600')}>{tk(Math.abs(totalDue))}{totalDue < 0 && <span className="ml-1 text-xs font-semibold">advance</span>}</p>
-          {supplier && (
-            <div className="mt-1.5 space-y-0.5 border-t border-rose-200/70 pt-1.5 text-[11px] text-slate-500 dark:border-rose-900/50">
-              <p className="flex justify-between gap-2"><span>Previous {prevDue < 0 ? 'advance' : 'due'}</span><b className={prevDue > 0 ? 'text-rose-600' : prevDue < 0 ? 'text-emerald-600' : ''}>{prevDue < 0 ? '−' : ''}{tk(Math.abs(prevDue))}</b></p>
-              <p className="flex justify-between gap-2"><span>This purchase {thisDue < 0 ? '(overpaid)' : ''}</span><b>{thisDue < 0 ? '−' : '+'}{tk(Math.abs(thisDue))}</b></p>
-            </div>
-          )}
+      <div className="card grid items-start gap-5 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <Field label="Discount" className="sm:col-span-2"><input type="number" className="input" value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
+          <Field label="Paid now"><input type="number" className="input" value={paid} placeholder="0" onChange={(e) => setPaid(e.target.value)} /></Field>
+          <Field label="Paid from"><AccountSelect value={account} onChange={setAccount} /></Field>
+          <Field label="Note" className="sm:col-span-2"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </div>
-        <Field label="Note" className="sm:col-span-2 lg:col-span-5"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-        <div className="flex items-end"><button type="button" className="btn-primary w-full" disabled={busy} onClick={save}>{busy && <Spinner className="h-4 w-4 text-white" />} Save purchase</button></div>
+        <div className="min-w-0 space-y-2 lg:border-l lg:border-slate-200 lg:pl-4 lg:dark:border-slate-700">
+          <section aria-label="Purchase summary" className="space-y-2 rounded-xl border border-ocean-100 bg-ocean-50 p-3 text-sm dark:border-slate-700 dark:bg-ocean-900/25">
+            <h2 className="text-xs font-semibold uppercase text-slate-600 dark:text-slate-300">Purchase summary</h2>
+            <dl className="space-y-2 tabular-nums">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2"><dt>Subtotal</dt><dd className="font-semibold">{tk(subtotal)}</dd></div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-slate-200 pt-2 font-bold dark:border-slate-700"><dt>Grand total</dt><dd className="text-xl">{tk(grand)}</dd></div>
+              <div className={cls('flex flex-wrap items-baseline justify-between gap-x-2 border-t border-slate-200 pt-2 font-semibold dark:border-slate-700', totalDue > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300')}>
+                <dt>{totalDue < 0 ? 'Supplier advance' : 'Due to supplier'}</dt><dd>{tk(Math.abs(totalDue))}</dd>
+              </div>
+              {supplier && (
+                <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                  <div className="flex justify-between gap-2"><dt>Previous {prevDue < 0 ? 'advance' : 'due'}</dt><dd>{tk(Math.abs(prevDue))}</dd></div>
+                  <div className="flex justify-between gap-2"><dt>This purchase {thisDue < 0 ? '(overpaid)' : ''}</dt><dd>{thisDue < 0 ? '−' : '+'}{tk(Math.abs(thisDue))}</dd></div>
+                </div>
+              )}
+            </dl>
+          </section>
+          <button type="button" className="btn-primary w-full" disabled={busy} onClick={save}>{busy && <Spinner className="h-4 w-4 text-white" />} Save purchase</button>
+        </div>
       </div>
       <ProductForm open={newProd} onClose={() => setNewProd(false)} onSaved={onProductCreated} />
       <PartyForm type="supplier" open={newSup} onClose={() => setNewSup(false)} onSaved={setSupplier} />
@@ -235,7 +242,7 @@ function PurchaseList() {
           <Sum label="Purchases" value={num(data.summary.total)} />
           <Sum label="Total" value={tk(data.summary.amount)} />
           <Sum label="Paid" value={tk(data.summary.paid)} tone="green" />
-          <Sum label="Due" value={tk(data.summary.due)} tone="rose" />
+          <Sum label="Due" value={tk(data.summary.due)} tone={data.summary.due > 0 ? "rose" : undefined} />
         </>} />
       <div className="table-wrap">
         <table className="table">
@@ -245,7 +252,7 @@ function PurchaseList() {
               <td className="font-semibold text-ocean-700 dark:text-ocean-300">{p.invoice_no}<div className="text-xs font-normal text-slate-500">{p.supplier_ref}</div></td>
               <td>{fmtDate(p.purchase_date)}</td><td>{p.supplier_name}</td><td className="text-right">{num(p.total_qty)}</td>
               <td className="text-right font-semibold">{tk(p.grand_total)}</td><td className="text-right">{tk(p.paid_amount)}</td>
-              <td className="text-right text-rose-600">{p.due_amount > 0 ? tk(p.due_amount) : '—'}</td>
+              <td className={cls('text-right tabular-nums', p.due_amount > 0 && 'text-rose-600')}>{p.due_amount > 0 ? tk(p.due_amount) : '0'}</td>
               <td><Badge tone={p.status === 'received' ? 'green' : 'amber'}>{p.status.replace('_', ' ')}</Badge></td><td><Eye className="h-4 w-4 text-slate-400" /></td>
             </tr>
           ))}</tbody>
@@ -259,7 +266,7 @@ function PurchaseList() {
             <p>{view.supplier_name} · {fmtDate(view.purchase_date)} {view.supplier_ref && `· Bill ${view.supplier_ref}`}</p>
             <table className="table"><thead><tr><th>Item</th><th className="text-right">Qty</th><th className="text-right">Cost</th><th className="text-right">Total</th></tr></thead>
               <tbody>{view.items.map((i) => <tr key={i.id}><td>{i.product_name} <span className="text-slate-500">{i.variant_label}</span></td><td className="text-right">{num(i.qty)}</td><td className="text-right">{tk(i.unit_cost)}</td><td className="text-right">{tk(i.line_total)}</td></tr>)}</tbody></table>
-            <div className="flex flex-wrap justify-end gap-4"><span>Total <b>{tk(view.grand_total)}</b></span><span>Paid <b>{tk(view.paid_amount)}</b></span><span>Due <b className="text-rose-600">{tk(view.due_amount)}</b></span></div>
+            <div className="flex flex-wrap justify-end gap-4"><span>Total <b>{tk(view.grand_total)}</b></span><span>Paid <b>{tk(view.paid_amount)}</b></span><span>Due <b className={cls(view.due_amount > 0 && 'text-rose-600')}>{tk(view.due_amount)}</b></span></div>
           </div>
         )}
       </Modal>

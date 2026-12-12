@@ -30,9 +30,14 @@ j -XPOST $B/staff/salary -d '{"employee_id":'$E1',"month":"2026-11","basic":1500
 j -XPOST $B/staff/salary -d '{"employee_id":'$E1',"month":"2026-11","basic":1,"account_id":1}'
 j "$B/staff/advances?employee_id=$E1" | py 'print("advances", [(a["amount"], a["recovered_month"]) for a in d])'
 j "$B/expenses?q=Salary" | py 'print("expense", [(e["category"], e["amount"]) for e in d["data"]])'
-j "$B/staff/performance" | py 'print("perf", [(r["name"], r["net_sales"], r["invoices"], r["target_percent"]) for r in d["data"]])'
+# Use a six-day period so the prorated target is independent of the day of month.
+report_to=$(TZ=Asia/Dhaka date +%F)
+report_from=$(TZ=Asia/Dhaka date -d "$report_to - 5 days" +%F)
+j "$B/staff/performance?from=$report_from&to=$report_to" | py 'print("perf", [(r["name"], r["net_sales"], r["invoices"], r["target_percent"]) for r in d["data"]])'
 echo "== insights"
 j "$B/insights/size-colour?from=2026-11-01" | py 'print("sizes", d["sizes"][:3], "colours", d["colours"][:2])'
 j "$B/insights/dead-stock?days=7" | py 'print("dead", d["total"])'
-j "$B/insights/heatmap?from=2026-11-01" | py 'print("heat", d["cells"][:2], d["by_day"])'
+# Verify the weekday for the fixture day and aggregate the hour buckets, since the suite may cross an hour boundary.
+report_dow=$(TZ=Asia/Dhaka date -d "$report_to" +%w)
+j "$B/insights/heatmap?from=$report_to&to=$report_to" | py 'dow = '"$report_dow"'; cells = d["cells"]; days = d["by_day"]; assert cells and all(r["dow"] == dow and 0 <= r["hour"] < 24 for r in cells), cells; assert len(days) == 1 and days[0]["dow"] == dow, days; print("heat", sum(r["invoices"] for r in cells), sum(r["sales"] for r in cells), days[0]["invoices"], days[0]["sales"], days[0]["days"])'
 j "$B/insights/compare?a_from=2026-11-01&a_to=2026-11-30&b_from=2026-10-01&b_to=2026-10-31" | py 'print("compare", d["a"]["net_sales"], d["b"]["net_sales"], d["change"], d["a"]["categories"][:2])'

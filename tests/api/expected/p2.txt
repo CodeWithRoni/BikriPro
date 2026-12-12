@@ -26,5 +26,5 @@ perf [('Admin Owner', 5200, 6, None), ('Sohel', 5000, 1, 25)]
 == insights
 sizes [{'name': 'M', 'qty': 6, 'revenue': 5800, 'stock': 10}, {'name': '32', 'qty': 2, 'revenue': 3000, 'stock': 14}, {'name': 'L', 'qty': 2, 'revenue': 1400, 'stock': 18}] colours [{'name': 'Navy', 'qty': 8, 'revenue': 7200, 'stock': 28}, {'name': '(none)', 'qty': 2, 'revenue': 3000, 'stock': 14}]
 dead {'items': 0, 'qty': 0, 'value': 0}
-heat [{'dow': 0, , 'invoices': 7, 'sales': 12200}] [{'dow': 0, 'invoices': 7, 'sales': 12200, 'days': 1}]
+heat 7 12200 7 12200 1
 compare 0 0 {'net_sales': None, 'invoices': None, 'avg_bill': None, 'gross_profit': None, 'items': None} []

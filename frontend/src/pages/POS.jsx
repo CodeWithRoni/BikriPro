@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Pause, UserPlus, Printer, X, Repeat2, Coins, Undo2, History, Wallet, Maximize, Minimize, ArrowLeftRight,
-  CalendarDays, FileText, BookOpen, Layers, Banknote, ShoppingCart, Pencil, UserRound, ChevronUp, Tag, MonitorSmartphone,
+  Pause, Printer, X, Repeat2, Coins, Undo2, History, Wallet, Maximize, Minimize, ArrowLeftRight,
+  CalendarDays, FileText, Gift, BookOpen, Banknote, ShoppingCart, Pencil, UserRound, ChevronUp, Tag, MonitorSmartphone,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
@@ -26,7 +26,7 @@ import SerialPicker from '../components/pos/SerialPicker';
 import { Kbd, TotalCell } from '../components/pos/parts';
 import { POS_PILL, POS_BTN } from '../components/layout/AppLayout';
 import { computeOffers } from '../utils/offers';
-import { tk, num, variantLabel, cls, todayStr } from '../utils/format';
+import { tk, num, variantLabel, cls, todayStr, fmtDateTime } from '../utils/format';
 import { postToDisplay, openDisplay } from '../utils/customerDisplay';
 import { kickDrawer } from '../utils/drawer';
 import { confirmDialog } from '../components/ui/Dialogs';
@@ -123,7 +123,8 @@ export default function POS() {
   const [printSale, setPrintSale] = useState(null);
   const [payMode, setPayMode] = useState(null); // 'pay' | 'credit' | null
   const [drawer, setDrawer] = useState(null); // tab name or null
-  const [quickAdd, setQuickAdd] = useState(false);
+  const [quickAdd, setQuickAdd] = useState(null);
+  const [pointsCustomer, setPointsCustomer] = useState(null);
   const [exOpen, setExOpen] = useState(false);
   const [expOpen, setExpOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
@@ -191,18 +192,24 @@ export default function POS() {
   }, [cart, payments, settings, offers]);
   // Customer display (second screen): mirror the cart; after a sale "thank you" stays until the next item
   const lastDone = useRef(null);
+  const displayShop = useMemo(() => ({
+    shop_name: settings.shop_name, shop_logo: settings.shop_logo, shop_phone: settings.shop_phone,
+    shop_address: settings.shop_address, shop_email: settings.shop_email, shop_bin: settings.shop_bin,
+  }), [settings]);
   useEffect(() => {
-    if (!cart.items.length && lastDone.current) { postToDisplay({ done: lastDone.current, items: [] }); return; }
+    if (!cart.items.length && lastDone.current) { postToDisplay({ shop: displayShop, done: lastDone.current, items: [] }); return; }
     lastDone.current = null;
     postToDisplay({
+      shop: displayShop,
       customer: cart.customer && !cart.customer.is_walk_in ? cart.customer.name : null,
+      customerAddress: cart.customer && !cart.customer.is_walk_in ? cart.customer.address || cart.customer.area : null,
       items: cart.items.map((i) => {
         const off = offers.lines[i.variant_id]?.amount || 0;
         return { name: i.name, label: i.label, qty: n(i.qty), price: n(i.unit_price), saved: r2(n(i.discount) + off), total: r2(n(i.qty) * n(i.unit_price) - n(i.discount) - off) };
       }),
       qty: t.qty, subtotal: r2(t.subtotal), discount: r2(t.subtotal - t.lines + t.billDiscount + n(cart.roundOff)), vat: t.vat, total: t.net,
     });
-  }, [cart, offers, t]);
+  }, [cart, offers, t, displayShop]);
   const cartQty = useMemo(() => Object.fromEntries(cart.items.map((i) => [i.variant_id, n(i.qty)])), [cart.items]);
 
   // ---------- actions ----------
@@ -363,8 +370,15 @@ export default function POS() {
       toast.success(cart.exchange ? `Exchange done — ${data.invoice_no}` : `${data.invoice_no} completed`);
       reset(); setPayMode(null); setSheet(false); reloadAll();
       setApproval(null);
-      lastDone.current = { total: data.grand_total, paid: data.paid_amount, change: data.change_amount, due: data.due_amount };
-      postToDisplay({ done: lastDone.current, items: [] });
+      lastDone.current = {
+        invoiceNo: data.invoice_no,
+        lines: (Array.isArray(data.items) ? data.items : []).map((item) => ({
+          id: item.id, name: item.product_name, variant: item.variant_label,
+          qty: item.qty, price: item.unit_price, amount: item.line_total,
+        })),
+        total: data.grand_total, paid: data.paid_amount, change: data.change_amount, due: data.due_amount,
+      };
+      postToDisplay({ shop: displayShop, done: lastDone.current, items: [] });
       // Cash drawer on a serial port (Shop Setup → Receipt): open it when cash was taken
       if (settings.cash_drawer === 'serial' && pays.some((p) => n(p.amount) > 0 && accList.find((a) => a.id === p.account_id)?.type === 'cash')) {
         kickDrawer().then((ok) => { if (!ok) toast('Cash drawer: choose its port in Shop Setup → Receipt', { icon: '🗄️' }); }).catch((e) => toast.error(`Cash drawer: ${e.message}`));
@@ -391,17 +405,17 @@ export default function POS() {
   };
   const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()).catch?.(() => {});
 
-  // Keyboard: F2 search · F4/F8 hold · F6 credit · F7 split · F9 cash / complete · F10 pay / complete & print
+  // Keyboard: F2 search · F4/F8 hold · F6 credit · F9 cash / complete · F10 pay / complete & print
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        if (payMode || drawer || pop || quoteOpen || expOpen || exOpen || quickAdd || done || sheet || approval) return;
+        if (payMode || drawer || pop || quoteOpen || expOpen || exOpen || quickAdd || pointsCustomer || done || sheet || approval) return;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) && e.target.value) return; // let Esc clear a typed search first
         if (cart.items.length || cart.customer) { e.preventDefault(); clearCart(); }
         return;
       }
-      if (!/^F(2|4|6|7|8|9|10)$/.test(e.key)) return;
-      if (quoteOpen || expOpen || exOpen || quickAdd || done || approval) return;
+      if (!/^F(2|4|6|8|9|10)$/.test(e.key)) return;
+      if (quoteOpen || expOpen || exOpen || quickAdd || pointsCustomer || done || approval) return;
       e.preventDefault();
       if (payMode) {
         if (e.key === 'F9') complete(false);
@@ -411,7 +425,6 @@ export default function POS() {
       if (e.key === 'F2') searchRef.current?.focus();
       if (e.key === 'F4' || e.key === 'F8') hold();
       if (e.key === 'F6') openPay('credit');
-      if (e.key === 'F7') openPay('pay');
       if (e.key === 'F9') quickCash();
       if (e.key === 'F10') openPay('pay');
     };
@@ -457,7 +470,7 @@ export default function POS() {
       <div className="grid gap-2.5 px-3.5 pb-2.5 pt-3.5 sm:grid-cols-[9.5rem_minmax(0,1fr)] xl:grid-cols-[10.5rem_minmax(0,1.55fr)_minmax(0,0.85fr)]">
         <InvoiceSearch onPick={openInvoice} />
         <ProductPicker variant="pos" onPick={add} autoFocus inputRef={searchRef} placeholder="Scan barcode or type product name, SKU…" suffix={<Kbd>F2</Kbd>} />
-        <div className="min-w-0 sm:col-span-2 xl:col-span-1"><CustomerBox customer={cart.customer} onChange={(c) => dispatch({ type: 'field', key: 'customer', value: c })} onAdd={() => setQuickAdd(true)} loyalty={settings.loyalty_enabled === '1'} /></div>
+        <div className="min-w-0 sm:col-span-2 xl:col-span-1"><CustomerBox customer={cart.customer} onChange={(c) => dispatch({ type: 'field', key: 'customer', value: c })} onAdd={(query) => setQuickAdd({ query })} loyalty={settings.loyalty_enabled === '1'} onPoints={setPointsCustomer} /></div>
       </div>
 
       {/* meta row */}
@@ -597,7 +610,6 @@ export default function POS() {
         <button type="button" className={plain} disabled={empty} onClick={() => openPay('credit')}><BookOpen className="h-[15px] w-[15px]" /> Credit sale <Kbd>F6</Kbd></button>
         {isManager && <Link to="/sales-return" className={plain} title="Sales return"><Undo2 className="h-[15px] w-[15px]" /> Return</Link>}
         <div className="min-w-2 flex-1" />
-        <button type="button" className={cls(act, 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800 dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900')} disabled={empty} onClick={() => openPay('pay')}><Layers className="h-[15px] w-[15px]" /> Split / bKash <Kbd className="!border-white/30 !bg-transparent !text-white/70 dark:!border-slate-500 dark:!text-slate-600">F7</Kbd></button>
         <button type="button" className={cls(act, 'h-[46px] border-0 bg-emerald-600 px-[18px] text-white hover:bg-emerald-700')} disabled={empty || busy} onClick={quickCash}><Banknote className="h-[15px] w-[15px]" /> Cash <Kbd light>F9</Kbd></button>
         <button type="button" className={cls(act, 'h-[46px] border-0 bg-gradient-to-br from-[#1a7cee] to-[#0b5cc0] px-[22px] text-white hover:brightness-110')} disabled={empty} onClick={() => openPay('pay')}>
           <Printer className="h-[15px] w-[15px]" /> Pay &amp; Print {tk(cart.exchange && t.leftover > 0 ? 0 : t.net)} <Kbd light>F10</Kbd>
@@ -643,7 +655,8 @@ export default function POS() {
       <QuickExpense open={expOpen} onClose={() => setExpOpen(false)} onSaved={() => { accounts.reload(); shift.reload(); }} />
       <QuotationModal open={quoteOpen} onClose={() => setQuoteOpen(false)} total={t.grand} customer={cart.customer} onSave={saveQuote} />
 
-      <PartyForm type="customer" quick open={quickAdd} onClose={() => setQuickAdd(false)} onSaved={(c) => dispatch({ type: 'field', key: 'customer', value: c })} />
+      {pointsCustomer && <CustomerPoints customer={pointsCustomer} onClose={() => setPointsCustomer(null)} />}
+      <PartyForm type="customer" quick open={Boolean(quickAdd)} initialName={quickAdd?.query} onClose={() => setQuickAdd(null)} onSaved={(c) => dispatch({ type: 'field', key: 'customer', value: c })} />
 
       <Modal open={!!done} onClose={() => setDone(null)} title={`Invoice ${done?.invoice_no || ''} completed`} size="sm"
         footer={<><button type="button" className="btn-secondary" onClick={() => setDone(null)}>New sale</button><button type="button" className="btn-primary" onClick={() => { setPrintSale(done); setDone(null); printNode(); }}><Printer className="h-4 w-4" /> Print receipt</button></>}>
@@ -695,38 +708,71 @@ function ApprovalModal({ state, busy, onClose, onApprove }) {
   );
 }
 
-/** Customer box: rich card (initials, name, phone, old due, points) or a search field (empty = Cash). */
-function CustomerBox({ customer, onChange, onAdd, loyalty }) {
-  const [editing, setEditing] = useState(false);
-  const wrap = useRef(null);
-  const named = customer && !customer.is_walk_in;
-  const initials = named ? customer.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() : '';
-  const show = named && !editing;
+/** POS uses the walk-in customer (Cash) when no named customer is selected. */
+function CustomerBox({ customer, onChange, onAdd, loyalty, onPoints }) {
+  const named = customer && !customer.is_walk_in ? customer : null;
   return (
-    <div ref={wrap} className="relative"
-      onFocusCapture={() => setEditing(true)}
-      onBlurCapture={() => setTimeout(() => { if (wrap.current && !wrap.current.contains(document.activeElement)) setEditing(false); }, 150)}>
-      <div className="[&_input]:h-11 [&_input]:rounded-xl [&_input]:pr-12 [&_input]:text-[13.5px]">
-        <PartyPicker type="customer" value={customer} onChange={(c) => { onChange(c); setEditing(false); }} placeholder="Cash — search name or phone…" allowClear={false} />
+    <div className="relative">
+      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named && (loyalty ? '[&_button.input]:pr-[9.5rem]' : '[&_button.input]:pr-20'))}>
+        <PartyPicker type="customer" value={named} onChange={onChange} placeholder="Cash sale or search customer"
+          allowClear={false} cashOption onAddCustomer={onAdd} renderCustomer={(party) => (
+            <>
+              <span className="min-w-0 flex-1">
+                <b className="block truncate leading-tight">{party.name}</b>
+                <span className="block truncate text-[11.5px] text-slate-500 dark:text-slate-400">{[party.phone, party.area].filter(Boolean).join(' · ')}</span>
+              </span>
+              {n(party.balance) > 0 && <span className="shrink-0 text-[11px] font-bold text-rose-600 dark:text-rose-300">Due {tk(party.balance)}</span>}
+            </>
+          )} />
       </div>
-      {show && (
-        <button type="button" onClick={() => wrap.current?.querySelector('input')?.focus()}
-          className="group absolute inset-0 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white pl-3 pr-12 text-left dark:border-slate-700 dark:bg-slate-900" title="Change customer">
-          <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-violet-50 text-xs font-bold text-violet-600 dark:bg-violet-900/40 dark:text-violet-300">{initials}</span>
-          <span className="min-w-0 flex-1">
-            <b className="block truncate text-[13.5px] leading-tight text-slate-900 dark:text-white">{customer.name}</b>
-            <span className="block truncate text-[11.5px] text-slate-500 dark:text-slate-400">{[customer.phone, customer.area].filter(Boolean).join(' · ')}</span>
-          </span>
-          {n(customer.balance) > 0 && <span className="inline-flex h-[22px] shrink-0 items-center rounded-full bg-rose-50 px-2 text-[11px] font-bold text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">Due {tk(customer.balance)}</span>}
-          {loyalty && <span className="hidden h-[22px] shrink-0 items-center rounded-full bg-violet-50 px-2 text-[11px] font-bold text-violet-600 dark:bg-violet-900/30 dark:text-violet-300 2xl:inline-flex">{num(customer.loyalty_points || 0)} pts</span>}
-          <span role="button" tabIndex={-1} aria-label="Remove customer" title="Back to Cash" onClick={(e) => { e.stopPropagation(); onChange(null); }}
-            className="shrink-0 rounded-md p-1 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:hover:bg-rose-900/30"><X className="h-3.5 w-3.5" /></span>
+      {named && loyalty && (
+        <button type="button" aria-label={`View loyalty points for ${named.name}`} title="View customer points"
+          onClick={() => onPoints(named)}
+          className="absolute right-20 top-1/2 inline-flex h-7 max-w-[4.4rem] -translate-y-1/2 items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-1.5 text-[11px] font-bold text-violet-700 transition hover:border-violet-400 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200 dark:hover:bg-violet-900">
+          <Gift aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="truncate tabular-nums">{num(named.loyalty_points || 0)} pts</span>
         </button>
       )}
-      <button type="button" onClick={onAdd} aria-label="Add a new customer" title="Add a new customer"
-        className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[9px] bg-ocean-50 text-ocean-600 transition hover:bg-ocean-100 dark:bg-ocean-900/40 dark:text-ocean-300">
-        <UserPlus className="h-[15px] w-[15px]" />
-      </button>
+      {named && (
+        <button type="button" aria-label="Remove customer" title="Back to Cash" onClick={() => onChange(null)}
+          className="absolute right-10 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
     </div>
+  );
+}
+
+function CustomerPoints({ customer, onClose }) {
+  const { data, loading, error, reload } = useApi(`/customers/${customer.id}`);
+  const history = data?.loyalty_history || [];
+  return (
+    <Modal open onClose={onClose} title="Customer loyalty points" size="md">
+      <div className="space-y-3 p-4">
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 dark:border-violet-800 dark:bg-violet-950/50">
+          <div className="min-w-0">
+            <p className="break-words font-bold">{data?.name || customer.name}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Available points</p>
+          </div>
+          <b className="shrink-0 text-xl tabular-nums text-violet-700 dark:text-violet-200">{num(data?.loyalty_points ?? customer.loyalty_points ?? 0)} pts</b>
+        </div>
+        {error ? <p role="alert" className="text-sm text-rose-600">Could not load points history. <button type="button" className="underline" onClick={reload}>Retry</button></p>
+          : loading ? <p role="status" className="text-sm text-slate-500">Loading points history…</p>
+          : history.length === 0 ? <p className="text-sm text-slate-500">No points activity yet.</p>
+          : <ul className="max-h-80 divide-y divide-slate-200 overflow-auto dark:divide-slate-800">
+            {history.map((row) => (
+              <li key={row.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold capitalize">{String(row.type).replaceAll('_', ' ')}</p>
+                  {row.note && <p className="break-words text-xs text-slate-500">{row.note}</p>}
+                  {row.created_at && <p className="text-xs text-slate-500">{fmtDateTime(row.created_at)}</p>}
+                </div>
+                <b className={cls('shrink-0 tabular-nums', Number(row.points) < 0 ? 'text-rose-600' : 'text-emerald-600')}>
+                  {Number(row.points) > 0 ? '+' : ''}{num(row.points)} pts
+                </b>
+              </li>
+            ))}
+          </ul>}
+      </div>
+    </Modal>
   );
 }

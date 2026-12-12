@@ -116,7 +116,7 @@ export default function Owner() {
         </div>
         <div className="card p-4 lg:col-span-2">
           <p className="mb-2 font-bold">Needs your attention</p>
-          {!notes.data?.data.length ? <p className="py-6 text-center text-sm text-slate-400">All caught up 🎉</p> : notes.data.data.map((n, i) => {
+          {!notes.data?.data.length ? <p className="py-6 text-center text-sm text-slate-400">All caught up</p> : notes.data.data.map((n, i) => {
             const I = { critical: AlertOctagon, warning: AlertTriangle, good: Sparkles, info: Info }[n.level];
             const tone = { critical: 'text-rose-600', warning: 'text-amber-600', good: 'text-emerald-600', info: 'text-ocean-600' }[n.level];
             return (

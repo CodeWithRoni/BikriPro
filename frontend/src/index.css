@@ -5,7 +5,13 @@
 @layer base {
   html, body, #root { height: 100%; }
   body { -webkit-tap-highlight-color: transparent; }
-  input[type='number']::-webkit-inner-spin-button { opacity: .4; }
+  input[type='number'] { appearance: textfield; }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
   ::selection { background: theme('colors.ocean.200'); }
   .dark ::selection { background: theme('colors.ocean.800'); }
   * { scrollbar-width: thin; scrollbar-color: theme('colors.slate.300') transparent; }

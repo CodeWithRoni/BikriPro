@@ -9,7 +9,7 @@ import { NAV, isActivePath } from './nav';
 import { SubscriptionBanner } from '../Subscription';
 import api, { getBranch, setBranch } from '../../api/client';
 import Select from '../ui/Select';
-import { toggleTheme, setMobileNav, loggedOut, settingsLoaded } from '../../store';
+import { toggleTheme, toggleSidebar, setMobileNav, loggedOut, settingsLoaded } from '../../store';
 import { cls, tk } from '../../utils/format';
 import { Modal, Field } from '../ui';
 
@@ -22,6 +22,7 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const collapsed = useSelector((s) => s.ui.sidebarCollapsed);
+  const [posSidebarCollapsed, setPosSidebarCollapsed] = useState(true);
   const theme = useSelector((s) => s.ui.theme);
   const user = useSelector((s) => s.auth.user);
   const [alerts, setAlerts] = useState({ due: [], birthdays: [], notes: [], count: 0 });
@@ -65,12 +66,17 @@ export default function AppLayout() {
   const switchBranch = (v) => { setBranch(v); window.location.reload(); };
   const branchName = branches?.data.find((b) => Number(b.id) === Number(branches.current))?.name;
   const isPos = pathname.startsWith('/pos');
+  const sidebarCollapsed = isPos ? posSidebarCollapsed : collapsed;
+  const toggleNav = () => {
+    if (isPos) setPosSidebarCollapsed((previous) => !previous);
+    else dispatch(toggleSidebar());
+  };
 
   const bellPanel = (
               <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
                 <p className="border-b border-slate-100 px-4 py-3 text-sm font-bold dark:border-slate-800">Notifications</p>
                 <div className="max-h-[26rem] overflow-y-auto">
-                  {alerts.notes.length === 0 && alerts.due.length === 0 && alerts.birthdays.length === 0 && <p className="px-4 py-6 text-center text-sm text-slate-500">All caught up 🎉</p>}
+                  {alerts.notes.length === 0 && alerts.due.length === 0 && alerts.birthdays.length === 0 && <p className="px-4 py-6 text-center text-sm text-slate-500">All caught up</p>}
                   {alerts.notes.map((n, i) => {
                     const I = { critical: AlertOctagon, warning: AlertTriangle, good: Sparkles, info: Info }[n.level];
                     const tone = { critical: 'text-rose-600', warning: 'text-amber-600', good: 'text-emerald-600', info: 'text-ocean-600' }[n.level];
@@ -103,9 +109,9 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-full">
-      <Sidebar />
+      <Sidebar collapsed={sidebarCollapsed} onToggle={toggleNav} />
       <CommandPalette />
-      <div className={cls('flex min-h-screen flex-col transition-all duration-300 ease-in-out', collapsed || isPos ? 'lg:pl-[4.75rem]' : 'lg:pl-64')}>
+      <div className={cls('flex min-h-screen flex-col transition-all duration-300 ease-in-out', sidebarCollapsed ? 'lg:pl-[4.75rem]' : 'lg:pl-64')}>
         {/* Top bar */}
         {isPos ? (
           <header className="no-print sticky top-0 z-20 flex h-[60px] items-center gap-2.5 border-b border-slate-200/80 bg-white px-3 dark:border-slate-800 dark:bg-slate-900 sm:px-[18px]">

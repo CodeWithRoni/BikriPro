@@ -178,6 +178,7 @@ r.post('/expenses', M, finance.createExpense);
 
 // ---------- Dashboard, Profit, Reports ----------
 r.get('/dashboard', reports.dashboard);
+r.get('/dashboard/analytics', reports.dashboardAnalytics);
 r.get('/reports/profit', M, reports.profit);
 r.get('/reports', M, reports.reportList);
 r.get('/reports/:name', M, reports.report);

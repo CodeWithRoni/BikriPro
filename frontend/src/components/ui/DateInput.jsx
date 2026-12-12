@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock, X } from 'lucide-react';
 import { cls } from '../../utils/format';
 
 /*
@@ -11,7 +11,7 @@ import { cls } from '../../utils/format';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sa', 'Su', 'Mo', 'Tu', 'We', 'Th', 'Fr']; // Bangladesh week starts on Saturday
 const pad = (n) => String(n).padStart(2, '0');
-const ymd = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
+const ymd = (y, m, d) => `${String(y).padStart(4, '0')}-${pad(m + 1)}-${pad(d)}`;
 const today = () => { const t = new Date(); return ymd(t.getFullYear(), t.getMonth(), t.getDate()); };
 const parse = (v) => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(v || ''); return m ? { y: +m[1], m: +m[2] - 1, d: m[3] ? +m[3] : 1 } : null; };
 
@@ -49,12 +49,14 @@ const popClass = 'fixed z-[80] rounded-2xl border border-slate-200 bg-white p-3 
 export function DateInput({ value, onChange, min, max, className = 'input', disabled, mode = 'date', placeholder, name, required, 'aria-label': ariaLabel, clearable }) {
   const isMonth = mode === 'month';
   const [open, setOpen] = useState(false);
+  const [level, setLevel] = useState(isMonth ? 'months' : 'days');
+  const headingRef = useRef(null);
   const cur = parse(value);
   const base = cur || parse(today());
   const [view, setView] = useState({ y: base.y, m: base.m });
   const btnRef = useRef(null), popRef = useRef(null);
   const pos = usePopover(open, setOpen, btnRef, popRef, isMonth ? 220 : 340);
-  useEffect(() => { if (open) { const b = parse(value) || parse(today()); setView({ y: b.y, m: b.m }); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { const b = parse(value) || parse(today()); setView({ y: b.y, m: b.m }); setLevel(isMonth ? 'months' : 'days'); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const minV = isMonth ? (min || '').slice(0, 7) : min;
   const maxV = isMonth ? (max || '').slice(0, 7) : max;
@@ -69,6 +71,23 @@ export function DateInput({ value, onChange, min, max, className = 'input', disa
   const count = new Date(view.y, view.m + 1, 0).getDate();
   const cells = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
   const step = (n) => setView((v) => { const d = new Date(v.y, v.m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
+  const minYear = parse(minV)?.y ?? 100;
+  const maxYear = parse(maxV)?.y ?? 9999;
+  const yearStart = Math.floor(view.y / 10) * 10;
+  const years = Array.from({ length: 10 }, (_, i) => yearStart + i);
+  const heading = level === 'years' ? `${yearStart}–${yearStart + 9}` : level === 'months' ? view.y : `${MONTHS[view.m]} ${view.y}`;
+  const switchLevel = (next) => {
+    setLevel(next);
+    headingRef.current?.focus();
+  };
+  const navigate = (direction) => {
+    if (level === 'days') {
+      step(direction);
+    } else {
+      const amount = level === 'years' ? 10 : 1;
+      setView((v) => ({ ...v, y: Math.min(9999, Math.max(100, v.y + direction * amount)) }));
+    }
+  };
   const t = today();
 
   return (
@@ -88,16 +107,41 @@ export function DateInput({ value, onChange, min, max, className = 'input', disa
         <div ref={popRef} role="dialog" aria-label={ariaLabel || 'Choose a date'} className={popClass}
           style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, animation: `${pos.up ? 'bpPopUp' : 'bpPop'} .12s ease-out` }}>
           <div className="mb-2 flex items-center justify-between">
-            <button type="button" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => (isMonth ? setView((v) => ({ ...v, y: v.y - 1 })) : step(-1))} aria-label="Previous"><ChevronLeft className="h-4 w-4" /></button>
-            <span className="text-sm font-bold text-slate-700 dark:text-slate-100">{isMonth ? view.y : `${MONTHS[view.m]} ${view.y}`}</span>
-            <button type="button" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => (isMonth ? setView((v) => ({ ...v, y: v.y + 1 })) : step(1))} aria-label="Next"><ChevronRight className="h-4 w-4" /></button>
+            <button type="button" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => navigate(-1)} aria-label={`Previous ${level === 'years' ? 'decade' : level === 'months' ? 'year' : 'month'}`}><ChevronLeft className="h-4 w-4" /></button>
+            <button ref={headingRef} type="button"
+              className="flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800"
+              aria-label={`${heading}, choose ${level === 'months' ? 'year' : 'month'}`}
+              onClick={() => switchLevel(level === 'months' ? 'years' : 'months')}>
+              {heading}<ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+            <button type="button" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" onClick={() => navigate(1)} aria-label={`Next ${level === 'years' ? 'decade' : level === 'months' ? 'year' : 'month'}`}><ChevronRight className="h-4 w-4" /></button>
           </div>
-          {isMonth ? (
+          {level === 'years' ? (
+            <div className="grid grid-cols-3 gap-1.5">
+              {years.map((y) => (
+                <button key={y} type="button"
+                  disabled={y < minYear || y > maxYear}
+                  onClick={() => { setView((v) => ({ ...v, y })); switchLevel('months'); }}
+                  className={cls('rounded-xl py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-30', y === view.y ? 'bg-ocean-600 text-white' : 'hover:bg-ocean-50 dark:hover:bg-slate-800')}>{y}</button>
+              ))}
+            </div>
+          ) : level === 'months' ? (
             <div className="grid grid-cols-3 gap-1.5">
               {MONTHS.map((l, i) => {
-                const v = `${view.y}-${pad(i + 1)}`;
-                return <button key={l} type="button" disabled={off(v)} onClick={() => set(v)}
-                  className={cls('rounded-xl py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-30', v === value ? 'bg-ocean-600 text-white' : 'hover:bg-ocean-50 dark:hover:bg-slate-800', v === t.slice(0, 7) && v !== value && 'text-ocean-600 ring-1 ring-ocean-200')}>{l}</button>;
+                const start = ymd(view.y, i, 1);
+                const v = start.slice(0, 7);
+                const end = ymd(view.y, i, new Date(view.y, i + 1, 0).getDate());
+                const unavailable = isMonth ? off(v) : (minV && end < minV) || (maxV && start > maxV);
+                return <button key={l} type="button" disabled={unavailable}
+                  onClick={() => {
+                    if (isMonth) {
+                      set(v);
+                    } else {
+                      setView((current) => ({ ...current, m: i }));
+                      switchLevel('days');
+                    }
+                  }}
+                  className={cls('rounded-xl py-2.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-30', v === value?.slice(0, 7) ? 'bg-ocean-600 text-white' : 'hover:bg-ocean-50 dark:hover:bg-slate-800', v === t.slice(0, 7) && v !== value?.slice(0, 7) && 'text-ocean-600 ring-1 ring-ocean-200')}>{l}</button>;
               })}
             </div>
           ) : (

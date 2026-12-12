@@ -206,11 +206,17 @@ export function ReorderSuggestions() {
   const chosen = rows.filter((r) => pick[r.variant_id] !== undefined);
 
   const makeOrder = () => {
-    const suppliers = [...new Set(chosen.map((r) => r.supplier_id || 0))];
-    if (suppliers.length > 1) toast('Items from several suppliers — the order starts with the first; add the others separately.', { icon: 'ℹ️' });
-    const sid = suppliers[0];
-    const first = chosen.filter((r) => (r.supplier_id || 0) === sid);
-    setForm({ supplier: sid ? { id: sid, name: first[0].supplier_name } : null, expected_date: addDays(7), note: '', items: first.map((r) => ({ variant_id: r.variant_id, name: r.name, label: variantLabel(r), sku: r.sku, stock: r.stock_qty, qty: pick[r.variant_id] || r.suggested_qty, unit_cost: r.last_cost })) });
+    const first = chosen[0];
+    if (!first) return;
+    const sharedSupplier = first.supplier_id && chosen.every((r) => r.supplier_id === first.supplier_id);
+    setForm({
+      supplier: sharedSupplier ? { id: first.supplier_id, name: first.supplier_name } : null,
+      expected_date: addDays(7), note: '',
+      items: chosen.map((r) => ({
+        variant_id: r.variant_id, name: r.name, label: variantLabel(r), sku: r.sku,
+        stock: r.stock_qty, qty: pick[r.variant_id] || r.suggested_qty, unit_cost: r.last_cost,
+      })),
+    });
   };
 
   const [drafting, setDrafting] = useState(false);
