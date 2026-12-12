@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Database, Download, Upload, ShieldAlert, Cloud, KeyRound, Copy, Check, Clock, HardDrive, ExternalLink, RefreshCw } from 'lucide-react';
+import { Database, LogOut, LogIn, ShieldAlert, Cloud, KeyRound, Copy, Check, Clock, HardDrive, ExternalLink, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/client';
 import useApi from '../../hooks/useApi';
@@ -8,6 +8,7 @@ import { Field, Modal, Badge, Spinner } from '../ui';
 import Select from '../ui/Select';
 import { TimeInput } from '../ui/DateInput';
 import { confirmDialog } from '../ui/Dialogs';
+import { encryptBackup, decryptBackup, MIN_BACKUP_PASSWORD } from '../../utils/backupFile';
 import { fmtDateTime, cls } from '../../utils/format';
 
 /*
@@ -54,6 +55,7 @@ export function DatabaseTab({ onOpenDrive }) {
   const modules = useApi('/settings/reset/modules');
   const fileRef = useRef(null);
   const [restore, setRestore] = useState(null);
+  const [backupForm, setBackupForm] = useState(null);
   const [reset, setReset] = useState(null);
   const [busy, setBusy] = useState('');
   const d = info.data;
@@ -64,17 +66,23 @@ export function DatabaseTab({ onOpenDrive }) {
     try {
       const res = await api.get('/settings/backup/export', { responseType: 'blob', timeout: 300000 });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(res.data);
-      a.download = `bikripro-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const encrypted = await encryptBackup(res.data, backupForm.password);
+      a.href = URL.createObjectURL(encrypted);
+      a.download = `bikripro-backup-${new Date().toISOString().slice(0, 10)}.bikripro`;
       a.click();
-      toast.success('Backup downloaded');
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      setBackupForm(null);
+      toast.success('Encrypted backup downloaded');
       info.reload();
     } catch (e) { toast.error(e.message); } finally { setBusy(''); }
   };
   const doRestore = async () => {
     setBusy('restore');
     try {
-      const fd = new FormData(); fd.append('file', restore.file); fd.append('pin', restore.pin);
+      const fd = new FormData();
+      if (restore.encrypted) fd.append('file', await decryptBackup(restore.file, restore.password), 'restored-backup.json');
+      else fd.append('file', restore.file);
+      fd.append('pin', restore.pin);
       const { data } = await api.post('/settings/backup/import', fd, { timeout: 300000 });
       toast.success(`Restored backup from ${fmtDateTime(data.exported_at)}`);
       setRestore(null);
@@ -114,16 +122,16 @@ export function DatabaseTab({ onOpenDrive }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card flex flex-col p-5">
-          <CardHead icon={Download} tone="green" title="Export Backup" />
-          <p className="flex-1 text-sm text-slate-500">Download the whole shop — products, sales, customers, accounts, settings — as one file. Keep copies on a USB drive or in your Google Drive.</p>
-          <div className="mt-4 flex justify-end"><button type="button" className="btn-primary" disabled={busy === 'export'} onClick={exportDb}>{busy === 'export' ? <Spinner className="h-4 w-4 text-white" /> : <Download className="h-4 w-4" />} Download Backup</button></div>
+          <CardHead icon={LogOut} tone="green" title="Export Backup" />
+          <p className="flex-1 text-sm text-slate-500">Save an encrypted .bikripro file with your shop data. You will need its backup passphrase to restore it.</p>
+          <div className="mt-4 flex justify-end"><button type="button" className="btn-primary" disabled={busy === 'export'} onClick={() => setBackupForm({ password: '', confirm: '' })}>{busy === 'export' ? <Spinner className="h-4 w-4 text-white" /> : <LogOut className="h-4 w-4" />} Download Backup</button></div>
         </div>
         <div className="card flex flex-col p-5">
-          <CardHead icon={Upload} tone="sky" title="Import Backup" />
-          <p className="flex-1 text-sm text-slate-500">Load a BikriPro backup file (.json, or .json.gz from Google Drive). It <b>replaces all</b> current data and needs the security PIN.</p>
+          <CardHead icon={LogIn} tone="sky" title="Import Backup" />
+          <p className="flex-1 text-sm text-slate-500">Restore a .bikripro backup or an existing .json / .json.gz backup. It <b>replaces all</b> current data and needs the security PIN.</p>
           <div className="mt-4 flex justify-end">
-            <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" /> Choose backup file</button>
-            <input ref={fileRef} type="file" accept=".json,.gz,application/json,application/gzip" className="hidden" onChange={(e) => { if (e.target.files?.[0]) setRestore({ file: e.target.files[0], pin: '' }); e.target.value = ''; }} />
+            <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}><LogIn className="h-4 w-4" /> Choose backup file</button>
+            <input ref={fileRef} type="file" accept=".bikripro,.json,.gz,application/json,application/gzip" className="hidden" onChange={(e) => { if (e.target.files?.[0]) setRestore({ file: e.target.files[0], encrypted: /\.bikripro$/i.test(e.target.files[0].name), pin: '', password: '' }); e.target.value = ''; }} />
           </div>
         </div>
       </div>
@@ -134,11 +142,26 @@ export function DatabaseTab({ onOpenDrive }) {
         <div className="mt-4 flex justify-end"><button type="button" className="btn-danger" onClick={() => setReset({ modules: [], pin: '', confirm_text: '' })}>Reset modules…</button></div>
       </div>
 
-      <Modal open={!!restore} onClose={() => setRestore(null)} title="Restore database" size="sm"
-        footer={<><button type="button" className="btn-secondary" onClick={() => setRestore(null)}>Cancel</button><button type="button" className="btn-danger" disabled={busy === 'restore' || !restore?.pin} onClick={doRestore}>{busy === 'restore' && <Spinner className="h-4 w-4 text-white" />} Replace all data</button></>}>
+      <Modal open={!!backupForm} onClose={() => { if (!busy) setBackupForm(null); }} title="Export encrypted backup" size="sm"
+        footer={<><button type="button" className="btn-secondary" disabled={Boolean(busy)} onClick={() => setBackupForm(null)}>Cancel</button>
+          <button type="button" className="btn-primary" disabled={Boolean(busy) || (backupForm?.password.trim().length ?? 0) < MIN_BACKUP_PASSWORD || backupForm?.password !== backupForm?.confirm}
+            onClick={exportDb}>{busy === 'export' && <Spinner className="h-4 w-4 text-white" />} Download .bikripro</button></>}>
+        {backupForm && <div className="space-y-3">
+          <p className="text-sm text-slate-500">Choose a passphrase of at least {MIN_BACKUP_PASSWORD} characters. Keep it separately from the backup file.</p>
+          <Field label="Backup passphrase"><input type="password" autoComplete="new-password" autoFocus className="input" value={backupForm.password}
+            onChange={(e) => setBackupForm({ ...backupForm, password: e.target.value })} /></Field>
+          <Field label="Confirm passphrase"><input type="password" autoComplete="new-password" className="input" value={backupForm.confirm}
+            onChange={(e) => setBackupForm({ ...backupForm, confirm: e.target.value })} /></Field>
+        </div>}
+      </Modal>
+
+      <Modal open={!!restore} onClose={() => { if (!busy) setRestore(null); }} title="Restore database" size="sm"
+        footer={<><button type="button" className="btn-secondary" disabled={Boolean(busy)} onClick={() => setRestore(null)}>Cancel</button><button type="button" className="btn-danger" disabled={Boolean(busy) || !restore?.pin || (restore?.encrypted && !restore.password)} onClick={doRestore}>{busy === 'restore' && <Spinner className="h-4 w-4 text-white" />} Replace all data</button></>}>
         {restore && <div className="space-y-3">
           <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-900/20 dark:text-rose-300">All current data will be replaced by <b>{restore.file.name}</b>. This cannot be undone.</p>
-          <Field label="Security PIN"><input type="password" inputMode="numeric" className="input" autoFocus value={restore.pin} onChange={(e) => setRestore({ ...restore, pin: e.target.value })} /></Field>
+          {restore.encrypted && <Field label="Backup passphrase"><input type="password" autoComplete="off" className="input" autoFocus value={restore.password}
+            onChange={(e) => setRestore({ ...restore, password: e.target.value })} /></Field>}
+          <Field label="Security PIN"><input type="password" inputMode="numeric" className="input" autoFocus={!restore.encrypted} value={restore.pin} onChange={(e) => setRestore({ ...restore, pin: e.target.value })} /></Field>
         </div>}
       </Modal>
 

@@ -10,7 +10,7 @@
 import env from '../config/env.js';
 import { query } from '../config/db.js';
 import * as settings from './settings.service.js';
-import { sendSms, render, receiptLink } from './sms.service.js';
+import { sendSms, sendOwnerSms, render, receiptLink } from './sms.service.js';
 
 async function runBirthdayWishes() {
   const s = await settings.getAll();
@@ -76,8 +76,8 @@ async function runOwnerSummary({ force = false, date = null } = {}) {
   const fmt = (n) => Math.round(Number(n)).toLocaleString('en-IN');
   const cash = x.cash_variance ? ` Cash ${x.cash_variance < 0 ? 'short' : 'over'} ${fmt(Math.abs(x.cash_variance))}.` : '';
   const message = `${s.shop_name} ${d}: Sale ${fmt(x.sales)} Tk (${x.bills} bills), Profit ${fmt(x.gross)}, Expense ${fmt(x.expenses)}, Collected ${fmt(x.collected)}, Return ${fmt(x.returns)}, New due ${fmt(x.due)}.${cash}`;
-  const r = await sendSms({ phone: s.owner_phone, message, purpose: 'owner' });
-  return { status: r.status, message };
+  const result = await sendOwnerSms({ numbers: s.owner_phone, message });
+  return { ...result, message };
 }
 
 /** Everything that runs once a day. */

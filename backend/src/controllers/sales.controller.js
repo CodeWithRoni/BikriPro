@@ -8,7 +8,7 @@ import { adjustStock } from '../services/stock.service.js';
 import { recordTxn, methodFor } from '../services/accounts.service.js';
 import * as loyalty from '../services/loyalty.service.js';
 import * as settings from '../services/settings.service.js';
-import { sendSaleSms, sendSms, render, receiptLink } from '../services/sms.service.js';
+import { sendSaleSms, sendSms, sendOwnerSms, render, receiptLink } from '../services/sms.service.js';
 import { activeOffers, computeOffers } from '../utils/offers.js';
 import { HttpError } from '../utils/http.js';
 
@@ -262,7 +262,7 @@ async function bigSaleAlert(sale) {
   const limit = Number(st.big_sale_amount) || 0;
   if (!limit || st.big_sale_sms !== '1' || !st.owner_phone || Number(sale.grand_total) < limit) return;
   const who = sale.customer?.name ? ` to ${sale.customer.name}` : '';
-  await sendSms({ phone: st.owner_phone, purpose: 'owner',
+  await sendOwnerSms({ numbers: st.owner_phone,
     message: `${st.shop_name}: big sale ${sale.invoice_no}${who} — ${Math.round(Number(sale.grand_total))} Tk (paid ${Math.round(Number(sale.paid_amount))}).` });
 }
 

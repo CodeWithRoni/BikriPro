@@ -11,7 +11,7 @@ import * as backup from '../services/backup.service.js';
 import * as drive from '../services/drive.service.js';
 import zlib from 'node:zlib';
 import { saveShopLogo } from '../services/image.service.js';
-import { sendSms, balance as smsBalance, recentLog as smsRecentLog, safeGatewayUrl } from '../services/sms.service.js';
+import { sendSms, balance as smsBalance, recentLog as smsRecentLog, safeGatewayUrl, ownerRecipients } from '../services/sms.service.js';
 import { runBirthdayWishes, runDueReminders, runDailyJobs } from '../services/cron.service.js';
 import { asyncHandler, badRequest, forbidden, requireFields } from '../utils/http.js';
 import { logActivity } from '../utils/activity.js';
@@ -40,6 +40,11 @@ export const updateSettings = asyncHandler(async (req, res) => {
   if (body.sms_method !== undefined && !['GET', 'POST'].includes(String(body.sms_method).toUpperCase())) throw badRequest('Method must be GET or POST');
   for (const k of ['sms_url']) {
     if (body[k]) { try { safeGatewayUrl(String(body[k]).replace(/\{\w+\}/g, 'x')); } catch (e) { throw badRequest(e.message); } }
+  }
+  if (Object.hasOwn(body, 'owner_phone')) {
+    const { invalid } = ownerRecipients(body.owner_phone);
+    if (invalid) throw badRequest('Enter valid Bangladeshi mobile numbers separated by commas.');
+    body.owner_phone = String(body.owner_phone ?? '').split(',').map((entry) => entry.trim()).filter(Boolean).join(', ');
   }
   await settings.setMany(body);
   // A new API key (sent only when changed; never sent back)

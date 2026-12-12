@@ -25,14 +25,13 @@ const FIELDS = [
   ['brand', 'Brand'], ['category', 'Category Name'], ['attribute', 'Attribute Category'], ['size', 'Size'],
   ['color', 'Color'], ['sku', 'SKU'], ['barcodeCaption', 'Barcode Label'], ['barcodeNumber', 'Barcode Number'],
   ['price', 'Selling Price'], ['discount', 'Discount Selling Price'], ['discountAsPrice', 'Discounted Price as Price'],
-  ['mrp', 'MRP'], ['includeVat', 'Include VAT'], ['vatLabel', '+ VAT'],
+  ['includeVat', 'Include VAT'], ['vatLabel', '+ VAT'],
   ['manufactured', 'Manufacture Date'], ['expiry', 'Expire Date'],
 ];
 const EXTRA_FIELDS = [
   ['attribute', 'attribute_category', 'Attribute category', 'text'],
   ['manufactured', 'manufactured_on', 'Manufacture date', 'date'],
   ['discount', 'discount_price', 'Discount selling price', 'number'],
-  ['mrp', 'mrp', 'Printed MRP', 'number'],
 ];
 const initialFields = { shop: true, name: true, size: true, color: true, price: true, barcodeNumber: true };
 const pricePresent = (value) => value !== '' && value !== null && value !== undefined && Number.isFinite(Number(value)) && Number(value) >= 0;
@@ -54,7 +53,6 @@ function Label({ item, show, shop, priceField, priceCaption, barcodeCaption, wid
   const selling = show.discountAsPrice && pricePresent(discount) ? discount : show.price ? base : null;
   const vat = Math.max(0, Number(shop.vat_percent) || 0);
   const displayPrice = (value) => num(Math.round(Number(value) * (show.includeVat ? 1 + vat / 100 : 1) * 100) / 100);
-  const sellingCaption = show.mrp && priceCaption === 'MRP' && pricePresent(item.mrp) ? 'Price' : priceCaption;
   const vatSuffix = show.vatLabel && !show.includeVat && vat > 0 ? ' + VAT' : '';
   const small = heightMm < 28;
   const meta = [
@@ -66,9 +64,8 @@ function Label({ item, show, shop, priceField, priceCaption, barcodeCaption, wid
     show.expiry && item.expiry_date && ('Exp ' + fmtDate(item.expiry_date)),
   ].filter(Boolean);
   const prices = [
-    (show.price || show.discountAsPrice) && pricePresent(selling) && (sellingCaption + ' ৳' + displayPrice(selling) + vatSuffix),
+    (show.price || show.discountAsPrice) && pricePresent(selling) && ([priceCaption, '৳' + displayPrice(selling)].filter(Boolean).join(' ') + vatSuffix),
     show.discount && !show.discountAsPrice && pricePresent(discount) && ('Offer ৳' + displayPrice(discount) + vatSuffix),
-    show.mrp && pricePresent(item.mrp) && ('MRP ৳' + num(item.mrp)),
   ].filter(Boolean);
   const text = { maxWidth: '100%', overflowWrap: 'anywhere', fontSize: small ? 6.5 : 7.5 };
   return (
@@ -100,6 +97,8 @@ export default function BarcodeLabels() {
   const [queue, setQueue] = useState([]);
   const [show, setShow] = useState(initialFields);
   const [priceCaption, setPriceCaption] = useState('MRP');
+  const [customCaption, setCustomCaption] = useState('');
+  const printedCaption = priceCaption === 'custom' ? customCaption.trim() : priceCaption;
   const [barcodeCaption, setBarcodeCaption] = useState('');
   const printable = useRef(null);
   const [mode, setMode] = useState('thermal');
@@ -144,14 +143,14 @@ export default function BarcodeLabels() {
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${layout.cols}, ${dims.w}mm)`, gridAutoRows: `${dims.h}mm`, width: '200mm', background: '#fff' }}>
         {labels.map((it, i) => (
           // eslint-disable-next-line react/no-array-index-key
-          <div key={i} style={{ outline: '0.1mm dashed #ddd', pageBreakInside: 'avoid' }}><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={priceCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
+          <div key={i} style={{ outline: '0.1mm dashed #ddd', pageBreakInside: 'avoid' }}><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={printedCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
         ))}
       </div>
     ) : (
       <div>
         {labels.map((it, i) => (
           // eslint-disable-next-line react/no-array-index-key
-          <div key={i} style={{ pageBreakAfter: 'always', breakAfter: 'page' }}><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={priceCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
+          <div key={i} style={{ pageBreakAfter: 'always', breakAfter: 'page' }}><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={printedCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
         ))}
       </div>
     )
@@ -217,8 +216,13 @@ export default function BarcodeLabels() {
             {show.barcodeCaption && <Field label="Barcode label text"><input className="input" value={barcodeCaption} onChange={(e) => setBarcodeCaption(e.target.value)} /></Field>}
             {(show.price || show.discountAsPrice) && <div className="grid grid-cols-2 gap-2">
               <Field label="Price source"><Select className="input" value={priceField} onChange={(e) => setPriceField(e.target.value)}><option value="retail_price">Retail</option><option value="wholesale_price">Wholesale</option></Select></Field>
-              <Field label="Price caption"><Select className="input" value={priceCaption} onChange={(e) => setPriceCaption(e.target.value)}><option>Price</option><option>MRP</option><option>Tk</option></Select></Field>
+              <Field label="Price caption"><Select className="input" value={priceCaption} onChange={(e) => setPriceCaption(e.target.value)}><option>Price</option><option>MRP</option><option>Tk</option><option value="custom">Custom</option></Select></Field>
             </div>}
+            {(show.price || show.discountAsPrice) && priceCaption === 'custom' && (
+              <Field label="Custom price caption">
+                <input className="input" value={customCaption} onChange={(e) => setCustomCaption(e.target.value)} />
+              </Field>
+            )}
             {extraFields.length > 0 && <p className="text-xs text-slate-500">Enter extra details per item in the print queue.</p>}
           </div>
 
@@ -252,7 +256,7 @@ export default function BarcodeLabels() {
                 <div className="flex flex-wrap gap-3">
                   {labels.slice(0, 60).map((it, i) => (
                     // eslint-disable-next-line react/no-array-index-key
-                    <div key={i} className="shadow-md"><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={priceCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
+                    <div key={i} className="shadow-md"><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={printedCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
                   ))}
                   {labels.length > 60 && <p className="self-center text-sm text-slate-500">+{labels.length - 60} more…</p>}
                 </div>

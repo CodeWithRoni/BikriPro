@@ -79,9 +79,9 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
           autoFocus={cashOption && open && Boolean(value)}
           autoComplete={cashOption ? 'off' : undefined}
           aria-label={cashOption ? 'Search customers' : undefined}
-          aria-expanded={cashOption ? true : undefined}
+          aria-expanded={cashOption ? open : undefined}
           className={cls('input pl-9', cashOption && onAddCustomer && (canAddPhone ? 'pr-36' : 'pr-12'))}
-          placeholder={cashOption ? (open ? 'Search name or phone…' : placeholder) : value ? '' : placeholder || `Search ${type} by name / phone`}
+          placeholder={!cashOption && value ? '' : placeholder || `Search ${type} by name / phone`}
           value={open ? q : cashOption ? '' : value ? `${value.name}${value.phone ? ` · ${value.phone}` : ''}` : ''}
           onFocus={() => { setOpen(true); setQ(''); }}
           onClick={cashOption ? () => setOpen(true) : undefined}

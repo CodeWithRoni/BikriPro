@@ -57,7 +57,7 @@ export default function Settings() {
       {tab === 'smsfeatures' && <SmsSettingsTab s={s} setS={setS} save={save} />}
       {tab === 'owner' && (
         <Section icon={Crown} title="Owner alerts on your mobile" onSave={() => save(['owner_phone', 'owner_daily_sms', 'big_sale_amount', 'big_sale_sms', 'online_default_delivery'])}>
-          <Field label="Owner mobile number" hint="Summary and alert SMS go here"><input className="input" inputMode="tel" placeholder="01XXXXXXXXX" {...bind('owner_phone')} /></Field>
+          <Field label="Owner mobile numbers" hint="Separate numbers with commas. Summary and alert SMS go to each number."><input className="input" inputMode="tel" placeholder="017XXXXXXXX, 018XXXXXXXX" {...bind('owner_phone')} /></Field>
           <label className="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" className="accent-ocean-600" {...toggle('owner_daily_sms')} /> SMS me yesterday's summary every morning</label>
           <Field label="Big sale amount (Tk)" hint="Bills at or above this are highlighted — 0 turns it off"><input type="number" min="0" className="input" {...bind('big_sale_amount')} /></Field>
           <label className="flex items-center gap-2 self-end pb-3 text-sm"><input type="checkbox" className="accent-ocean-600" {...toggle('big_sale_sms')} /> SMS me right away on a big sale</label>
