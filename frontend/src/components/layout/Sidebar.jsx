@@ -76,8 +76,9 @@ export default function Sidebar({ collapsed, onToggle }) {
             ? <img src={fileUrl(shopLogo)} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700" />
             : <img src="./icon-192.png" alt="BikriPro" className="h-10 w-10 shrink-0 rounded-xl" />}
           <div className={cls('min-w-0 flex-1 overflow-hidden', EASE, collapsed ? 'lg:w-0 lg:opacity-0' : 'opacity-100')}>
-            <p className={cls('truncate font-extrabold uppercase leading-tight tracking-tight text-slate-900 dark:text-white', (shopName || '').length > 22 ? 'text-[12.5px]' : (shopName || '').length > 16 ? 'text-[13.5px]' : 'text-[15px]')} title={shopName || 'BikriPro'}>{shopName || 'BikriPro'}</p>
-            <p className="truncate text-[11px] text-slate-500"><b className="font-semibold text-ocean-600 dark:text-ocean-300">BikriPro</b> · Shop management &amp; POS</p>
+            <p className="truncate font-bold leading-tight tracking-[-0.01em] text-slate-900 dark:text-white" title={shopName || 'BikriPro'}
+              style={{ fontSize: (shopName || '').length > 22 ? 12 : (shopName || '').length > 17 ? 13 : 15 }}>{shopName || 'BikriPro'}</p>
+            <p className="mt-0.5 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">BikriPro · Shop management &amp; POS</p>
           </div>
           <button type="button" onClick={closeMobile} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden" aria-label="Close menu">
             <X className="h-5 w-5" />
