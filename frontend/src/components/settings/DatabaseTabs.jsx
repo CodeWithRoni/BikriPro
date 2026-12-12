@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Database, LogOut, LogIn, ShieldAlert, Cloud, KeyRound, Copy, Check, Clock, HardDrive, ExternalLink, RefreshCw } from 'lucide-react';
+import { Database, ArrowUpFromLine, ArrowDownToLine, ShieldAlert, Cloud, KeyRound, Copy, Check, Clock, HardDrive, ExternalLink, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/client';
 import useApi from '../../hooks/useApi';
@@ -116,15 +116,15 @@ export function DatabaseTab({ onOpenDrive }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="card flex flex-col p-5">
-          <CardHead icon={LogOut} tone="green" title="Export Backup" />
+          <CardHead icon={ArrowUpFromLine} tone="green" title="Export Backup" />
           <p className="flex-1 text-sm text-slate-500">Save an encrypted .bikripro file with your shop data. You will need its backup passphrase to restore it.</p>
-          <div className="mt-4 flex justify-end"><button type="button" className="btn-primary" disabled={busy === 'export'} onClick={() => setBackupForm({ password: '', confirm: '' })}>{busy === 'export' ? <Spinner className="h-4 w-4 text-white" /> : <LogOut className="h-4 w-4" />} Download Backup</button></div>
+          <div className="mt-4 flex justify-end"><button type="button" className="btn-primary" disabled={busy === 'export'} onClick={() => setBackupForm({ password: '', confirm: '' })}>{busy === 'export' ? <Spinner className="h-4 w-4 text-white" /> : <ArrowUpFromLine className="h-4 w-4" />} Download Backup</button></div>
         </div>
         <div className="card flex flex-col p-5">
-          <CardHead icon={LogIn} tone="sky" title="Import Backup" />
+          <CardHead icon={ArrowDownToLine} tone="sky" title="Import Backup" />
           <p className="flex-1 text-sm text-slate-500">Restore a .bikripro backup or an existing .json / .json.gz backup. It <b>replaces all</b> current data and needs the security PIN.</p>
           <div className="mt-4 flex justify-end">
-            <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}><LogIn className="h-4 w-4" /> Choose backup file</button>
+            <button type="button" className="btn-secondary" onClick={() => fileRef.current?.click()}><ArrowDownToLine className="h-4 w-4" /> Choose backup file</button>
             <input ref={fileRef} type="file" accept=".bikripro,.json,.gz,application/json,application/gzip" className="hidden" onChange={(e) => { if (e.target.files?.[0]) setRestore({ file: e.target.files[0], encrypted: /\.bikripro$/i.test(e.target.files[0].name), pin: '', password: '' }); e.target.value = ''; }} />
           </div>
         </div>

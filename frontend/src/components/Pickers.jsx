@@ -87,7 +87,7 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
           onClick={cashOption ? () => setOpen(true) : undefined}
           onChange={(e) => { setQ(e.target.value); if (cashOption) setOpen(true); }}
         />}
-        {cashOption && onAddCustomer && (
+        {cashOption && onAddCustomer && (open || !value || value.is_walk_in) && (
           <button type="button" aria-label={canAddPhone ? `Add “${searchedPhone}”` : 'Add new customer'} title={canAddPhone ? `Add “${searchedPhone}”` : 'Add new customer'}
             className={cls('absolute right-1.5 top-1/2 flex h-8 -translate-y-1/2 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-500',
               canAddPhone ? 'max-w-[8.5rem] bg-amber-300 px-2 text-slate-900 hover:bg-amber-400' : 'w-8 bg-ocean-50 text-ocean-600 hover:bg-ocean-100 dark:bg-ocean-900/40 dark:text-ocean-300')}

@@ -39,17 +39,77 @@ export default function CustomerDisplay() {
   ];
   const items = st?.items || [];
   const thanks = st?.done;
+  const idle = !thanks && items.length === 0;
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
+  const fsButton = !fullScreen && (
+    <button type="button" aria-label="Full screen" title="Full screen" onClick={enterFullScreen}
+      className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-slate-900/80 text-slate-200 hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-300">
+      <Maximize aria-hidden="true" className="h-4 w-4" />
+    </button>
+  );
+
+  // Nothing on the till: the shop itself, big and in the middle
+  if (idle) {
+    return (
+      <div className="relative flex h-screen flex-col overflow-hidden bg-gradient-to-br from-slate-950 via-[#0b1730] to-[#0b2a55] text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-ocean-500/20 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -right-40 h-[38rem] w-[38rem] rounded-full bg-sky-400/10 blur-3xl" />
+        {fsButton}
+        <main className="relative flex flex-1 flex-col items-center justify-center px-6 text-center">
+          <div className="relative mb-8">
+            <div aria-hidden="true" className="absolute -inset-5 rounded-[2.5rem] bg-gradient-to-br from-ocean-400/40 to-sky-300/10 blur-xl" />
+            <div className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-[2rem] border border-white/20 bg-white shadow-2xl sm:h-40 sm:w-40">
+              {shop.shop_logo ? <img src={fileUrl(shop.shop_logo)} alt="" className="h-full w-full object-contain p-3" />
+                : <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-ocean-500 to-ocean-700 text-6xl font-extrabold text-white">{(shop.shop_name || 'B').trim()[0]?.toUpperCase()}</span>}
+            </div>
+          </div>
+          <h1 className="max-w-5xl break-words text-5xl font-extrabold leading-tight tracking-tight sm:text-6xl lg:text-7xl">{shop.shop_name || 'BikriPro'}</h1>
+          <div aria-hidden="true" className="mx-auto my-6 flex items-center gap-3">
+            <span className="h-px w-16 bg-gradient-to-r from-transparent to-ocean-300/70" />
+            <span className="h-2 w-2 rounded-full bg-ocean-300" />
+            <span className="h-px w-16 bg-gradient-to-l from-transparent to-ocean-300/70" />
+          </div>
+          {shop.shop_address && (
+            <p className="flex max-w-4xl items-start justify-center gap-2 text-lg text-slate-200 sm:text-xl">
+              <MapPin aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-ocean-300" /><span className="[overflow-wrap:anywhere]">{shop.shop_address}</span>
+            </p>
+          )}
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            {[[Phone, shop.shop_phone], [Mail, shop.shop_email], [Building2, shop.shop_bin && `BIN ${shop.shop_bin}`]].map(([Icon, v], i) => v && (
+              <span key={i} className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-base text-slate-100 backdrop-blur sm:text-lg">
+                <Icon aria-hidden="true" className="h-4 w-4 text-ocean-300" />{v}
+              </span>
+            ))}
+          </div>
+          <div className="mt-12">
+            {st?.customer ? (
+              <>
+                <p className="text-lg text-ocean-200">Welcome · স্বাগতম</p>
+                <p className="mt-1 text-3xl font-bold sm:text-4xl">{st.customer}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-3xl font-bold sm:text-4xl">Welcome</p>
+                <p className="mt-1 text-xl text-slate-300">স্বাগতম</p>
+              </>
+            )}
+          </div>
+          {fullScreenError && !fullScreen && <p role="status" className="mt-4 text-xs text-amber-200">Press F11 to enter full screen.</p>}
+        </main>
+        <footer className="relative flex shrink-0 items-center justify-between px-8 pb-6 text-sm text-slate-400">
+          <span>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          <span className="text-2xl font-semibold tabular-nums text-slate-200">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen flex-col bg-gradient-to-br from-slate-950 via-[#0b1730] to-[#0b2a55] text-white">
       <header className="grid shrink-0 gap-3 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 lg:px-8">
         <div className="relative flex min-w-0 items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-          {!fullScreen && (
-            <button type="button" aria-label="Full screen" title="Full screen" onClick={enterFullScreen}
-              className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-300">
-              <Maximize aria-hidden="true" className="h-4 w-4" />
-            </button>
-          )}
+          {fsButton}
           <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ocean-400/15 text-ocean-200">
             {shop.shop_logo ? <img src={fileUrl(shop.shop_logo)} alt="" className="h-full w-full bg-white object-contain p-1" /> : <ShoppingBag className="h-7 w-7" />}
           </div>
@@ -114,11 +174,6 @@ export default function CustomerDisplay() {
             <p className="text-2xl font-extrabold sm:text-3xl">Thank you!</p>
             <p className="mt-0.5 text-sm text-slate-300 sm:text-base">ধন্যবাদ, আবার আসবেন</p>
           </footer>
-        </div>
-      ) : items.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
-          <p className="text-4xl font-extrabold">Welcome</p>
-          <p className="text-xl text-slate-300">স্বাগতম</p>
         </div>
       ) : (
         <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 px-4 pb-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-1 lg:gap-6 lg:px-8 lg:pb-8">
