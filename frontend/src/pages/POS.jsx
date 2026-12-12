@@ -175,18 +175,24 @@ export default function POS() {
   }, [cart, payments, settings, offers]);
   // Customer display (second screen): mirror the cart; after a sale "thank you" stays until the next item
   const lastDone = useRef(null);
+  const displayShop = useMemo(() => ({
+    shop_name: settings.shop_name, shop_logo: settings.shop_logo, shop_phone: settings.shop_phone,
+    shop_address: settings.shop_address, shop_email: settings.shop_email, shop_bin: settings.shop_bin,
+  }), [settings]);
   useEffect(() => {
-    if (!cart.items.length && lastDone.current) { postToDisplay({ done: lastDone.current, items: [] }); return; }
+    if (!cart.items.length && lastDone.current) { postToDisplay({ shop: displayShop, done: lastDone.current, items: [] }); return; }
     lastDone.current = null;
     postToDisplay({
+      shop: displayShop,
       customer: cart.customer && !cart.customer.is_walk_in ? cart.customer.name : null,
+      customerAddress: cart.customer && !cart.customer.is_walk_in ? cart.customer.address || cart.customer.area : null,
       items: cart.items.map((i) => {
         const off = offers.lines[i.variant_id]?.amount || 0;
         return { name: i.name, label: i.label, qty: n(i.qty), price: n(i.unit_price), saved: r2(n(i.discount) + off), total: r2(n(i.qty) * n(i.unit_price) - n(i.discount) - off) };
       }),
       qty: t.qty, subtotal: r2(t.subtotal), discount: r2(t.subtotal - t.lines + t.billDiscount + n(cart.roundOff)), vat: t.vat, total: t.net,
     });
-  }, [cart, offers, t]);
+  }, [cart, offers, t, displayShop]);
   const cartQty = useMemo(() => Object.fromEntries(cart.items.map((i) => [i.variant_id, n(i.qty)])), [cart.items]);
 
   // ---------- actions ----------
@@ -321,7 +327,7 @@ export default function POS() {
       reset(); setPayMode(null); setSheet(false); reloadAll();
       setApproval(null);
       lastDone.current = { total: data.grand_total, paid: data.paid_amount, change: data.change_amount, due: data.due_amount };
-      postToDisplay({ done: lastDone.current, items: [] });
+      postToDisplay({ shop: displayShop, done: lastDone.current, items: [] });
       // Cash drawer on a serial port (Shop Setup → Receipt): open it when cash was taken
       if (settings.cash_drawer === 'serial' && pays.some((p) => n(p.amount) > 0 && accList.find((a) => a.id === p.account_id)?.type === 'cash')) {
         kickDrawer().then((ok) => { if (!ok) toast('Cash drawer: choose its port in Shop Setup → Receipt', { icon: '🗄️' }); }).catch((e) => toast.error(`Cash drawer: ${e.message}`));
