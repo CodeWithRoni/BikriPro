@@ -97,9 +97,9 @@ export default function CustomerDisplay() {
           </div>
           {fullScreenError && !fullScreen && <p role="status" className="mt-4 text-xs text-amber-200">Press F11 to enter full screen.</p>}
         </main>
-        <footer className="relative flex shrink-0 items-center justify-between px-8 pb-6 text-sm text-slate-400">
-          <span>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
-          <span className="text-2xl font-semibold tabular-nums text-slate-200">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+        <footer className="relative flex shrink-0 items-end justify-between gap-4 px-8 pb-7 sm:px-10">
+          <span className="text-xl font-medium text-slate-300 sm:text-2xl">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          <span className="text-4xl font-bold tabular-nums tracking-tight text-white sm:text-5xl">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
         </footer>
       </div>
     );
