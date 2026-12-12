@@ -7,6 +7,7 @@
  */
 import env from '../config/env.js';
 import { query } from '../config/db.js';
+import { currentTenant } from '../utils/context.js';
 import * as settings from './settings.service.js';
 
 function render(template, vars) {
@@ -192,7 +193,7 @@ async function sendSms({ phone, message, purpose = 'custom', customerId = null }
 }
 
 /**
- * The customer's receipt page on the shop's own address (<shop>.bikripro.bd/#/r/<token>), made here on the
+ * The customer's receipt page on the shop's own address (<shop>.bikripro.bd/r/<token>), made here on the
  * server from the shop's address — never taken from the app. Gives the invoice a link token if it has none.
  */
 async function receiptLink(saleId) {
@@ -204,7 +205,8 @@ async function receiptLink(saleId) {
     row = (await query('UPDATE sales SET public_token = COALESCE(public_token, ?) WHERE id = ? RETURNING public_token', [randomBytes(12).toString('base64url'), saleId]))[0];
   }
   const base = String((await settings.getAll()).public_app_url || '').replace(/#.*$/, '').replace(/\/?$/, '/');
-  return `${base}#/r/${row.public_token}`;
+  // The multi-shop VPS web app has clean addresses; elsewhere (Supabase / GitHub Pages copy) links keep #/
+  return currentTenant()?.baseUrl ? `${base}r/${row.public_token}` : `${base}#/r/${row.public_token}`;
 }
 
 async function sendSaleSms(sale, customer) {

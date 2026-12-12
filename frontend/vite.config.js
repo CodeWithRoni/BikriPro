@@ -3,8 +3,9 @@ import react from '@vitejs/plugin-react';
 
 // base './' so the same build works on the web, inside Electron (file://)
 // and inside Capacitor (Android/iOS WebView).
-export default defineConfig({
-  base: './',
+export default defineConfig(({ mode }) => ({
+  // The VPS web app uses clean addresses (/sales/12), so its files must load from the site root
+  base: mode === 'vps' ? '/' : './',
   plugins: [react()],
   server: {
     port: 5173,
@@ -14,4 +15,4 @@ export default defineConfig({
     },
   },
   build: { outDir: 'dist', sourcemap: false, chunkSizeWarningLimit: 900 },
-});
+}));

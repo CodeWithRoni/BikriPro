@@ -52,7 +52,8 @@ export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 && !err.config?.url?.includes('/auth/login')) onUnauthorized?.();
+    // (the subscription check runs on every page, also before login — its 401 means nothing)
+    if (err.response?.status === 401 && !/\/auth\/login|\/subscription/.test(err.config?.url || '')) onUnauthorized?.();
     // Multi-shop server: the shop is paused (unpaid subscription)
     if (err.response?.status === 403 && err.response?.data?.paused) window.dispatchEvent(new CustomEvent('bp:paused', { detail: err.response.data.message }));
     const message = err.response?.data?.message

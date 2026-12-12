@@ -1,3 +1,4 @@
+import { appUrl } from './appUrl';
 /**
  * Customer display: a second window (on a screen facing the customer) that mirrors the POS cart.
  * The POS posts the cart on a BroadcastChannel; the display page listens. Same browser/app only.
@@ -38,6 +39,6 @@ export function onDisplay(fn) {
 
 /** Open the display window (from a click). */
 export function openDisplay() {
-  const url = `${window.location.href.split('#')[0]}#/customer-display`;
+  const url = appUrl('customer-display');
   window.open(url, 'bp-customer-display', 'popup,width=1024,height=700');
 }

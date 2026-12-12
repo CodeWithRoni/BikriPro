@@ -6,6 +6,7 @@ import api from '../api/client';
 import { Spinner } from './ui';
 import { cls } from '../utils/format';
 import { promptDialog, infoDialog } from './ui/Dialogs';
+import { appUrl } from '../utils/appUrl';
 
 /** Public link to a receipt, opened from the shop's web app (works on any phone, no login). */
 export function receiptUrl(token, settings) {
@@ -14,7 +15,7 @@ export function receiptUrl(token, settings) {
     base = `${window.location.origin}${window.location.pathname}`;
   }
   if (!base) base = 'https://codewithroni.github.io/BikriPro/app/';
-  return `${base.replace(/#.*$/, '').replace(/\/?$/, '/')}#/r/${token}`;
+  return appUrl(`r/${token}`, base);
 }
 
 /** 01XXXXXXXXX → 8801XXXXXXXXX for wa.me */

@@ -183,7 +183,7 @@ export function SmsGatewayTab({ s, setS, reload }) {
   );
 }
 
-const SAMPLE = { name: 'Rahim', shop: 'Your Shop', invoice: 'INV-000123', total: '2,500', paid: '2,000', due: '500', points: '25', date: '19 Dec 2026', link: 'https://yourshop.bikripro.bd/#/r/Ab12Cd34Ef56Gh78' };
+const SAMPLE = { name: 'Rahim', shop: 'Your Shop', invoice: 'INV-000123', total: '2,500', paid: '2,000', due: '500', points: '25', date: '19 Dec 2026', link: 'https://yourshop.bikripro.bd/r/Ab12Cd34Ef56Gh78' };
 const CARDS = [
   { on: 'sms_on_sale', tpl: 'sms_sale_template', icon: ReceiptIcon, title: 'Sale invoice SMS', who: 'To the customer after every sale with a named customer (Cash sales never get one).', vars: '{name} {shop} {invoice} {total} {paid} {due} {points} {link}', link: true },
   { on: 'sms_due_reminder', tpl: 'sms_due_template', icon: HandCoins, title: 'Due reminder SMS', who: 'Automatically on the next payment date — and from Due Collection → Remind.', vars: '{name} {shop} {due} {date} {link}', link: true, repeat: true },

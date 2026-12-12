@@ -74,7 +74,7 @@ export default function Sidebar({ collapsed, onToggle }) {
           {/* the shop first (its own logo when it has one), BikriPro underneath */}
           {shopLogo
             ? <img src={fileUrl(shopLogo)} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700" />
-            : <img src="./icon-192.png" alt="BikriPro" className="h-10 w-10 shrink-0 rounded-xl" />}
+            : <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="BikriPro" className="h-10 w-10 shrink-0 rounded-xl" />}
           <div className={cls('min-w-0 flex-1 overflow-hidden', EASE, collapsed ? 'lg:w-0 lg:opacity-0' : 'opacity-100')}>
             <p className="truncate font-bold leading-tight tracking-[-0.01em] text-slate-900 dark:text-white" title={shopName || 'BikriPro'}
               style={{ fontSize: (shopName || '').length > 22 ? 12 : (shopName || '').length > 17 ? 13 : 15 }}>{shopName || 'BikriPro'}</p>

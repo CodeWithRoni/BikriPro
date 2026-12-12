@@ -133,7 +133,7 @@ async function google(url, { method = 'GET', token, body, headers = {}, form } =
 export async function finishConnect({ code, state, error }) {
   const st = await checkState(state);
   if (!st) return { redirect: null, error: 'This Google sign-in link is old or not for this shop. Try Connect again.' };
-  const back = (result) => `${st.origin}/#/settings?tab=drive&drive=${result}`;
+  const back = (result) => `${st.origin}/${currentTenant()?.baseUrl ? '' : '#/'}settings?tab=drive&drive=${result}`;
   if (error || !code) return { redirect: back('cancelled') };
   try {
     const c = await creds();
