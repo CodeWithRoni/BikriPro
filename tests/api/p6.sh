@@ -111,3 +111,19 @@ PUR=$($PSQL -tAc "select purchase_id from purchase_items where variant_id=$PHV o
 PI=$($PSQL -tAc "select id from purchase_items where variant_id=$PHV order by id desc limit 1")
 j -XPOST $B/purchases/returns -d '{"purchase_id":'$PUR',"items":[{"purchase_item_id":'$PI',"qty":1}]}' | py 'print("purchase return", d.get("return_no") is not None, d.get("message"))'
 j "$B/products/variants/$PHV/serials?status=in_stock" | py 'print("in stock", sorted(x["serial"] for x in d))'
+echo "== choose the serials that come back"
+j -XPOST $B/purchases -d '{"supplier_id":'$SUP',"items":[{"variant_id":'$PHV',"qty":4,"unit_cost":9000,"serials":["IMEI005","IMEI006","IMEI007","IMEI008"]}]}' | py 'print("purchase", d.get("invoice_no") is not None)'
+S4=$(j -XPOST $B/sales -d '{"items":[{"variant_id":'$PHV',"qty":2,"serials":["IMEI005","IMEI006"]}],"payments":[{"account_id":1,"amount":24000}]}' | py 'print(d["id"])')
+j $B/sales/$S4 | py 'print("left on invoice", d["items"][0]["serials_left"])'
+j -XPOST $B/sales/returns -d '{"sale_id":'$S4',"items":[{"sale_item_id":'$(sitem $S4)',"qty":1,"restock":false,"serials":["IMEI006"]}]}' | py 'print("damaged return", d.get("total"))'
+$PSQL -tAc "select serial, status, sale_id is null from variant_serials where serial='IMEI006'"
+$PSQL -tAc "select serials from sale_return_items order by id desc limit 1"
+j $B/sales/$S4 | py 'print("left on invoice", d["items"][0]["serials_left"])'
+j -XPOST $B/sales/exchange -d '{"sale_id":'$S4',"return_items":[{"sale_item_id":'$(sitem $S4)',"qty":1,"serials":["IMEI005"]}],"items":[{"variant_id":'$PHV',"qty":1,"serials":["IMEI007"]}],"payments":[]}' | py 'print("exchange", d.get("invoice_no") is not None, d.get("message"))'
+j "$B/products/variants/$PHV/serials?status=in_stock" | py 'print("in stock", sorted(x["serial"] for x in d))'
+OO=$(j -XPOST $B/online-orders -d '{"source":"facebook","customer_name":"Phone Buyer","phone":"01712345066","address":"Mirpur","items":[{"variant_id":'$PHV',"qty":1,"unit_price":12000}],"delivery_charge":0}' | py 'print(d["id"])')
+j -XPOST $B/online-orders/$OO/status -d '{"status":"confirmed"}' >/dev/null
+j $B/online-orders/$OO | py 'print("order item serial?", d["items"][0]["track_serial"])'
+j -XPOST $B/online-orders/$OO/status -d '{"status":"shipped"}' | py 'print(d.get("message"))'
+j -XPOST $B/online-orders/$OO/status -d '{"status":"shipped","serials":{"'$($PSQL -tAc "select id from online_order_items where order_id=$OO")'":["IMEI008"]}}' | py 'print("shipped", d["status"])'
+$PSQL -tAc "select serial, status from variant_serials where serial='IMEI008'"

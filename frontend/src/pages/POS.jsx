@@ -364,7 +364,7 @@ export default function POS() {
       const { data } = cart.exchange
         ? await api.post('/sales/exchange', {
           ...body, sale_id: cart.exchange.sale_id, leftover: cart.leftover,
-          return_items: cart.exchange.items.map((r) => ({ sale_item_id: r.sale_item_id, qty: r.qty, restock: r.restock !== false })),
+          return_items: cart.exchange.items.map((r) => ({ sale_item_id: r.sale_item_id, qty: r.qty, restock: r.restock !== false, serials: r.serials })),
         })
         : await api.post('/sales', body);
       toast.success(cart.exchange ? `Exchange done — ${data.invoice_no}` : `${data.invoice_no} completed`);

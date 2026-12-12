@@ -273,7 +273,9 @@ async function loadSale(id) {
     `SELECT s.*, u.name AS cashier, e.name AS salesperson, cu.name AS cancelled_by_name FROM sales s LEFT JOIN users u ON u.id = s.user_id
      LEFT JOIN employees e ON e.id = s.salesperson_id LEFT JOIN users cu ON cu.id = s.cancelled_by WHERE s.id = ?`, [id]);
   if (!sale) return null;
-  sale.items = await query('SELECT si.*, (SELECT MAX(vs.warranty_until) FROM variant_serials vs WHERE vs.sale_item_id = si.id) AS warranty_until FROM sale_items si WHERE si.sale_id = ? ORDER BY si.id', [id]);
+  sale.items = await query(`SELECT si.*, (SELECT MAX(vs.warranty_until) FROM variant_serials vs WHERE vs.sale_item_id = si.id) AS warranty_until,
+      (SELECT array_agg(vs.serial ORDER BY vs.id) FROM variant_serials vs WHERE vs.sale_item_id = si.id AND vs.status = 'sold') AS serials_left
+    FROM sale_items si WHERE si.sale_id = ? ORDER BY si.id`, [id]);
   sale.payments = await query(
     'SELECT sp.*, a.name AS account_name FROM sale_payments sp JOIN accounts a ON a.id = sp.account_id WHERE sp.sale_id = ?', [id]);
   sale.customer = sale.customer_id
@@ -283,7 +285,7 @@ async function loadSale(id) {
   if (sale.exchange_return_id) {
     const r = await one('SELECT r.id, r.return_no, r.total_amount, r.refund_amount, r.exchange_credit, s.invoice_no FROM sale_returns r JOIN sales s ON s.id = r.sale_id WHERE r.id = ?', [sale.exchange_return_id]);
     if (r) {
-      r.items = await query(`SELECT ri.qty, ri.unit_price, ri.line_total, si.product_name, si.variant_label FROM sale_return_items ri
+      r.items = await query(`SELECT ri.qty, ri.unit_price, ri.line_total, ri.serials, si.product_name, si.variant_label FROM sale_return_items ri
         JOIN sale_items si ON si.id = ri.sale_item_id WHERE ri.sale_return_id = ?`, [r.id]);
       r.cash_refund = money(Number(r.total_amount) - Number(sale.exchange_credit));
       sale.exchange = r;
@@ -452,10 +454,11 @@ async function returnTx(conn, req, b, { exchange = false, withDelivery = false }
       'INSERT INTO sale_returns (return_no, sale_id, customer_id, total_amount, cost_total, refund_amount, exchange_credit, account_id, reason, user_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
       [no, sale.id, sale.customer_id, total, money(cost), exchange ? total : refund, exchange ? total : 0, refund > 0 ? accountId : null, b.reason || (exchange ? 'Exchange' : null), req.user.id]);
     for (const l of lines) {
-      await conn.query('INSERT INTO sale_return_items (sale_return_id, sale_item_id, variant_id, qty, unit_price, line_total, restock) VALUES (?,?,?,?,?,?,?)',
+      const ri = await conn.q('INSERT INTO sale_return_items (sale_return_id, sale_item_id, variant_id, qty, unit_price, line_total, restock) VALUES (?,?,?,?,?,?,?)',
         [ins.insertId, l.it.id, l.it.variant_id, l.qty, l.unit, l.lineTotal, l.restock ? 1 : 0]);
       await conn.query('UPDATE sale_items SET returned_qty = returned_qty + ? WHERE id = ?', [l.qty, l.it.id]);
-      await saleBack(conn, { item: l.it, qty: l.qty, restock: l.restock, serials: l.serials });
+      const back = await saleBack(conn, { item: l.it, qty: l.qty, restock: l.restock, serials: l.serials });
+      if (back.length) await conn.query("UPDATE sale_return_items SET serials = string_to_array(?, E'\\n') WHERE id = ?", [back.join('\n'), ri.insertId]);
     }
     // Non-refunded value settles this invoice's due first
     const settle = exchange ? 0 : Math.min(money(total - refund), Number(sale.due_amount));
@@ -516,7 +519,7 @@ export const getReturn = asyncHandler(async (req, res) => {
 // ---------- Exchange ----------
 /**
  * POST /sales/exchange
- * { sale_id, return_items: [{ sale_item_id, qty, restock? }], items: [...new items like POST /sales],
+ * { sale_id, return_items: [{ sale_item_id, qty, restock?, serials? }], items: [...new items like POST /sales],
  *   payments?, invoice_discount?, round_off?, customer_id?, next_payment_date?, reason?,
  *   leftover?: 'cash' | 'credit', refund_account_id? }
  * One receipt: the returned goods' value pays for the new items. The customer pays the

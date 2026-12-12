@@ -86,6 +86,7 @@ create index if not exists sale_item_batches_item_idx on public.sale_item_batche
 
 alter table public.sale_items add column if not exists serials text[];
 alter table public.purchase_items add column if not exists serials text[];
+alter table public.sale_return_items add column if not exists serials text[];
 alter table public.purchase_items add column if not exists batch_no text;
 alter table public.purchase_items add column if not exists expiry_date date;
 

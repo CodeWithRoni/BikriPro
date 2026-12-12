@@ -12,6 +12,7 @@ import Select from '../components/ui/Select';
 import { ProductPicker, AccountSelect } from '../components/Pickers';
 import FilterBar, { useFilters, toParams, Sum } from '../components/FilterBar';
 import { tk, num, fmtDateTime, variantLabel, cls } from '../utils/format';
+import { StockSerials } from '../components/pos/SerialPicker';
 
 export const SOURCES = [['facebook', 'Facebook'], ['instagram', 'Instagram'], ['whatsapp', 'WhatsApp'], ['website', 'Website'], ['phone', 'Phone call'], ['daraz', 'Daraz'], ['other', 'Other']];
 export const COURIERS = [['pathao', 'Pathao'], ['steadfast', 'Steadfast'], ['redx', 'RedX'], ['paperfly', 'Paperfly'], ['sundarban', 'Sundarban'], ['ecourier', 'eCourier'], ['own', 'Own delivery man'], ['other', 'Other']];
@@ -262,7 +263,7 @@ function OrderView({ id, onClose, onEdit, onChanged }) {
         <button type="button" className="btn-secondary" onClick={printLabel}><Printer className="h-4 w-4" /> Label</button>
         {o.status === 'new' && <button type="button" className="btn-primary" disabled={busy} onClick={() => move('confirmed')}><CheckCircle2 className="h-4 w-4" /> Confirmed by phone</button>}
         {o.status === 'confirmed' && <button type="button" className="btn-primary" disabled={busy} onClick={() => move('packed')}><Package className="h-4 w-4" /> Packed</button>}
-        {['confirmed', 'packed'].includes(o.status) && <button type="button" className="btn-primary" disabled={busy} onClick={() => setShip({ courier: o.courier || 'pathao', tracking_no: '', courier_charge: '' })}><Truck className="h-4 w-4" /> Ship</button>}
+        {['confirmed', 'packed'].includes(o.status) && <button type="button" className="btn-primary" disabled={busy} onClick={() => setShip({ courier: o.courier || 'pathao', tracking_no: '', courier_charge: '', serials: {} })}><Truck className="h-4 w-4" /> Ship</button>}
         {o.status === 'shipped' && <button type="button" className="btn-primary" disabled={busy} onClick={() => move('delivered')}><PackageCheck className="h-4 w-4" /> Delivered</button>}
       </>}>
       {!o ? <div className="flex justify-center py-8"><Spinner /></div> : (
@@ -311,13 +312,20 @@ function OrderView({ id, onClose, onEdit, onChanged }) {
         </div>
       )}
       <Modal open={Boolean(ship)} onClose={() => setShip(null)} title="Hand over to the courier" size="sm"
-        footer={<><button type="button" className="btn-secondary" onClick={() => setShip(null)}>Back</button><button type="button" className="btn-primary" disabled={busy} onClick={() => move('shipped', ship)}><Truck className="h-4 w-4" /> Ship now</button></>}>
+        footer={<><button type="button" className="btn-secondary" onClick={() => setShip(null)}>Back</button><button type="button" className="btn-primary" disabled={busy || o.items.some((i) => i.track_serial && (ship?.serials?.[i.id] || []).length !== Number(i.qty))} onClick={() => move('shipped', ship)}><Truck className="h-4 w-4" /> Ship now</button></>}>
         {ship && (
           <div className="space-y-3">
             <p className="text-sm text-slate-500">Shipping makes the sale: stock leaves this branch and the COD amount is kept as the customer's due until the courier pays.</p>
             <Field label="Courier"><Select className="input" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })}>{COURIERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
             <Field label="Tracking / consignment no"><input className="input" value={ship.tracking_no} onChange={(e) => setShip({ ...ship, tracking_no: e.target.value })} /></Field>
             <Field label="Courier's charge" hint="Your cost — booked as an expense when the courier pays"><input type="number" min="0" className="input" value={ship.courier_charge} onChange={(e) => setShip({ ...ship, courier_charge: e.target.value })} /></Field>
+            {o.items.filter((i) => i.track_serial).map((i) => (
+              <div key={i.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="text-sm font-semibold">{i.name}{variantLabel(i) && <span className="font-normal text-slate-500"> · {variantLabel(i)}</span>}</p>
+                <p className="mb-1 text-xs text-slate-500">Which pieces go in the parcel? Tap or scan {num(i.qty)} serial number{Number(i.qty) === 1 ? '' : 's'}.</p>
+                <StockSerials variantId={i.variant_id} need={i.qty} value={ship.serials[i.id] || []} onChange={(v) => setShip({ ...ship, serials: { ...ship.serials, [i.id]: v } })} />
+              </div>
+            ))}
           </div>
         )}
       </Modal>

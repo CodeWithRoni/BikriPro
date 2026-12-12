@@ -136,9 +136,9 @@ export async function saleOut(conn, { info, qty, serials, saleId, saleItemId, br
 
 /** Part of a sale line comes back (return with restock, or the invoice is cancelled). */
 export async function saleBack(conn, { item, qty, restock = true, serials = null, branchId = null }) {
-  if (!item.variant_id) return;
+  if (!item.variant_id) return [];
   const info = await itemInfo(conn, item.variant_id).catch(() => null);
-  if (!info || info.kind === 'service') return;
+  if (!info || info.kind === 'service') return [];
   if (info.kind === 'bundle') {
     for (const p of info.parts) {
       if (restock) {
@@ -146,13 +146,13 @@ export async function saleBack(conn, { item, qty, restock = true, serials = null
         await giveBackBatches(conn, item.id, p.variant_id, Number(qty) * Number(p.qty));
       }
     }
-    return;
+    return [];
   }
   if (restock) {
     await adjustStock(conn, item.variant_id, Number(qty), { allowNegative: true, branchId });
     await giveBackBatches(conn, item.id, item.variant_id, qty);
   }
-  if (info.track_serial && restock) {
+  if (info.track_serial) {
     let back = cleanSerials(serials);
     const sold = (await conn.q("SELECT serial FROM variant_serials WHERE sale_item_id = ? AND status = 'sold' ORDER BY id DESC", [item.id])).map((r) => r.serial);
     if (back.length) {
@@ -160,10 +160,14 @@ export async function saleBack(conn, { item, qty, restock = true, serials = null
       if (bad) throw badRequest(`Serial ${bad} was not sold on this invoice line`);
     } else back = sold.slice(0, Number(qty));
     if (back.length !== Number(qty)) throw badRequest(`${info.name}: choose ${qty} serial number${Number(qty) > 1 ? 's' : ''} to take back`);
+    // Restocked → sellable again. Not restocked (damaged) → no longer on the customer's invoice, but not in stock either.
     for (const s of back) {
-      await conn.query("UPDATE variant_serials SET status = 'in_stock', sale_id = NULL, sale_item_id = NULL, sold_at = NULL, warranty_until = NULL WHERE serial = ?", [s]);
+      await conn.query(`UPDATE variant_serials SET status = ?, sale_id = NULL, sale_item_id = NULL, sold_at = ${restock ? 'NULL' : 'sold_at'}, warranty_until = NULL WHERE serial = ?`,
+        [restock ? 'in_stock' : 'sold', s]);
     }
+    return back;
   }
+  return [];
 }
 
 /** Goods bought: stock + optional batch + serials. */

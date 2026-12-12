@@ -7,12 +7,14 @@ import { PageHeader, Empty, Field, Spinner, Pagination, useDebounced } from '../
 import FilterBar, { useFilters, toParams, Sum } from '../components/FilterBar';
 import { AccountSelect } from '../components/Pickers';
 import { tk, fmtDateTime, num, monthStart, todayStr } from '../utils/format';
+import { ReturnSerials } from '../components/pos/SerialPicker';
 
 export default function SalesReturn() {
   const [invNo, setInvNo] = useState('');
   const [sale, setSale] = useState(null);
   const [qty, setQty] = useState({});
   const [restock, setRestock] = useState({});
+  const [sns, setSns] = useState({}); // sale_item_id → serials coming back
   const [refund, setRefund] = useState('');
   const [account, setAccount] = useState(null);
   const [reason, setReason] = useState('');
@@ -25,7 +27,7 @@ export default function SalesReturn() {
       const r = await api.get('/sales', { params: { q: invNo.trim(), limit: 1 } });
       if (!r.data.data.length) return toast.error('Invoice not found');
       const { data } = await api.get(`/sales/${r.data.data[0].id}`);
-      setSale(data); setQty({}); setRestock({}); setRefund('');
+      setSale(data); setQty({}); setRestock({}); setSns({}); setRefund('');
     } catch (err) { toast.error(err.message); }
   };
 
@@ -34,7 +36,7 @@ export default function SalesReturn() {
   const suggestedRefund = sale?.customer_id ? Math.max(value - sale.due_amount, 0) : value;
 
   const submit = async () => {
-    const items = sale.items.filter((i) => Number(qty[i.id]) > 0).map((i) => ({ sale_item_id: i.id, qty: Number(qty[i.id]), restock: restock[i.id] !== false }));
+    const items = sale.items.filter((i) => Number(qty[i.id]) > 0).map((i) => ({ sale_item_id: i.id, qty: Number(qty[i.id]), restock: restock[i.id] !== false, serials: i.serials_left?.length ? sns[i.id] : undefined }));
     if (!items.length) return toast.error('Enter return quantity');
     setBusy(true);
     try {
@@ -66,10 +68,15 @@ export default function SalesReturn() {
                   const left = i.qty - i.returned_qty;
                   return (
                     <tr key={i.id}>
-                      <td>{i.product_name}<div className="text-xs text-slate-500">{i.variant_label}</div></td>
+                      <td>{i.product_name}<div className="text-xs text-slate-500">{i.variant_label}</div>
+                        {i.serials_left?.length > 0 && left > 0 && <ReturnSerials serials={i.serials_left} value={sns[i.id] || []}
+                          onChange={(v) => { setSns({ ...sns, [i.id]: v }); setQty({ ...qty, [i.id]: v.length || '' }); }} />}
+                      </td>
                       <td className="text-right">{num(i.qty)}</td><td className="text-right">{num(i.returned_qty)}</td>
                       <td className="text-right">{tk((i.line_total / i.qty) * ratio)}</td>
-                      <td><input type="number" min="0" max={left} disabled={left <= 0} className="input w-24 py-1.5" value={qty[i.id] || ''} onChange={(e) => setQty({ ...qty, [i.id]: Math.min(Number(e.target.value), left) || '' })} /></td>
+                      <td>{i.serials_left?.length > 0
+                        ? <span className="inline-block w-24 py-1.5 text-center font-semibold" title="Tap the serial numbers coming back">{qty[i.id] || 0}</span>
+                        : <input type="number" min="0" max={left} disabled={left <= 0} className="input w-24 py-1.5" value={qty[i.id] || ''} onChange={(e) => setQty({ ...qty, [i.id]: Math.min(Number(e.target.value), left) || '' })} />}</td>
                       <td><input type="checkbox" className="accent-ocean-600" checked={restock[i.id] !== false} onChange={(e) => setRestock({ ...restock, [i.id]: e.target.checked })} /></td>
                     </tr>
                   );

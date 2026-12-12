@@ -78,3 +78,16 @@ search custom: ['Silk Saree']
 == purchase return of serial / batch
 purchase return True None
 in stock ['IMEI002', 'IMEI003']
+== choose the serials that come back
+purchase True
+left on invoice ['IMEI005', 'IMEI006']
+damaged return 12000
+IMEI006|sold|t
+{IMEI006}
+left on invoice ['IMEI005']
+exchange True None
+in stock ['IMEI002', 'IMEI003', 'IMEI005', 'IMEI008']
+order item serial? True
+Phone X: scan 1 serial number (got 0)
+shipped shipped
+IMEI008|sold

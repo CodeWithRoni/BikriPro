@@ -26,7 +26,7 @@ async function loadOrder(id) {
      LEFT JOIN accounts a ON a.id = o.advance_account_id LEFT JOIN accounts sa ON sa.id = o.settle_account_id WHERE o.id = ?`, [id]);
   if (!o) return null;
   o.items = await query(
-    `SELECT i.*, p.name, v.sku, v.size, v.color, bp_stock(v.id, @BRANCH) AS stock_qty FROM online_order_items i
+    `SELECT i.*, p.name, p.kind, p.track_serial, v.sku, v.size, v.color, bp_item_stock(v.id, @BRANCH) AS stock_qty FROM online_order_items i
      JOIN product_variants v ON v.id = i.variant_id JOIN products p ON p.id = v.product_id WHERE i.order_id = ? ORDER BY i.id`, [id]);
   return o;
 }
@@ -155,7 +155,7 @@ export const setStatus = asyncHandler(async (req, res) => {
       const cod = money(Number(o.total) - Number(o.advance_paid));
       const sale = await createSaleTx(conn, req, {
         customer_id: cust.id,
-        items: items.map((i) => ({ variant_id: i.variant_id, qty: Number(i.qty), unit_price: Number(i.unit_price), discount: Number(i.discount) })),
+        items: items.map((i) => ({ variant_id: i.variant_id, qty: Number(i.qty), unit_price: Number(i.unit_price), discount: Number(i.discount), serials: b.serials?.[i.id] })), // serials: { order item id: [serial…] } for serial-numbered products
         invoice_discount: Number(o.discount), delivery_charge: Number(o.delivery_charge),
         payments: Number(o.advance_paid) > 0 ? [{ account_id: o.advance_account_id, amount: Number(o.advance_paid), trx_ref: o.advance_ref }] : [],
         next_payment_date: cod > 0 ? today() : null, note: `Online order ${o.order_no} (${o.source})`,

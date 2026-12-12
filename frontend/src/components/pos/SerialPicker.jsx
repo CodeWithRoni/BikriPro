@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import api from '../../api/client';
 import { Modal, Spinner } from '../ui';
 import CameraScanner, { cameraScanSupported } from '../ui/CameraScanner';
-import { cls, variantLabel } from '../../utils/format';
+import { cls, variantLabel, num } from '../../utils/format';
 
 /**
  * Which pieces are being sold: scan / type serial (IMEI) numbers or tick them from the ones in stock.
@@ -60,5 +60,54 @@ export default function SerialPicker({ ask, onDone }) {
       </div>
       <CameraScanner open={cam} onClose={() => setCam(false)} onCode={typed} />
     </Modal>
+  );
+}
+
+/**
+ * Which pieces of an invoice line come back (Sales Return / Exchange): tap the serials, or scan one into the box.
+ * serials: the serials still sold on that line · value: the chosen ones
+ */
+export function ReturnSerials({ serials, value, onChange }) {
+  const [code, setCode] = useState('');
+  const toggle = (s) => onChange(value.includes(s) ? value.filter((x) => x !== s) : [...value, s]);
+  const scan = () => {
+    const s = code.trim();
+    if (!s) return;
+    if (!serials.includes(s)) toast.error(`${s} was not sold on this line`);
+    else if (!value.includes(s)) toggle(s);
+    setCode('');
+  };
+  return (
+    <div className="mt-1.5 space-y-1.5">
+      <div className="flex flex-wrap gap-1">
+        {serials.map((s) => (
+          <button type="button" key={s} onClick={() => toggle(s)}
+            className={cls('inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-mono text-[11px] transition',
+              value.includes(s) ? 'border-ocean-500 bg-ocean-50 text-ocean-700 dark:bg-ocean-900/40 dark:text-ocean-300' : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:text-slate-300')}>
+            {value.includes(s) && <Check className="h-3 w-3" />}{s}
+          </button>
+        ))}
+      </div>
+      {serials.length > 3 && (
+        <input className="input-sm w-48 font-mono text-xs" placeholder="Scan the serial coming back" value={code}
+          onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scan(); } }} />
+      )}
+    </div>
+  );
+}
+
+/** Choose `need` serials of a variant from those in stock (e.g. when an online order is handed to the courier). */
+export function StockSerials({ variantId, need, value, onChange }) {
+  const [list, setList] = useState(null);
+  useEffect(() => {
+    api.get(`/products/variants/${variantId}/serials`, { params: { status: 'in_stock' } }).then((r) => setList(r.data.map((x) => x.serial))).catch(() => setList([]));
+  }, [variantId]);
+  if (list === null) return <Spinner className="h-4 w-4" />;
+  if (!list.length) return <p className="text-xs text-rose-600">No serial numbers in stock for this product.</p>;
+  return (
+    <div>
+      <p className={cls('text-[11px] font-semibold', value.length === Number(need) ? 'text-emerald-600' : 'text-amber-600')}>{value.length} of {num(need)} chosen</p>
+      <ReturnSerials serials={list} value={value} onChange={(v) => onChange(v.length > Number(need) ? v.slice(-Number(need)) : v)} />
+    </div>
   );
 }
