@@ -77,7 +77,7 @@ async function runOwnerSummary({ force = false, date = null } = {}) {
   const cash = x.cash_variance ? ` Cash ${x.cash_variance < 0 ? 'short' : 'over'} ${fmt(Math.abs(x.cash_variance))}.` : '';
   const message = `${s.shop_name} ${d}: Sale ${fmt(x.sales)} Tk (${x.bills} bills), Profit ${fmt(x.gross)}, Expense ${fmt(x.expenses)}, Collected ${fmt(x.collected)}, Return ${fmt(x.returns)}, New due ${fmt(x.due)}.${cash}`;
   const result = await sendOwnerSms({ numbers: s.owner_phone, message });
-  return { ...result, message };
+  return { status: result.status, message };
 }
 
 /** Everything that runs once a day. */
