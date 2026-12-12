@@ -172,6 +172,7 @@ r.post('/collections', need('collect'), finance.createCollection);
 r.get('/accounts', finance.listAccounts);
 r.post('/accounts', A, finance.createAccount);
 r.put('/accounts/:id', A, finance.updateAccount);
+r.get('/accounts/report', need('accounts'), finance.accountsReport);
 r.get('/accounts/:id/transactions', need('accounts'), finance.accountStatement);
 r.post('/accounts/transfer', need('accounts'), finance.transfer);
 r.post('/accounts/:id/entry', need('accounts'), finance.manualEntry);

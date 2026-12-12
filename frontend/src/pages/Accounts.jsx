@@ -8,9 +8,15 @@ import { PageHeader, Modal, Field, DateRange, StatCard, Empty } from '../compone
 import FilterBar, { useFilters, Sum } from '../components/FilterBar';
 import { AccountSelect } from '../components/Pickers';
 import Select from '../components/ui/Select';
+import AccountsReport from '../components/AccountsReport';
+import { can } from '../components/layout/nav';
 import { tk, num, fmtDate, todayStr, monthStart, cls } from '../utils/format';
 
 const ICON = { cash: Banknote, mfs: Smartphone, card: CreditCard, bank: Building2 };
+const NAME_HINT = { cash: 'e.g. Cash Drawer 2, Owner cash box', mfs: 'e.g. bKash Merchant', bank: 'e.g. BRAC Bank — Current', card: 'e.g. City Bank POS machine' };
+const ALL_PROVIDERS = ['bKash', 'Nagad', 'Rocket', 'Upay', 'Tap', 'OK Wallet', 'DBBL', 'City Bank', 'BRAC Bank', 'Islami Bank', 'Sonali Bank', 'EBL'];
+/** The name still just repeats a provider chip (or is empty), so picking another provider renames it too. */
+const followsProvider = (e) => !String(e.name || '').trim() || ALL_PROVIDERS.includes(String(e.name).trim()) || String(e.name).trim() === String(e.provider || '').trim();
 const PROVIDERS = { mfs: ['bKash', 'Nagad', 'Rocket', 'Upay', 'Tap', 'OK Wallet'], bank: ['DBBL', 'City Bank', 'BRAC Bank', 'Islami Bank', 'Sonali Bank', 'EBL'] };
 
 export default function Accounts() {
@@ -22,6 +28,8 @@ export default function Accounts() {
   const [transfer, setTransfer] = useState(null);
   const [entry, setEntry] = useState(null);
   const [stmt, setStmt] = useState(null);
+  const [report, setReport] = useState(null); // null = closed · '' = every account · 'cash' | 'mfs' | 'bank' | 'card'
+  const canReport = can(useSelector((st) => st.auth.user), 'accounts');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('type');
   const [f, set, reset] = useFilters({ type: '', status: 'active', bal: '', provider: '' });
@@ -60,8 +68,8 @@ export default function Accounts() {
       {(
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <StatCard label="All accounts" value={tk(data?.totals.all)} icon={Landmark} />
-            {['cash', 'mfs', 'bank', 'card'].map((t) => <StatCard key={t} label={t.toUpperCase()} value={tk(data?.totals[t])} icon={ICON[t]} tone={{ cash: 'green', mfs: 'rose', bank: 'ocean', card: 'violet' }[t]} />)}
+            <StatCard label="All accounts" value={tk(data?.totals.all)} icon={Landmark} sub="Full report" onClick={canReport ? () => setReport('') : undefined} />
+            {['cash', 'mfs', 'bank', 'card'].map((t) => <StatCard key={t} label={t.toUpperCase()} value={tk(data?.totals[t])} icon={ICON[t]} tone={{ cash: 'green', mfs: 'rose', bank: 'ocean', card: 'violet' }[t]} sub="Full report" onClick={canReport ? () => setReport(t) : undefined} />)}
           </div>
           <FilterBar
             search={{ value: q, onChange: setQ, placeholder: 'Account name, provider, number or branch…' }}
@@ -104,10 +112,10 @@ export default function Accounts() {
         footer={<><button type="button" className="btn-secondary" onClick={() => setEdit(null)}>Cancel</button><button type="button" className="btn-primary" onClick={save}>Save</button></>}>
         {edit && (
           <div className="space-y-3">
-            {!edit.id && <div className="grid grid-cols-4 gap-1.5">{['cash', 'mfs', 'bank', 'card'].map((t) => { const I = ICON[t]; return <button type="button" key={t} onClick={() => setEdit({ ...edit, type: t })} className={cls('flex flex-col items-center gap-1 rounded-xl border-2 p-2 text-xs font-semibold uppercase', edit.type === t ? 'border-ocean-500 text-ocean-700 dark:text-ocean-300' : 'border-slate-200 dark:border-slate-700')}><I className="h-5 w-5" />{t}</button>; })}</div>}
-            {PROVIDERS[edit.type] && <div className="flex flex-wrap gap-1.5">{PROVIDERS[edit.type].map((p) => <button type="button" key={p} className={cls('chip', edit.provider === p && 'chip-active')} onClick={() => setEdit({ ...edit, provider: p, name: edit.name || p })}>{p}</button>)}</div>}
-            <Field label="Account name"><input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="e.g. bKash Merchant" /></Field>
-            <Field label={edit.type === 'mfs' ? 'Wallet number' : 'Account number'}><input className="input" value={edit.account_no || ''} onChange={(e) => setEdit({ ...edit, account_no: e.target.value })} /></Field>
+            {!edit.id && <div className="grid grid-cols-4 gap-1.5">{['cash', 'mfs', 'bank', 'card'].map((t) => { const I = ICON[t]; return <button type="button" key={t} onClick={() => setEdit({ ...edit, type: t, provider: t === edit.type ? edit.provider : '', name: followsProvider(edit) ? '' : edit.name, account_no: t === 'cash' ? '' : edit.account_no })} className={cls('flex flex-col items-center gap-1 rounded-xl border-2 p-2 text-xs font-semibold uppercase', edit.type === t ? 'border-ocean-500 text-ocean-700 dark:text-ocean-300' : 'border-slate-200 dark:border-slate-700')}><I className="h-5 w-5" />{t}</button>; })}</div>}
+            {PROVIDERS[edit.type] && <div className="flex flex-wrap gap-1.5">{PROVIDERS[edit.type].map((p) => <button type="button" key={p} className={cls('chip', edit.provider === p && 'chip-active')} onClick={() => setEdit({ ...edit, provider: p, name: followsProvider(edit) ? p : edit.name })}>{p}</button>)}</div>}
+            <Field label="Account name"><input className="input" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder={NAME_HINT[edit.type]} /></Field>
+            {edit.type !== 'cash' && <Field label={{ mfs: 'Wallet number', bank: 'Account number', card: 'Terminal / merchant ID' }[edit.type]}><input className="input" value={edit.account_no || ''} onChange={(e) => setEdit({ ...edit, account_no: e.target.value })} placeholder={{ mfs: '01XXXXXXXXX', bank: 'e.g. 1234 5678 9012', card: 'Optional' }[edit.type]} /></Field>}
             {edit.type === 'bank' && <Field label="Branch"><input className="input" value={edit.branch || ''} onChange={(e) => setEdit({ ...edit, branch: e.target.value })} /></Field>}
             {branchList.length > 1 && (
               <Field label="Used by" hint="A branch's cash drawer is only offered in that branch">
@@ -148,6 +156,7 @@ export default function Accounts() {
       </Modal>
 
       <Statement account={stmt} onClose={() => setStmt(null)} />
+      <AccountsReport type={report} onClose={() => setReport(null)} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Undo2, Search } from 'lucide-react';
+import { Undo2, X } from 'lucide-react';
+import InvoiceSearch from '../components/pos/InvoiceSearch';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
@@ -10,7 +11,6 @@ import { tk, fmtDateTime, num, monthStart, todayStr } from '../utils/format';
 import { ReturnSerials } from '../components/pos/SerialPicker';
 
 export default function SalesReturn() {
-  const [invNo, setInvNo] = useState('');
   const [sale, setSale] = useState(null);
   const [qty, setQty] = useState({});
   const [restock, setRestock] = useState({});
@@ -21,15 +21,13 @@ export default function SalesReturn() {
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReload] = useState(0);
 
-  const find = async (e) => {
-    e?.preventDefault();
+  const open = async (row) => {
     try {
-      const r = await api.get('/sales', { params: { q: invNo.trim(), limit: 1 } });
-      if (!r.data.data.length) return toast.error('Invoice not found');
-      const { data } = await api.get(`/sales/${r.data.data[0].id}`);
-      setSale(data); setQty({}); setRestock({}); setSns({}); setRefund('');
+      const { data } = await api.get(`/sales/${row.id}`);
+      setSale(data); setQty({}); setRestock({}); setSns({}); setRefund(''); setReason('');
     } catch (err) { toast.error(err.message); }
   };
+  const clear = () => { setSale(null); setQty({}); setRestock({}); setSns({}); setRefund(''); setReason(''); };
 
   const ratio = sale ? sale.grand_total / (sale.items.reduce((s, i) => s + i.line_total, 0) || 1) : 1;
   const value = sale ? sale.items.reduce((s, i) => s + Math.round(((i.line_total * ratio * (Number(qty[i.id]) || 0)) / i.qty) * 100) / 100, 0) : 0;
@@ -42,23 +40,25 @@ export default function SalesReturn() {
     try {
       const { data } = await api.post('/sales/returns', { sale_id: sale.id, items, refund_amount: refund === '' ? undefined : Number(refund), account_id: account, reason });
       toast.success(`${data.return_no}: ${tk(data.total)} returned, ${tk(data.refund)} refunded`);
-      setSale(null); setInvNo(''); setReload((n) => n + 1);
+      clear(); setReload((n) => n + 1);
     } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
 
   return (
     <div>
       <PageHeader icon={Undo2} title="Sales Return" subtitle="Return items from an invoice — stock goes back, customer is refunded or credited" />
-      <form onSubmit={find} className="card mb-4 flex gap-2 p-3">
-        <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className="input pl-9" placeholder="Invoice number (e.g. INV-000123)" value={invNo} onChange={(e) => setInvNo(e.target.value)} /></div>
-        <button type="submit" className="btn-primary">Find invoice</button>
-      </form>
+      <div className="card mb-4 flex gap-2 p-3">
+        <InvoiceSearch variant="page" limit={50} onPick={open} placeholder="Click to see invoices, or type invoice no, customer name or phone…"
+          filter={(r) => r.status !== 'cancelled' && r.status !== 'returned'} />
+        {sale && <button type="button" className="btn-secondary h-12" onClick={clear}><X className="h-4 w-4" /> Clear</button>}
+      </div>
 
       {sale && (
         <div className="card mb-6 p-4">
           <div className="mb-3 flex flex-wrap justify-between gap-2 text-sm">
             <p><b>{sale.invoice_no}</b> · {fmtDateTime(sale.sale_date)} · {sale.customer?.name || 'Cash'}</p>
-            <p>Total {tk(sale.grand_total)} · Due {tk(sale.due_amount)}</p>
+            <p className="flex items-center gap-3">Total {tk(sale.grand_total)} · Due {tk(sale.due_amount)}
+              <button type="button" aria-label="Close this invoice" title="Clear" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800" onClick={clear}><X className="h-4 w-4" /></button></p>
           </div>
           <div className="table-wrap">
             <table className="table">

@@ -67,6 +67,77 @@ export const accountStatement = asyncHandler(async (req, res) => {
   res.json({ account: a, opening_balance: money(opening), entries, closing_balance: run });
 });
 
+/**
+ * GET /accounts/report?type=cash|mfs|bank|card&account_id=&from=&to=  (no type = every account)
+ * The full money report behind the cards on Cash, Bank & MFS: each account's opening, money in, money out and
+ * closing for the period; totals; money in / out by kind (sales, due collections, supplier payments, expenses…);
+ * day by day; and every entry with its document number, who it was with and a running balance.
+ */
+const KIND = {
+  sale: 'Sales', sale_cancel: 'Cancelled sales', sale_return: 'Sales returns', collection: 'Due collections',
+  purchase: 'Purchases', purchase_return: 'Purchase returns', supplier_payment: 'Supplier payments', expense: 'Expenses',
+  transfer: 'Transfers', deposit: 'Deposits', withdraw: 'Withdrawals', opening: 'Opening', staff_advance: 'Staff advances',
+};
+export const accountsReport = asyncHandler(async (req, res) => {
+  const { type, account_id: accId, from, to } = req.query;
+  if (type && !['cash', 'mfs', 'bank', 'card'].includes(type)) throw badRequest('Unknown account type');
+  const accs = await query(`SELECT a.id, a.name, a.type, a.provider, a.account_no, a.opening_balance, a.is_active FROM accounts a
+    WHERE (@SCOPE IS NULL OR a.branch_id IS NULL OR a.branch_id = @SCOPE) AND (?::text IS NULL OR a.type = ?) AND (?::bigint IS NULL OR a.id = ?)
+      AND (a.is_active OR EXISTS (SELECT 1 FROM account_transactions t WHERE t.account_id = a.id))
+    ORDER BY array_position(ARRAY['cash','mfs','bank','card'], a.type), lower(a.name), a.id`, [type || null, type || null, accId || null, accId || null]);
+  const ids = accs.map((a) => a.id);
+  const empty = { from: from || null, to: to || null, type: type || null, accounts: [], totals: { opening: 0, in: 0, out: 0, closing: 0, count: 0 }, kinds: [], days: [], entries: [] };
+  if (!ids.length) return res.json(empty);
+  const idList = ids.join(',');
+  const before = from ? await query(`SELECT account_id, SUM(CASE WHEN direction='in' THEN amount ELSE -amount END) AS s
+    FROM account_transactions WHERE account_id IN (${idList}) AND txn_date < ? GROUP BY account_id`, [from]) : [];
+  const params = [];
+  let where = `t.account_id IN (${idList})`;
+  if (from) { where += ' AND t.txn_date >= ?'; params.push(from); }
+  if (to) { where += ' AND t.txn_date <= ?'; params.push(to); }
+  const rows = await query(`SELECT t.id, t.account_id, t.direction, t.amount, t.ref_type, t.ref_id, t.note, to_char(t.txn_date, 'YYYY-MM-DD') AS txn_date, t.created_at,
+      u.name AS user_name,
+      CASE t.ref_type WHEN 'sale' THEN s.invoice_no WHEN 'sale_cancel' THEN s.invoice_no WHEN 'sale_return' THEN sr.return_no WHEN 'purchase' THEN p.invoice_no
+        WHEN 'purchase_return' THEN pr.return_no WHEN 'collection' THEN cc.receipt_no WHEN 'supplier_payment' THEN sp.voucher_no END AS doc_no,
+      COALESCE(c1.name, c2.name, c3.name, s1.name, s2.name, s3.name) AS party
+    FROM account_transactions t
+    LEFT JOIN users u ON u.id = t.user_id
+    LEFT JOIN sales s ON t.ref_type IN ('sale', 'sale_cancel') AND s.id = t.ref_id LEFT JOIN customers c1 ON c1.id = s.customer_id
+    LEFT JOIN sale_returns sr ON t.ref_type = 'sale_return' AND sr.id = t.ref_id LEFT JOIN customers c2 ON c2.id = sr.customer_id
+    LEFT JOIN customer_collections cc ON t.ref_type = 'collection' AND cc.id = t.ref_id LEFT JOIN customers c3 ON c3.id = cc.customer_id
+    LEFT JOIN purchases p ON t.ref_type = 'purchase' AND p.id = t.ref_id LEFT JOIN suppliers s1 ON s1.id = p.supplier_id
+    LEFT JOIN purchase_returns pr ON t.ref_type = 'purchase_return' AND pr.id = t.ref_id LEFT JOIN suppliers s2 ON s2.id = pr.supplier_id
+    LEFT JOIN supplier_payments sp ON t.ref_type = 'supplier_payment' AND sp.id = t.ref_id LEFT JOIN suppliers s3 ON s3.id = sp.supplier_id
+    WHERE ${where} ORDER BY t.txn_date, t.id LIMIT 20001`, params);
+  const byAcc = new Map(accs.map((a) => {
+    const pre = Number(before.find((b) => Number(b.account_id) === Number(a.id))?.s || 0);
+    const opening = money(Number(a.opening_balance) + pre);
+    return [Number(a.id), { id: a.id, name: a.name, type: a.type, provider: a.provider, account_no: a.account_no, is_active: a.is_active, opening, in: 0, out: 0, count: 0 }];
+  }));
+  const kinds = {}; const days = {};
+  const list = rows.slice(0, 20000);
+  let run = money([...byAcc.values()].reduce((s, a) => s + a.opening, 0));
+  const opening = run;
+  const entries = list.map((r) => {
+    const a = byAcc.get(Number(r.account_id)); const amt = Number(r.amount); const inn = r.direction === 'in';
+    a[inn ? 'in' : 'out'] = money(a[inn ? 'in' : 'out'] + amt); a.count += 1;
+    const k = (kinds[r.ref_type] ||= { kind: r.ref_type, label: KIND[r.ref_type] || r.ref_type, in: 0, out: 0, count: 0 });
+    k[inn ? 'in' : 'out'] = money(k[inn ? 'in' : 'out'] + amt); k.count += 1;
+    const d = (days[r.txn_date] ||= { date: r.txn_date, in: 0, out: 0, count: 0 });
+    d[inn ? 'in' : 'out'] = money(d[inn ? 'in' : 'out'] + amt); d.count += 1;
+    run = money(run + (inn ? amt : -amt));
+    return { ...r, amount: amt, account_name: a.name, account_type: a.type, kind_label: KIND[r.ref_type] || r.ref_type, balance: run };
+  });
+  const accounts = [...byAcc.values()].map((a) => ({ ...a, closing: money(a.opening + a.in - a.out) }));
+  const sum = (k) => money(accounts.reduce((s, a) => s + a[k], 0));
+  res.json({
+    from: from || null, to: to || null, type: type || null,
+    accounts, totals: { opening, in: sum('in'), out: sum('out'), closing: sum('closing'), count: entries.length },
+    kinds: Object.values(kinds).sort((x, y) => (y.in + y.out) - (x.in + x.out)),
+    days: Object.values(days), entries, truncated: rows.length > 20000,
+  });
+});
+
 /** POST /accounts/transfer { from_account_id, to_account_id, amount, note, date } e.g. cash → bKash */
 export const transfer = asyncHandler(async (req, res) => {
   requireFields(req.body, ['from_account_id', 'to_account_id', 'amount']);

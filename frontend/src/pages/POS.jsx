@@ -438,6 +438,7 @@ export default function POS() {
   });
 
   const customerPoints = n(cart.customer?.loyalty_points);
+  const giveBack = Boolean(cart.exchange) && t.leftover > 0; // exchange where the shop pays the customer back
   const canRedeem = cart.customer && settings.loyalty_enabled === '1' && customerPoints >= n(settings.loyalty_min_redeem_points);
   const shiftOn = shift.data?.session;
   const offerCount = new Set([...Object.values(offers.lines).map((o) => o.offer_id), ...(offers.bill ? [offers.bill.offer_id] : [])]).size;
@@ -541,10 +542,11 @@ export default function POS() {
           tone={t.billDiscount > 0 ? 'text-rose-600 dark:text-rose-400' : ''} onClick={() => setPop(pop === 'disc' ? null : 'disc')} active={pop === 'disc'} />
         <TotalCell label={`VAT ${n(settings.vat_percent)}%`} icon={Pencil} value={tk(t.vat)} onClick={() => setPop(pop === 'vat' ? null : 'vat')} active={pop === 'vat'} />
         <TotalCell label="Round off" value={n(cart.roundOff) ? `− ${tk(cart.roundOff)}` : tk(0)} tone={n(cart.roundOff) ? '!text-slate-500 dark:!text-slate-400' : ''} onClick={() => setPop(pop === 'round' ? null : 'round')} active={pop === 'round'} />
-        <div className="col-span-3 flex items-center justify-between gap-3 bg-gradient-to-br from-[#1a7cee] to-[#0b5cc0] px-4 py-2.5 text-white dark:from-[#1d6fd6] dark:to-[#134a95] sm:col-span-1">
+        <div className={cls('col-span-3 flex items-center justify-between gap-3 px-4 py-2.5 text-white sm:col-span-1',
+          giveBack ? 'bg-gradient-to-br from-[#f5b642] to-[#dc8a12] dark:from-[#d99a2b] dark:to-[#a8660a]' : 'bg-gradient-to-br from-[#1a7cee] to-[#0b5cc0] dark:from-[#1d6fd6] dark:to-[#134a95]')}>
           <div className="min-w-0">
-            <p className="whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[.08em] opacity-85">{cart.exchange ? (t.leftover > 0 ? 'Give back' : 'Customer pays') : 'Total payable'}</p>
-            {cart.exchange ? <p className="truncate text-[11px] opacity-85">New {tk(t.grand)} − returned {tk(t.credit)}</p>
+            <p className={cls('whitespace-nowrap font-bold uppercase', giveBack ? 'text-[14px] tracking-[.06em] drop-shadow-sm' : 'text-[10.5px] tracking-[.08em] opacity-85')}>{cart.exchange ? (t.leftover > 0 ? 'Give back' : 'Customer pays') : 'Total payable'}</p>
+            {cart.exchange ? <p className={cls('truncate opacity-90', giveBack ? 'text-[12px] font-semibold' : 'text-[11px]')}>New {tk(t.grand)} − returned {tk(t.credit)}</p>
               : canRedeem && !n(cart.pointsRedeem) ? <p className="text-[11px] leading-tight opacity-85">Points value {tk(customerPoints * n(settings.loyalty_point_value || 1))}<br />available</p> : null}
           </div>
           <p className="whitespace-nowrap text-[24px] font-extrabold tabular-nums leading-none tracking-[-.02em] 2xl:text-[28px]">{tk(cart.exchange && t.leftover > 0 ? t.leftover : t.net)}</p>
