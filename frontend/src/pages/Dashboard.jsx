@@ -1,10 +1,11 @@
+import Analytics from '../components/dashboard/Analytics';
 import { useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Banknote, ShoppingBag, HandCoins, Wallet, AlertTriangle, PackageX, Gift, Cake,
+  LayoutDashboard, Banknote, ShoppingBag, HandCoins, Wallet, AlertTriangle, Gift, Cake,
   BellRing, Phone, CalendarClock, TrendingUp, Boxes,
 } from 'lucide-react';
 import useApi from '../hooks/useApi';
-import { PageHeader, StatCard, PageLoader, Empty } from '../components/ui';
+import { PageHeader, StatCard, PageLoader } from '../components/ui';
 import { tk, num, fmtDate, cls } from '../utils/format';
 
 export default function Dashboard() {
@@ -49,28 +50,14 @@ export default function Dashboard() {
         <StatCard icon={HandCoins} tone="violet" label="Today's collection" value={tk(d.today.collections)} sub={`Expenses ${tk(d.today.expenses)}`} />
         <StatCard icon={ShoppingBag} tone="ocean" label="This month" value={tk(d.month.amount)} sub={`${d.month.invoices} invoices`} />
         <StatCard onClick={() => navigate('/collection')} icon={Wallet} tone="rose" label="Receivable (customers)" value={tk(d.receivable.amount)} sub={`${d.receivable.customers || 0} customers owe`} />
-        <StatCard onClick={() => navigate('/payment')} icon={Wallet} tone="amber" label="Payable (suppliers)" value={tk(d.payable)} sub="Click to pay suppliers" />
+        {d.payable !== undefined && <StatCard onClick={() => navigate('/payment')} icon={Wallet} tone="amber" label="Payable (suppliers)" value={tk(d.payable)} sub="Click to pay suppliers" />}
         <StatCard icon={Boxes} label={d.stock.value !== undefined ? 'Stock value' : 'Stock'} value={d.stock.value !== undefined ? tk(d.stock.value) : `${num(d.stock.qty)} pcs`} sub={d.stock.value !== undefined ? `${num(d.stock.qty)} pcs · ${d.stock.skus} SKUs` : `${d.stock.skus} SKUs`} />
         <StatCard icon={Gift} tone="violet" label="Loyalty points" value={num(d.loyalty.outstanding_points)} sub={`${d.loyalty.members || 0} members`} />
       </div>
 
-      <div className="mt-5 grid gap-4 xl:grid-cols-3">
-        {/* 7-day chart */}
-        <div className="card p-4 xl:col-span-2">
-          <p className="mb-4 font-bold">Sales — last 7 days</p>
-          {d.sales_last_7_days.length === 0 ? <Empty title="No sales yet" /> : (
-            <div className="flex h-48 items-end gap-3">
-              {d.sales_last_7_days.map((x) => (
-                <div key={x.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-500">{num(x.amount)}</span>
-                  <div className="w-full max-w-16 rounded-t-lg bg-gradient-to-t from-ocean-600 to-ocean-400 transition-all duration-500" style={{ height: `${Math.max((x.amount / max) * 100, 3)}%` }} />
-                  <span className="text-[11px] text-slate-500">{fmtDate(x.day).slice(0, 6)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+      <Analytics lowStock={d.low_stock} lowStockCount={d.stock.low_stock} />
 
+      <div className="mt-5 grid gap-4 xl:grid-cols-3">
         {/* Upcoming dues */}
         <div className="card p-4">
           <p className="mb-3 flex items-center gap-2 font-bold"><CalendarClock className="h-4 w-4 text-amber-500" /> Upcoming dues (7 days)</p>
@@ -86,24 +73,6 @@ export default function Dashboard() {
               <p className="mb-1 flex items-center gap-1 font-semibold text-pink-700 dark:text-pink-300"><Cake className="h-4 w-4" /> Birthdays today</p>
               {d.birthdays.map((b) => <p key={b.id}>{b.name} · {b.phone}</p>)}
             </div>
-          )}
-        </div>
-
-        <div className="card p-4">
-          <p className="mb-3 font-bold">Best sellers (30 days)</p>
-          {d.best_sellers.length === 0 ? <p className="text-sm text-slate-500">No sales yet.</p> : (
-            <ul className="space-y-2 text-sm">{d.best_sellers.map((b, i) => (
-              <li key={`${b.product_name}${b.variant_label}`} className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-ocean-50 text-xs font-bold text-ocean-700 dark:bg-ocean-900/40 dark:text-ocean-300">{i + 1}</span><span className="flex-1 truncate">{b.product_name} <span className="text-xs text-slate-500">{b.variant_label}</span></span><b>{num(b.qty)}</b></li>
-            ))}</ul>
-          )}
-        </div>
-
-        <div className="card p-4">
-          <p className="mb-3 flex items-center gap-2 font-bold"><PackageX className="h-4 w-4 text-rose-500" /> Low stock <span className="badge bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">{d.stock.low_stock || 0}</span></p>
-          {d.low_stock.length === 0 ? <p className="text-sm text-slate-500">Stock levels are healthy.</p> : (
-            <ul className="space-y-2 text-sm">{d.low_stock.map((l) => (
-              <li key={l.sku} className="flex justify-between gap-2"><span className="truncate">{l.name} <span className="text-xs text-slate-500">{[l.size, l.color].filter(Boolean).join(' / ')}</span></span><b className={l.stock_qty <= 0 ? 'text-rose-600' : 'text-amber-600'}>{num(l.stock_qty)}</b></li>
-            ))}</ul>
           )}
         </div>
 

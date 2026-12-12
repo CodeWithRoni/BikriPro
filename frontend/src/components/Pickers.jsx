@@ -14,6 +14,7 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [list, setList] = useState([]);
+  const [lookup, setLookup] = useState(null);
   const dq = useDebounced(q, 250);
   const ref = useRef(null);
   const trigger = useRef(null);
@@ -24,11 +25,14 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
     if (!open) return;
     let active = true;
     setList([]);
+    if (cashOption) setLookup(null);
     api.get(path, { params: { q: dq, limit: 15 } }).then((r) => {
-      if (active) setList(r.data.data);
-    }).catch(() => {});
+      if (!active) return;
+      setList(r.data.data);
+      if (cashOption) setLookup({ term: dq, failed: false });
+    }).catch(() => { if (active && cashOption) setLookup({ term: dq, failed: true }); });
     return () => { active = false; };
-  }, [dq, open, path]);
+  }, [dq, open, path, cashOption]);
 
   useEffect(() => {
     const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
@@ -37,6 +41,11 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
   }, []);
 
   const visibleParties = cashOption ? list.filter((party) => !party.is_walk_in) : list;
+
+  const currentLookup = lookup?.term === q ? lookup : null;
+  const searchedPhone = q.trim();
+  const canAddPhone = Boolean(open && currentLookup && !currentLookup.failed && visibleParties.length === 0
+    && /^\+?\d[\d\s-]{5,}$/.test(searchedPhone));
 
   const select = (party) => {
     onChange(party);
@@ -71,7 +80,7 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
           autoComplete={cashOption ? 'off' : undefined}
           aria-label={cashOption ? 'Search customers' : undefined}
           aria-expanded={cashOption ? true : undefined}
-          className={cls('input pl-9', cashOption && onAddCustomer && 'pr-12')}
+          className={cls('input pl-9', cashOption && onAddCustomer && (canAddPhone ? 'pr-36' : 'pr-12'))}
           placeholder={cashOption ? (open ? 'Search name or phone…' : placeholder) : value ? '' : placeholder || `Search ${type} by name / phone`}
           value={open ? q : cashOption ? '' : value ? `${value.name}${value.phone ? ` · ${value.phone}` : ''}` : ''}
           onFocus={() => { setOpen(true); setQ(''); }}
@@ -79,10 +88,12 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
           onChange={(e) => { setQ(e.target.value); if (cashOption) setOpen(true); }}
         />}
         {cashOption && onAddCustomer && (
-          <button type="button" aria-label="Add new customer" title="Add new customer"
-            className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-ocean-50 text-ocean-600 transition hover:bg-ocean-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-500 dark:bg-ocean-900/40 dark:text-ocean-300"
+          <button type="button" aria-label={canAddPhone ? `Add “${searchedPhone}”` : 'Add new customer'} title={canAddPhone ? `Add “${searchedPhone}”` : 'Add new customer'}
+            className={cls('absolute right-1.5 top-1/2 flex h-8 -translate-y-1/2 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-500',
+              canAddPhone ? 'max-w-[8.5rem] bg-amber-300 px-2 text-slate-900 hover:bg-amber-400' : 'w-8 bg-ocean-50 text-ocean-600 hover:bg-ocean-100 dark:bg-ocean-900/40 dark:text-ocean-300')}
             onClick={() => { onAddCustomer(open ? q.trim() : ''); setOpen(false); setQ(''); }}>
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-4 w-4 shrink-0" />
+            {canAddPhone && <span className="truncate">Add “{searchedPhone}”</span>}
           </button>
         )}
         {allowClear && value && !open && (
@@ -91,8 +102,14 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
       </div>
       {open && (
         <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-          {visibleParties.length === 0 && <p className="px-4 py-3 text-sm text-slate-500">{q ? 'No match' : `No ${type}s yet — use + to add one`}</p>}
-          {visibleParties.map((p) => (
+          {cashOption && (!currentLookup || currentLookup.failed) ? (
+            <p role="status" className="px-4 py-3 text-sm text-slate-500">{currentLookup?.failed ? 'Could not search customers' : 'Searching customers…'}</p>
+          ) : visibleParties.length === 0 && (
+            <p role={cashOption ? 'status' : undefined} className="break-words px-4 py-3 text-sm text-slate-500">
+              {q.trim() ? (cashOption ? `No customer matches “${q.trim()}”` : 'No match') : `No ${type}s yet — use + to add one`}
+            </p>
+          )}
+          {(!cashOption || (currentLookup && !currentLookup.failed)) && visibleParties.map((p) => (
             <button type="button" key={p.id} onClick={() => select(p)} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-sm hover:bg-ocean-50 dark:hover:bg-slate-800">
               <span className="min-w-0"><span className="block truncate font-medium">{p.name}</span><span className="text-xs text-slate-500">{p.phone || p.company || p.address || ''}</span></span>
               {Number(p.balance) !== 0
