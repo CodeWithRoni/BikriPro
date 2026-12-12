@@ -21,7 +21,7 @@ export function offerBadge(o) {
 }
 
 /** Filter box: icon · label · value chip · clear — opens a small list. */
-function FilterBox({ icon: Icon, label, value, placeholder, options, onChange, className, allCount }) {
+function FilterBox({ icon: Icon, label, value, placeholder, options, onChange, className, allCount, alignRight = false }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -49,7 +49,7 @@ function FilterBox({ icon: Icon, label, value, placeholder, options, onChange, c
         )}
       </button>
       {open && (
-        <div role="listbox" className="absolute left-0 z-30 mt-1 max-h-72 w-full min-w-[12rem] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl animate-[bpPop_150ms_ease-out] dark:border-slate-700 dark:bg-slate-900">
+        <div role="listbox" className={cls('absolute z-30 mt-1 max-h-72 w-full min-w-[12rem] overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl animate-[bpPop_150ms_ease-out] dark:border-slate-700 dark:bg-slate-900', alignRight ? 'right-0' : 'left-0')}>
           <button type="button" onClick={() => { onChange(''); setOpen(false); }} className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] hover:bg-ocean-50 dark:hover:bg-slate-800">
             <span className="truncate">{placeholder}</span><FilterOptionMeta count={allCount} selected={!current} />
           </button>
@@ -92,7 +92,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
   const cats = useApi('/categories');
   const brands = useApi('/brands');
   const totals = useApi('/products', { limit: 1, k: reloadKey });
-  const facets = useApi('/products/facets');
+  const facets = useApi('/products/facets', { k: reloadKey });
   const grid = useApi(['best', 'fav'].includes(tab) ? '/products/pos-grid' : null, { k: reloadKey });
   const list = useApi(['all', 'offer'].includes(tab) ? '/products' : null, {
     category_id: pill || cat || undefined, brand_id: brand || undefined, size: size || undefined, sort: 'name', limit: tab === 'offer' ? 300 : limit, k: reloadKey,
@@ -152,7 +152,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
       <div className="flex shrink-0 gap-2 px-3 py-2.5">
         <FilterBox className="flex-1" icon={LayoutGrid} label="Category" placeholder="All" value={cat} onChange={(next) => { setCat(next); setPill(''); }} options={catOptions} allCount={totals.data?.summary?.products} />
         <FilterBox className="flex-1" icon={Tag} label="Brand" placeholder="All brands" value={brand} onChange={setBrand} options={brandList.map((b) => ({ value: b.id, label: b.name, count: b.product_count }))} allCount={totals.data?.summary?.products} />
-        <FilterBox className="flex-[.7]" label={ps.l1} placeholder="Any" value={size} onChange={setSize} options={(facets.data?.sizes || []).map((s) => ({ value: s.name, label: s.name }))} />
+        <FilterBox className="flex-[.7]" label={ps.l1} placeholder="Any" value={size} onChange={setSize} options={(facets.data?.sizes || []).map((s) => ({ value: s.name, label: s.name, count: s.product_count }))} allCount={totals.data?.summary?.products} alignRight />
       </div>
 
       {pillCats.length > 0 && (

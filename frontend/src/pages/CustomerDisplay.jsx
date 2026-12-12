@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Building2, Mail, MapPin, Phone, ShoppingBag } from 'lucide-react';
+import { Building2, Mail, MapPin, Maximize, Phone, ShoppingBag } from 'lucide-react';
 import { fileUrl } from '../api/client';
 import { onDisplay } from '../utils/customerDisplay';
 import { tk, num } from '../utils/format';
@@ -12,7 +12,23 @@ import { tk, num } from '../utils/format';
 export default function CustomerDisplay() {
   const settings = useSelector((s) => s.settings.data);
   const [st, setSt] = useState(null);
+  const [fullScreen, setFullScreen] = useState(false);
+  const [fullScreenError, setFullScreenError] = useState(false);
   useEffect(() => onDisplay(setSt), []);
+  useEffect(() => {
+    const sync = () => setFullScreen(Boolean(document.fullscreenElement));
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const enterFullScreen = async () => {
+    setFullScreenError(false);
+    try {
+      await document.documentElement.requestFullscreen();
+    } catch {
+      setFullScreenError(true);
+    }
+  };
   useEffect(() => { document.title = 'Customer display'; }, []);
   const shop = { ...settings, ...st?.shop };
   const contact = [
@@ -27,12 +43,19 @@ export default function CustomerDisplay() {
   return (
     <div className="flex h-screen flex-col bg-gradient-to-br from-slate-950 via-[#0b1730] to-[#0b2a55] text-white">
       <header className="grid shrink-0 gap-3 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 lg:px-8">
-        <div className="flex min-w-0 items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div className="relative flex min-w-0 items-start gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+          {!fullScreen && (
+            <button type="button" aria-label="Full screen" title="Full screen" onClick={enterFullScreen}
+              className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-300">
+              <Maximize aria-hidden="true" className="h-4 w-4" />
+            </button>
+          )}
           <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ocean-400/15 text-ocean-200">
             {shop.shop_logo ? <img src={fileUrl(shop.shop_logo)} alt="" className="h-full w-full bg-white object-contain p-1" /> : <ShoppingBag className="h-7 w-7" />}
           </div>
-          <div className="min-w-0">
+          <div className={fullScreen ? "min-w-0" : "min-w-0 pr-9"}>
             <h1 className="break-words text-2xl font-extrabold tracking-tight sm:text-3xl">{shop.shop_name || 'BikriPro'}</h1>
+            {fullScreenError && !fullScreen && <p role="status" className="mt-2 text-xs text-amber-200">Press F11 to enter full screen.</p>}
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-300">
               {contact.map(([Icon, detail], i) => detail && (
                 <p key={i} className={`flex max-w-full items-start gap-1.5 ${i === 0 ? 'basis-full' : ''}`}>
