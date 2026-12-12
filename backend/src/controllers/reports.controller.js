@@ -1,7 +1,7 @@
 /**
  * Dashboard · Profit · Report Hub · Price Manager · Activity Log
  */
-import { query, transaction } from '../config/db.js';
+import { query, one, transaction } from '../config/db.js';
 import { addRange, orderBy } from '../utils/filters.js';
 import { asyncHandler, badRequest, paging, money, today } from '../utils/http.js';
 import { logActivity } from '../utils/activity.js';
@@ -106,17 +106,25 @@ export const dashboardAnalytics = asyncHandler(async (req, res) => {
   const group = { day: 'HOUR', month: 'DAY', year: 'MONTH' }[mode];
   const periodStart = { day: date, month: date.slice(0, 8) + '01', year: date.slice(0, 4) + '-01-01' }[mode];
   const overview = query(
-    `SELECT EXTRACT(${group} FROM s.sale_date)::int AS bucket, SUM(s.grand_total) AS amount
+    `SELECT EXTRACT(${group} FROM s.sale_date)::int AS bucket, SUM(s.grand_total) AS amount, COUNT(*) AS invoices
      FROM sales s WHERE ${sales} AND s.sale_date >= ?::date AND s.sale_date < (?::date + INTERVAL '1 ${mode}')
      GROUP BY 1 ORDER BY 1`, [periodStart, periodStart]);
+  // The same length of time just before, to show "▲ 12% vs last month"
+  const previous = one(
+    `SELECT COALESCE(SUM(s.grand_total), 0) AS amount, COUNT(*) AS invoices FROM sales s
+     WHERE ${sales} AND s.sale_date >= (?::date - INTERVAL '1 ${mode}') AND s.sale_date < ?::date`, [periodStart, periodStart]);
   const itemValue = 'si.line_total * (si.qty - si.returned_qty) / NULLIF(si.qty, 0)';
   const categories = query(
-    `SELECT COALESCE(c.name, 'Uncategorised') AS name, SUM(${itemValue}) AS amount
+    `SELECT COALESCE(c.name, 'Uncategorised') AS name, SUM(${itemValue}) AS amount, SUM(si.qty - si.returned_qty) AS qty
      FROM sale_items si JOIN sales s ON s.id = si.sale_id
      LEFT JOIN product_variants v ON v.id = si.variant_id LEFT JOIN products p ON p.id = v.product_id
      LEFT JOIN categories c ON c.id = p.category_id
      WHERE ${sales} AND s.sale_date >= ?::date AND s.sale_date < (?::date + INTERVAL '1 month')
      GROUP BY 1 HAVING SUM(${itemValue}) > 0 ORDER BY amount DESC, name LIMIT 5`,
+    [categoryDate.slice(0, 8) + '01', categoryDate.slice(0, 8) + '01']);
+  const categoryTotal = one(
+    `SELECT COALESCE(SUM(${itemValue}), 0) AS amount FROM sale_items si JOIN sales s ON s.id = si.sale_id
+     WHERE ${sales} AND s.sale_date >= ?::date AND s.sale_date < (?::date + INTERVAL '1 month')`,
     [categoryDate.slice(0, 8) + '01', categoryDate.slice(0, 8) + '01']);
   const products = query(
     `SELECT si.product_name AS name, SUM(si.qty - si.returned_qty) AS qty, SUM(${itemValue}) AS amount
@@ -153,10 +161,10 @@ export const dashboardAnalytics = asyncHandler(async (req, res) => {
      FROM product_variants v JOIN products p ON p.id = v.product_id
      WHERE v.is_active AND p.is_active AND v.expiry_date BETWEEN bp_today() AND bp_today() + 30
        AND bp_stock(v.id, @SCOPE) > 0 ORDER BY v.expiry_date, v.id LIMIT 10`);
-  const [trend, topCategories, topProducts, topCustomers, upcomingExpiry, finance] = await Promise.all([
-    overview, categories, products, customers, expiry, ['manager', 'admin'].includes(req.user.role) ? details() : null,
+  const [trend, trendPrevious, topCategories, categoriesTotal, topProducts, topCustomers, upcomingExpiry, finance] = await Promise.all([
+    overview, previous, categories, categoryTotal, products, customers, expiry, ['manager', 'admin'].includes(req.user.role) ? details() : null,
   ]);
-  res.json({ trend, topCategories, topProducts, topCustomers, upcomingExpiry, finance });
+  res.json({ trend, trendPrevious, topCategories, categoriesTotal: categoriesTotal?.amount ?? 0, topProducts, topCustomers, upcomingExpiry, finance });
 });
 
 // ---------- Profit ----------
