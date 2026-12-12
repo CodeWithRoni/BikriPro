@@ -104,12 +104,20 @@ export const importDb = asyncHandler(async (req, res) => {
 
 export const resetModules = (req, res) => res.json(backup.RESET_MODULES);
 
-/** POST /settings/reset { pin, modules: ['customers', ...], confirm_text: 'RESET' } */
+/**
+ * POST /settings/reset { pin, confirm_text: 'RESET', all: true } — the whole shop back to new
+ * (users, branches, settings and expense categories stay). Older callers may still send modules: [...].
+ */
 export const resetDb = asyncHandler(async (req, res) => {
-  const { pin, modules, confirm_text: confirmText } = req.body;
+  const { pin, modules, all, confirm_text: confirmText } = req.body;
   if (confirmText !== 'RESET') throw badRequest('Type RESET to confirm');
-  if (!Array.isArray(modules) || !modules.length) throw badRequest('Select at least one module');
+  if (!all && (!Array.isArray(modules) || !modules.length)) throw badRequest('Select at least one module');
   await verifyPin(pin);
+  if (all) {
+    const r = await backup.resetAll();
+    await logActivity(req, 'backup', 'reset_all', null, r);
+    return res.json({ message: 'The shop is empty and ready to set up again', ...r });
+  }
   const done = await backup.resetModules(modules);
   await logActivity(req, 'backup', 'reset', null, { modules: done });
   res.json({ message: 'Reset complete', modules: done });

@@ -47,7 +47,8 @@ export default function Login() {
 
       <form onSubmit={submit} className="card relative w-full max-w-sm p-7 shadow-pop">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src="./logo.png" alt="BikriPro" className="mb-3 h-14 object-contain dark:rounded-xl dark:bg-white dark:px-3 dark:py-1" />
+          <img src="./logo.png" alt="BikriPro" className="mb-3 h-12 object-contain dark:hidden" />
+          <img src="./logo-dark.png" alt="BikriPro" className="mb-3 hidden h-12 object-contain dark:block" />
           <p className="text-sm text-slate-500">{shop?.shop_name ? `Welcome to ${shop.shop_name}` : 'Sign in to your shop'}</p>
         </div>
         <div className="space-y-3.5">

@@ -5,6 +5,7 @@ import { PanelLeftClose, PanelLeftOpen, X, ChevronDown } from 'lucide-react';
 import { PINNED, GROUPS, canSee, isActivePath } from './nav';
 import { setMobileNav } from '../../store';
 import { cls } from '../../utils/format';
+import { fileUrl } from '../../api/client';
 
 const OPEN_KEY = 'bp_nav_group';
 const EASE = 'transition-all duration-300 ease-in-out';
@@ -22,6 +23,7 @@ export default function Sidebar({ collapsed, onToggle }) {
   const mobileOpen = useSelector((s) => s.ui.mobileNavOpen);
   const role = useSelector((s) => s.auth.user?.role);
   const shopName = useSelector((s) => s.settings.data.shop_name);
+  const shopLogo = useSelector((s) => s.settings.data.shop_logo);
 
   const pinned = PINNED.filter((n) => canSee(role, n.minRole));
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((n) => canSee(role, n.minRole)) })).filter((g) => g.items.length);
@@ -69,10 +71,13 @@ export default function Sidebar({ collapsed, onToggle }) {
       >
         {/* Brand */}
         <div className="flex h-16 shrink-0 items-center gap-2 border-b border-slate-100 px-3 dark:border-slate-800">
-          <img src="./icon-192.png" alt="BikriPro" className="h-10 w-10 shrink-0 rounded-xl shadow-sm" />
+          {/* the shop first (its own logo when it has one), BikriPro underneath */}
+          {shopLogo
+            ? <img src={fileUrl(shopLogo)} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700" />
+            : <img src="./icon-192.png" alt="BikriPro" className="h-10 w-10 shrink-0 rounded-xl" />}
           <div className={cls('min-w-0 flex-1 overflow-hidden', EASE, collapsed ? 'lg:w-0 lg:opacity-0' : 'opacity-100')}>
-            <p className="truncate text-[15px] font-extrabold leading-tight text-ocean-700 dark:text-ocean-300">BikriPro</p>
-            <p className="truncate text-[11px] text-slate-500">{shopName || 'POS & ERP'}</p>
+            <p className={cls('truncate font-extrabold uppercase leading-tight tracking-tight text-slate-900 dark:text-white', (shopName || '').length > 22 ? 'text-[12.5px]' : (shopName || '').length > 16 ? 'text-[13.5px]' : 'text-[15px]')} title={shopName || 'BikriPro'}>{shopName || 'BikriPro'}</p>
+            <p className="truncate text-[11px] text-slate-500"><b className="font-semibold text-ocean-600 dark:text-ocean-300">BikriPro</b> · Shop management &amp; POS</p>
           </div>
           <button type="button" onClick={closeMobile} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden" aria-label="Close menu">
             <X className="h-5 w-5" />

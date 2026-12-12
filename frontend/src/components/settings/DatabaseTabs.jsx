@@ -22,11 +22,6 @@ const label = (t) => ({ product_variants: 'Product variants', sale_items: 'Sale 
   || t.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()));
 const clock12 = (t) => { const [h, m] = String(t || '00:00').split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
-const MODULE_LABELS = {
-  customers: 'Customers (profiles, collections, loyalty; sales are kept)', sales: 'Sales, returns, held invoices & collections',
-  purchases: 'Purchases, purchase returns & supplier payments', suppliers: 'Suppliers & their ledgers', products: 'Products & variants',
-  expenses: 'Expenses', staff: 'Staff, attendance & salary', sms_logs: 'SMS log', activity_logs: 'Activity log',
-};
 
 function CardHead({ icon: Icon, tone = 'ocean', title, right }) {
   const tones = { ocean: 'bg-ocean-50 text-ocean-600 dark:bg-ocean-900/30 dark:text-ocean-300', green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300', rose: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300', sky: 'bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-300' };
@@ -52,7 +47,6 @@ function Stamp({ title, value, sub, tone }) {
 export function DatabaseTab({ onOpenDrive }) {
   const info = useApi('/settings/database/info');
   const drive = useApi('/settings/drive');
-  const modules = useApi('/settings/reset/modules');
   const fileRef = useRef(null);
   const [restore, setRestore] = useState(null);
   const [backupForm, setBackupForm] = useState(null);
@@ -91,7 +85,7 @@ export function DatabaseTab({ onOpenDrive }) {
   };
   const doReset = async () => {
     setBusy('reset');
-    try { const { data } = await api.post('/settings/reset', reset); toast.success(`Reset: ${data.modules.join(', ')}`); setReset(null); info.reload(); } catch (e) { toast.error(e.message); } finally { setBusy(''); }
+    try { const { data } = await api.post('/settings/reset', { ...reset, all: true }); toast.success(data.message); setReset(null); info.reload(); } catch (e) { toast.error(e.message); } finally { setBusy(''); }
   };
 
   const shown = d ? [...MAIN.map((n) => d.tables.find((t) => t.name === n)).filter(Boolean), ...d.tables.filter((t) => !MAIN.includes(t.name) && t.rows > 0)] : [];
@@ -138,8 +132,8 @@ export function DatabaseTab({ onOpenDrive }) {
 
       <div className="card border-rose-200 p-5 dark:border-rose-900/60">
         <CardHead icon={ShieldAlert} tone="rose" title="Reset Database" />
-        <p className="text-sm text-slate-500">Start fresh by wiping selected modules. Users, settings and accounts are kept. <b>Download a backup first.</b></p>
-        <div className="mt-4 flex justify-end"><button type="button" className="btn-danger" onClick={() => setReset({ modules: [], pin: '', confirm_text: '' })}>Reset modules…</button></div>
+        <p className="text-sm text-slate-500">Empties the whole shop so it can be set up again from the start — products, stock, sales, purchases, customers, suppliers, accounts, staff, reports, everything. Only <b>users, branches, settings and expense categories</b> stay. <b>Download a backup first.</b></p>
+        <div className="mt-4 flex justify-end"><button type="button" className="btn-danger" onClick={() => setReset({ pin: '', confirm_text: '' })}>Reset the shop…</button></div>
       </div>
 
       <Modal open={!!backupForm} onClose={() => { if (!busy) setBackupForm(null); }} title="Export encrypted backup" size="sm"
@@ -165,18 +159,26 @@ export function DatabaseTab({ onOpenDrive }) {
         </div>}
       </Modal>
 
-      <Modal open={!!reset} onClose={() => setReset(null)} title="Reset selected modules" size="md"
-        footer={<><button type="button" className="btn-secondary" onClick={() => setReset(null)}>Cancel</button><button type="button" className="btn-danger" disabled={busy === 'reset' || !reset?.modules.length || !reset?.pin || reset?.confirm_text !== 'RESET'} onClick={doReset}>{busy === 'reset' && <Spinner className="h-4 w-4 text-white" />} Wipe permanently</button></>}>
-        {reset && <div className="space-y-3">
-          <div className="space-y-1.5">
-            {(modules.data || []).map((m) => (
-              <label key={m} className={cls('flex items-start gap-2 rounded-xl border p-2.5 text-sm', reset.modules.includes(m) ? 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20' : 'border-slate-200 dark:border-slate-700')}>
-                <input type="checkbox" className="mt-0.5 accent-rose-600" checked={reset.modules.includes(m)} onChange={(e) => setReset({ ...reset, modules: e.target.checked ? [...reset.modules, m] : reset.modules.filter((x) => x !== m) })} />
-                <span><b className="capitalize">{m.replace('_', ' ')}</b><span className="block text-xs text-slate-500">{MODULE_LABELS[m]}</span></span>
-              </label>
-            ))}
+      <Modal open={!!reset} onClose={() => { if (!busy) setReset(null); }} title="Reset the whole shop" size="md"
+        footer={<><button type="button" className="btn-secondary" disabled={busy === 'reset'} onClick={() => setReset(null)}>Cancel</button><button type="button" className="btn-danger" disabled={busy === 'reset' || !reset?.pin || reset?.confirm_text !== 'RESET'} onClick={doReset}>{busy === 'reset' && <Spinner className="h-4 w-4 text-white" />} Erase everything</button></>}>
+        {reset && <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-rose-50 p-3 dark:bg-rose-900/20">
+              <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">Erased</p>
+              <ul className="space-y-0.5 text-xs text-rose-800 dark:text-rose-200">
+                {['Products, categories, brands, sizes, colours, units', 'Stock in every branch, batches, serials', 'Sales, returns, held bills, quotations', 'Purchases, purchase orders, returns', 'Customers, suppliers, dues, loyalty', 'Accounts, money entries, expenses', 'Staff, salary, attendance', 'Offers, online orders, SMS & activity log', 'Product photos · numbering starts at 1'].map((x) => <li key={x}>• {x}</li>)}
+              </ul>
+            </div>
+            <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-900/20">
+              <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Kept</p>
+              <ul className="space-y-0.5 text-xs text-emerald-800 dark:text-emerald-200">
+                {['Users and their passwords', 'Branches', 'Settings (shop info, receipt, SMS, PIN, backup…)', 'Expense categories'].map((x) => <li key={x}>• {x}</li>)}
+              </ul>
+              <p className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-300">Like a new shop, it gets a "Cash Drawer" account and the "Cash" customer again.</p>
+            </div>
           </div>
-          <Field label="Security PIN"><input type="password" inputMode="numeric" className="input" value={reset.pin} onChange={(e) => setReset({ ...reset, pin: e.target.value })} /></Field>
+          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">This cannot be undone. Download a backup first if you may need any of this data.</p>
+          <Field label="Security PIN"><input type="password" inputMode="numeric" className="input" autoFocus value={reset.pin} onChange={(e) => setReset({ ...reset, pin: e.target.value })} /></Field>
           <Field label='Type "RESET" to confirm'><input className="input" value={reset.confirm_text} onChange={(e) => setReset({ ...reset, confirm_text: e.target.value })} /></Field>
         </div>}
       </Modal>

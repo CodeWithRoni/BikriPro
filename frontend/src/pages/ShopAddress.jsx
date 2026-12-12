@@ -34,7 +34,8 @@ export default function ShopAddress() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-ocean-50 via-white to-sky-100 p-4 dark:from-slate-950 dark:via-slate-900 dark:to-ocean-950">
       <form onSubmit={go} className="card w-full max-w-sm p-7 shadow-pop">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src="./logo.png" alt="BikriPro" className="mb-3 h-14 object-contain dark:rounded-xl dark:bg-white dark:px-3 dark:py-1" />
+          <img src="./logo.png" alt="BikriPro" className="mb-3 h-12 object-contain dark:hidden" />
+          <img src="./logo-dark.png" alt="BikriPro" className="mb-3 hidden h-12 object-contain dark:block" />
           <p className="text-sm text-slate-500">Your shop's address</p>
           <p className="text-xs text-slate-400">আপনার দোকানের ঠিকানা লিখুন</p>
         </div>

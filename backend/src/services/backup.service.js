@@ -163,6 +163,33 @@ async function resetModules(modules) {
   return run;
 }
 
+/**
+ * Reset the whole shop: every table is emptied except users, branches, settings and expense categories,
+ * then the shop gets exactly what a brand-new shop starts with — the "Cash Drawer" account (one cash account
+ * per extra branch) and the "Cash" customer. Numbering starts again from 1. Product photos are deleted.
+ */
+const RESET_KEEP = ['users', 'branches', 'settings', 'expense_categories'];
+async function resetAll() {
+  const wipe = TABLE_ORDER.filter((t) => !RESET_KEEP.includes(t));
+  const photos = [
+    ...(await query('SELECT image_path AS p FROM products WHERE image_path IS NOT NULL')),
+    ...(await query('SELECT path AS p FROM product_images')),
+  ].map((r) => r.p);
+  await transaction(async (conn) => {
+    await conn.query(`TRUNCATE ${wipe.map((t) => `"${t}"`).join(', ')} RESTART IDENTITY`);
+    const main = await conn.one('SELECT bp_main_branch() AS id');
+    // the shop's cash drawer is shared (no branch); every other branch gets its own cash account, as when it was made
+    await conn.query("INSERT INTO accounts (name, type, provider, is_default, branch_id) VALUES ('Cash Drawer', 'cash', NULL, true, NULL)");
+    for (const b of await conn.q('SELECT id, name FROM branches WHERE id <> COALESCE(?, 0) ORDER BY id', [main?.id || null])) {
+      await conn.query("INSERT INTO accounts (name, type, is_default, branch_id) VALUES (?, 'cash', false, ?)", [`Cash — ${b.name}`, b.id]);
+    }
+    await conn.query("INSERT INTO customers (name, is_walk_in) VALUES ('Cash', true)");
+  });
+  const { deleteUpload } = await import('./image.service.js');
+  for (const p of new Set(photos)) await deleteUpload(p).catch(() => {});
+  return { kept: RESET_KEEP, emptied: wipe.length };
+}
+
 /** Rows in each table of the backup (Database tab). */
 async function tableCounts() {
   const out = [];
@@ -173,4 +200,4 @@ async function tableCounts() {
   return out;
 }
 
-export { tableCounts, exportAll, importAll, resetModules, RESET_MODULES, TABLE_ORDER };
+export { tableCounts, exportAll, importAll, resetModules, resetAll, RESET_KEEP, RESET_MODULES, TABLE_ORDER };

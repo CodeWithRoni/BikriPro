@@ -1,7 +1,9 @@
 BikriPro Brand Asset Package
 ============================
 
-Selected concept: Ocean Blue (Dark + Light)
+Mark: a one-letter "B" (white stem, blue and orange bowls) on navy #0B2545, like Karvio's "K".
+Masters: BikriPro_Mark.svg (square), BikriPro_Logo.svg, BikriPro_Logo_Dark.svg (white text). Wordmark font: Poppins Bold.
+Every PNG/ICO here and in frontend/, desktop/, server/ and site/ is rendered from these.
 
 Main assets
 -----------
