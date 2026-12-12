@@ -18,6 +18,23 @@ document.addEventListener('wheel', (event) => {
   }
 }, { capture: true, passive: true });
 
+// While a popup or drawer is open (.bp-modal), the mouse wheel scrolls only what is under the pointer inside it —
+// never the page behind. (Hiding the page's scrollbar instead would jump the page to the top.)
+const canScroll = (el, dy) => {
+  for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowY;
+    if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 1) {
+      if (dy < 0 ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1) return true;
+      return false; // this box is already at its end: stop here instead of scrolling the page
+    }
+  }
+  return false;
+};
+window.addEventListener('wheel', (e) => {
+  if (e.ctrlKey || !document.querySelector('.bp-modal')) return;
+  if (!canScroll(e.target, e.deltaY || e.deltaX)) e.preventDefault();
+}, { passive: false });
+
 // Expired/invalid token anywhere → back to login
 setUnauthorizedHandler(() => {
   store.dispatch(loggedOut());

@@ -165,7 +165,7 @@ export function NoteEditor({ initial, onClose }) {
 
   const pill = (on, tone) => cls('inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition', on ? tone : 'border-slate-200 text-slate-500 hover:border-slate-300 dark:border-slate-700 dark:text-slate-400');
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="bp-modal fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={editing ? 'Edit note' : 'New note'} className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-2xl">
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300"><StickyNote className="h-5 w-5" /></span>

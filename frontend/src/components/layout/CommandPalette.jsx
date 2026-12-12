@@ -103,7 +103,7 @@ export default function CommandPalette() {
   };
   let last = null;
   return createPortal(
-    <div className="fixed inset-0 z-[85] flex items-start justify-center bg-slate-900/50 p-3 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
+    <div className="bp-modal fixed inset-0 z-[85] flex items-start justify-center bg-slate-900/50 p-3 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
       <div role="dialog" aria-modal="true" aria-label="Search" className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900" style={{ animation: 'bpPop .14s ease-out' }} onKeyDown={onKey}>
         <div className="flex items-center gap-3 border-b border-slate-100 px-4 dark:border-slate-800">
           {busy ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-ocean-500" /> : <Search className="h-5 w-5 shrink-0 text-slate-400" />}

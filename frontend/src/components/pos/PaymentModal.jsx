@@ -107,7 +107,7 @@ export default function PaymentModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 backdrop-blur-[3px] animate-[bpPop_150ms_ease-out]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="bp-modal fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 backdrop-blur-[3px] animate-[bpPop_150ms_ease-out]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="grid max-h-[94vh] w-full max-w-[55rem] overflow-hidden rounded-[20px] bg-white shadow-[0_30px_80px_-20px_rgb(0_0_0/.45)] dark:bg-slate-900 md:grid-cols-[minmax(0,1fr)_330px]">
         {/* left */}
         <div className="overflow-y-auto px-6 py-[22px]">

@@ -61,7 +61,7 @@ export default function RecentDrawer({ open, onClose, initialTab = 'sales', onPr
   return (
     <>
       <CancelInvoiceModal sale={cancelling} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); sales.reload(); todaySum.reload(); }} />
-      <div className={cls('fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[2px] transition-opacity duration-300', open ? 'opacity-100' : 'pointer-events-none opacity-0')} onClick={onClose} />
+      <div className={cls('fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[2px] transition-opacity duration-300', open ? 'bp-modal opacity-100' : 'pointer-events-none opacity-0')} onClick={onClose} />
       <aside className={cls('fixed inset-y-0 right-0 z-50 flex w-full max-w-[28rem] flex-col bg-white shadow-2xl transition-transform duration-300 ease-in-out dark:bg-slate-900', open ? 'translate-x-0' : 'translate-x-full')} aria-hidden={!open}>
         <div className="border-b border-slate-200 px-5 pb-3 pt-4 dark:border-slate-800">
           <div className="mb-3 flex items-center gap-2">

@@ -660,7 +660,7 @@ export default function POS() {
       <button type="button" onClick={() => setSheet(true)} className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-2xl bg-ocean-600 px-5 py-3.5 font-bold text-white shadow-pop lg:hidden">
         <ShoppingCart className="h-5 w-5" /> {num(t.qty)} · {tk(t.net)} <ChevronUp className="h-4 w-4" />
       </button>
-      <div className={cls('fixed inset-0 z-40 bg-slate-900/40 transition-opacity duration-300 lg:hidden', sheet ? 'opacity-100' : 'pointer-events-none opacity-0')} onClick={() => setSheet(false)} />
+      <div className={cls('fixed inset-0 z-40 bg-slate-900/40 transition-opacity duration-300 lg:hidden', sheet ? 'bp-modal opacity-100' : 'pointer-events-none opacity-0')} onClick={() => setSheet(false)} />
       <div className={cls('fixed inset-x-0 bottom-0 z-40 flex h-[88vh] flex-col overflow-hidden rounded-t-3xl bg-slate-50 p-2 shadow-2xl transition-transform duration-300 ease-in-out dark:bg-slate-950 lg:hidden', sheet ? 'translate-y-0' : 'translate-y-full')}>
         <div className="flex items-center justify-between px-2 pb-2"><b>Cart</b><button type="button" aria-label="Close cart" onClick={() => setSheet(false)}><X className="h-5 w-5" /></button></div>
         {sheet && <div className="flex min-h-0 flex-1 flex-col">{cartCard}</div>}

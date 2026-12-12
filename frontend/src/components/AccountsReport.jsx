@@ -97,7 +97,7 @@ export default function AccountsReport({ type, onClose }) {
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/50 backdrop-blur-sm sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="bp-modal fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/50 backdrop-blur-sm sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className="flex w-full max-w-7xl flex-col overflow-hidden bg-slate-50 shadow-2xl dark:bg-slate-950 sm:rounded-2xl">
         {/* head */}
         <div className={cls('flex flex-wrap items-center gap-3 bg-gradient-to-br px-5 py-4 text-white', TONE[type || ''])}>

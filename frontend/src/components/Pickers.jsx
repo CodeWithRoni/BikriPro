@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Search, UserPlus, Package, Banknote, Smartphone, Building2, CreditCard, ScanBarcode } from 'lucide-react';
 import api, { fileUrl } from '../api/client';
 import { useDebounced } from './ui';
@@ -17,6 +17,20 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
   const [lookup, setLookup] = useState(null);
   const dq = useDebounced(q, 250);
   const ref = useRef(null);
+  // Open the list upward when there is no room below (e.g. at the bottom of a popup), and never past the edge
+  const [place, setPlace] = useState({ up: false, max: 288 });
+  useLayoutEffect(() => {
+    if (!open || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    let top = 0; let bottom = window.innerHeight;
+    for (let el = ref.current.parentElement; el && el !== document.body; el = el.parentElement) {
+      const o = getComputedStyle(el).overflowY;
+      if (o === 'auto' || o === 'scroll' || o === 'hidden') { const b = el.getBoundingClientRect(); top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom); break; }
+    }
+    const below = bottom - r.bottom - 8; const above = r.top - top - 8;
+    const up = below < 200 && above > below;
+    setPlace({ up, max: Math.max(120, Math.min(288, up ? above : below)) });
+  }, [open]);
   const trigger = useRef(null);
   const search = useRef(null);
   const path = type === 'customer' ? '/customers' : '/suppliers';
@@ -102,7 +116,7 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
         )}
       </div>
       {open && (
-        <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+        <div style={{ maxHeight: place.max }} className={cls('absolute z-30 w-full overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-900', place.up ? 'bottom-full mb-1' : 'mt-1')}>
           {cashOption && (!currentLookup || currentLookup.failed) ? (
             <p role="status" className="px-4 py-3 text-sm text-slate-500">{currentLookup?.failed ? 'Could not search customers' : 'Searching customers…'}</p>
           ) : visibleParties.length === 0 && (

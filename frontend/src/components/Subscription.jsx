@@ -52,7 +52,7 @@ export function PausedScreen() {
   }, []);
   if (!msg) return null;
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
+    <div className="bp-modal fixed inset-0 z-[100] grid place-items-center bg-slate-950/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl dark:bg-slate-900">
         <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-900/40"><Lock className="h-6 w-6" /></span>
         <h2 className="text-lg font-bold">Shop paused</h2>

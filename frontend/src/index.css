@@ -4,6 +4,8 @@
 
 @layer base {
   html, body, #root { height: 100%; }
+  /* Popups: scrolling inside them never carries on to the page behind (see main.jsx for the mouse wheel) */
+  .bp-modal, .bp-modal * { overscroll-behavior: contain; }
   body { -webkit-tap-highlight-color: transparent; }
   input[type='number'] { appearance: textfield; }
 

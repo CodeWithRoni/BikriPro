@@ -57,7 +57,7 @@ export default function Sidebar({ collapsed, onToggle }) {
       {/* mobile backdrop */}
       <div
         className={cls('fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[2px] transition-opacity duration-300 ease-in-out lg:hidden',
-          mobileOpen ? 'opacity-100' : 'pointer-events-none opacity-0')}
+          mobileOpen ? 'bp-modal opacity-100' : 'pointer-events-none opacity-0')}
         onClick={closeMobile}
       />
       <aside

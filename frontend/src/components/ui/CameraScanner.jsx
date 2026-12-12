@@ -46,7 +46,7 @@ export default function CameraScanner({ open, onClose, onCode, title = 'Scan bar
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="bp-modal fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-md overflow-hidden rounded-2xl bg-slate-900 text-white shadow-2xl">
         <div className="flex items-center justify-between px-4 py-3">
           <p className="flex items-center gap-2 text-sm font-semibold"><Camera className="h-4 w-4" /> {title}</p>

@@ -79,7 +79,7 @@ function DialogBox({ d, done }) {
   const danger = !!d.danger;
   const Icon = d.icon || (danger ? (d.kind === 'confirm' ? Trash2 : AlertTriangle) : d.kind === 'confirm' ? HelpCircle : null);
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+    <div className="bp-modal fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
       onMouseDown={(e) => e.target === e.currentTarget && done(cancelValue)} role="presentation">
       <form role="alertdialog" aria-modal="true" aria-labelledby="bp-dlg-title"
         className="w-full max-w-sm animate-[bpPop_.14s_ease-out] rounded-2xl bg-white shadow-2xl dark:bg-slate-900"
