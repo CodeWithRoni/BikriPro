@@ -136,7 +136,13 @@ function ShopInfo({ s, bind, toggle, save, onLogo }) {
       onSave={() => save(['shop_name', 'shop_address', 'shop_phone', 'shop_email', 'shop_bin', 'invoice_footer', 'vat_percent', 'receipt_width_mm', 'allow_negative_stock', 'currency_symbol', 'shift_required', 'public_app_url'])}>
       <div className="flex items-center gap-4 sm:col-span-2">
         <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700">{s.shop_logo ? <img src={fileUrl(s.shop_logo)} alt="" className="max-h-full max-w-full object-contain" /> : <Store className="h-8 w-8 text-slate-300" />}</div>
-        <button type="button" className="btn-secondary" onClick={() => ref.current?.click()}><Upload className="h-4 w-4" /> Upload logo</button>
+        <div className="min-w-0 space-y-1.5">
+          <button type="button" className="btn-secondary" onClick={() => ref.current?.click()}><Upload className="h-4 w-4" /> Upload logo</button>
+          <p className="text-xs leading-relaxed text-slate-500">
+            <b className="text-slate-600 dark:text-slate-300">Square, 512 × 512 px</b> (at least 400 × 400) · PNG with a transparent background (JPG / WebP also work) · up to 15 MB.
+            <span className="block">Keep it simple with dark, clear lines — it is printed in black &amp; white on receipts and shown small in the menu and on labels. Bigger pictures are made 400 px automatically.</span>
+          </p>
+        </div>
         <input ref={ref} type="file" accept="image/*" className="hidden" onChange={upload} />
       </div>
       <Field label="Shop name"><input className="input" {...bind('shop_name')} /></Field>
