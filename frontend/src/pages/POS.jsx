@@ -19,6 +19,7 @@ import ShareReceipt from '../components/ShareReceipt';
 import CartTable from '../components/pos/CartTable';
 import Catalog from '../components/pos/Catalog';
 import PaymentModal from '../components/pos/PaymentModal';
+import { NotesButton } from '../components/notes/Notes';
 import RecentDrawer from '../components/pos/RecentDrawer';
 import ExchangeModal from '../components/pos/ExchangeModal';
 import { QuickExpense, QuotationModal, CancelInvoiceModal } from '../components/pos/SmallModals';
@@ -453,6 +454,7 @@ export default function POS() {
       </Link>
       <span className={cls(POS_PILL, 'hidden tabular-nums 2xl:inline-flex')}><CalendarDays className="h-[15px] w-[15px]" />{dateText}</span>
       <div className="flex-1" />
+      <NotesButton className={POS_BTN} compact />
       <button type="button" className={cls(POS_BTN, 'relative')} onClick={() => setDrawer('held')} title="Held bills">
         <Pause className="h-[15px] w-[15px]" /><span className="hidden md:inline">Held</span>
         {held.data?.length > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-rose-600 px-1 text-[10.5px] font-bold text-white dark:border-slate-900">{held.data.length}</span>}

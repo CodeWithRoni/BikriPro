@@ -12,6 +12,7 @@ import Select from '../ui/Select';
 import { toggleTheme, toggleSidebar, setMobileNav, loggedOut, settingsLoaded, userRefreshed } from '../../store';
 import { cls, tk } from '../../utils/format';
 import { Modal, Field } from '../ui';
+import { NoteReminders } from '../notes/Notes';
 
 /** POS top bar: pill and square-button styles (shared with the POS page toolbar). */
 export const POS_PILL = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-slate-200 bg-slate-50 px-3 text-[12.5px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200';
@@ -194,6 +195,7 @@ export default function AppLayout() {
         </main>
       </div>
       <ChangePassword open={pwOpen} onClose={() => setPwOpen(false)} />
+      <NoteReminders />
     </div>
   );
 }

@@ -42,3 +42,10 @@ sale: 36 100 True
 t|100.00
 cancel cancelled
 1
+== notes are private
+1 Order eggs <b>call</b> 
+Write a title or a note
+[]
+{"message":"Note not found"}
+[]
+done

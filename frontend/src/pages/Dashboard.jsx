@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import useApi from '../hooks/useApi';
 import { PageHeader, StatCard, PageLoader } from '../components/ui';
+import { NotesButton } from '../components/notes/Notes';
 import { tk, num, fmtDate, cls } from '../utils/format';
 
 export default function Dashboard() {
@@ -17,7 +18,7 @@ export default function Dashboard() {
   const max = Math.max(...d.sales_last_7_days.map((x) => x.amount), 1);
   return (
     <div>
-      <PageHeader icon={LayoutDashboard} title="Dashboard" subtitle="Today at a glance" />
+      <PageHeader icon={LayoutDashboard} title="Dashboard" subtitle="Today at a glance" actions={<NotesButton className="btn-secondary" />} />
 
       {/* Due Collection Reminders — prominent */}
       {d.due_reminders.length > 0 && (

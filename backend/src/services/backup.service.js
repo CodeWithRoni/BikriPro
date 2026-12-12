@@ -20,7 +20,7 @@ const TABLE_ORDER = [
   'expenses', 'account_transactions', 'loyalty_transactions', 'sms_logs', 'activity_logs',
   'cash_sessions', 'stock_counts', 'stock_count_items', 'stock_adjustments',
   'employees', 'purchase_orders', 'purchase_order_items', 'attendance', 'salary_payments', 'employee_advances',
-  'branch_stock', 'stock_transfers', 'stock_transfer_items', 'online_orders', 'online_order_items',
+  'branch_stock', 'stock_transfers', 'stock_transfer_items', 'online_orders', 'online_order_items', 'notes',
 ];
 
 // Settings that belong to this server, not to the data: signing secrets and the Google Drive connection.

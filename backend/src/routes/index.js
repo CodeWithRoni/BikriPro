@@ -23,6 +23,7 @@ import * as insights from '../controllers/insights.controller.js';
 import * as branches from '../controllers/branches.controller.js';
 import * as online from '../controllers/online.controller.js';
 import * as accounting from '../controllers/accounting.controller.js';
+import * as notes from '../controllers/notes.controller.js';
 
 const r = express.Router();
 const A = authorize('admin');
@@ -43,6 +44,11 @@ r.use(authenticate);
 // ---------- Auth & users ----------
 r.get('/auth/me', auth.me);
 r.post('/auth/change-password', auth.changePassword);
+
+// ---------- Notes & reminders (private to each person) ----------
+r.get('/notes', notes.index);
+r.post('/notes', notes.save);
+r.delete('/notes/:id', notes.remove);
 r.get('/users', need('users'), auth.listUsers);
 r.post('/users', need('users'), auth.createUser);
 r.put('/users/:id', need('users'), auth.updateUser);

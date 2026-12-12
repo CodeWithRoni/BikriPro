@@ -66,3 +66,12 @@ SID=${S%% *}
 $PSQL -tAc "select sale_id is null, amount from customer_collections where customer_id=$CU"
 j -XPOST $B/sales/$SID/cancel -d '{"reason":"test old due","pin":"1234"}' | py 'print("cancel", d.get("status"))'
 $PSQL -tAc "select count(*) from customer_collections where customer_id=$CU"
+
+echo "== notes are private"
+j -XPOST $B/notes -d '{"title":"Order eggs","body":"<b>call</b><script>x</script>","priority":"urgent","remind_at":"2026-01-01T10:00"}' | py 'print(len(d), d[0]["title"], d[0]["body"], d[0]["remind_at"])'
+j -XPOST $B/notes -d '{"title":"  "}' | py 'print(d.get("message"))'
+N=$(j $B/notes | py 'print(d[0]["id"])')
+curl -s -H "Authorization: Bearer $T" $B/notes; echo
+curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -XPOST $B/notes -d '{"id":'$N',"title":"x"}'; echo
+curl -s -H "Authorization: Bearer $T" -XDELETE $B/notes/$N; echo
+j -XPOST $B/notes -d '{"id":'$N',"title":"Order eggs","status":"done"}' | py 'print(d[0]["status"])'
