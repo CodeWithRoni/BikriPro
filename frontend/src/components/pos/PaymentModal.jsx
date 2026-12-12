@@ -39,7 +39,7 @@ function Toggle({ on, onChange, disabled, label }) {
 const TYPE_ORDER = { cash: 0, mfs: 1, card: 2, bank: 3 };
 
 export default function PaymentModal({
-  open, mode, onClose, t, cart, accList: accounts, payments, setPayments, dueDate, setDueDate, busy, onComplete,
+  open, mode, onClose, t, cart, accList: accounts, payments, setPayments, oldDue = { amount: '' }, setOldDue = () => {}, dueDate, setDueDate, busy, onComplete,
   sendSms, setSendSms, print, setPrint, onNote, settings,
 }) {
   const [active, setActive] = useState(0);
@@ -84,10 +84,14 @@ export default function PaymentModal({
   const due = t.due > 0.009;
   const isWalkIn = !cart.customer || cart.customer.is_walk_in;
   const needsCustomer = due && isWalkIn;
-  const blocked = busy || needsCustomer || (due && !dueDate) || !cart.items.length;
   const pointsEarn = !isWalkIn && settings.loyalty_enabled === '1' ? Math.floor(Math.min(tendered, t.net) / (n(settings.loyalty_spend_per_point) || 100)) : 0;
   const paidText = payments.filter((p) => n(p.amount) > 0).map((p) => `${shortName(accList.find((a) => a.id === p.account_id))} ${tk(n(p.amount))}`).join(' + ');
   const overBy = Math.max(Math.round((tendered - t.net) * 100) / 100, 0);
+  const prevDue = !isWalkIn && !cart.exchange ? Math.max(n(cart.customer?.balance), 0) : 0; // what they owed before this bill
+  const oldTaken = Math.min(n(oldDue.amount), prevDue);
+  const oldAcc = oldDue.account_id || payments.find((p) => n(p.amount) > 0)?.account_id || cashAcc?.id;
+  const oldTooMuch = n(oldDue.amount) > prevDue + 0.009;
+  const blocked = busy || needsCustomer || (due && !dueDate) || !cart.items.length || oldTooMuch;
 
   const Row = ({ k, v, tone }) => (
     <div className="flex items-center justify-between gap-3 text-[13px]">
@@ -209,6 +213,26 @@ export default function PaymentModal({
               {needsCustomer && <span className="ml-1 inline-flex items-center gap-1 text-xs font-semibold text-rose-600"><AlertTriangle className="h-3.5 w-3.5" /> Choose a customer to sell on credit</span>}
             </div>
           )}
+
+          {prevDue > 0 && (
+            <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50/60 p-3.5 dark:border-rose-900/50 dark:bg-rose-900/10">
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-[13px] font-bold text-rose-700 dark:text-rose-300">Collect old due <span className="font-semibold text-rose-600/80">· owes {tk(prevDue)}</span></p>
+                <p className="text-[11.5px] text-slate-500">Saved as a separate due receipt — stays even if this bill is cancelled</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input type="number" min="0" inputMode="decimal" aria-label="Old due amount" placeholder="0"
+                  className={cls('h-10 w-36 rounded-xl border bg-white px-3 text-[15px] font-bold tabular-nums outline-none focus:ring-4 dark:bg-slate-900', oldTooMuch ? 'border-rose-400 focus:ring-rose-100' : 'border-slate-200 focus:ring-ocean-100 dark:border-slate-700')}
+                  value={oldDue.amount} onChange={(e) => setOldDue({ ...oldDue, amount: e.target.value })} />
+                <button type="button" className="chip" onClick={() => setOldDue({ ...oldDue, amount: String(prevDue) })}>All {tk(prevDue)}</button>
+                <span className="ml-auto text-[11.5px] font-semibold text-slate-500">Into</span>
+                {accList.map((a) => (
+                  <button type="button" key={a.id} className={cls('chip', oldAcc === a.id && 'chip-active')} onClick={() => setOldDue({ ...oldDue, account_id: a.id })}>{shortName(a)}</button>
+                ))}
+              </div>
+              {oldTooMuch && <p className="mt-1.5 text-xs font-semibold text-rose-600">The old due is only {tk(prevDue)}</p>}
+            </div>
+          )}
         </div>
 
         {/* right */}
@@ -227,6 +251,8 @@ export default function PaymentModal({
           </div>
           <Row k={`Paid${payments.filter((p) => n(p.amount) > 0).length > 1 ? ` (${payments.filter((p) => n(p.amount) > 0).length} methods)` : ''}`} v={tk(Math.min(tendered, t.net))} />
           {n(cart.customer?.balance) > 0 && <Row k="Old due of customer" v={tk(cart.customer.balance)} tone="!text-rose-600" />}
+          {oldTaken > 0 && <Row k="Old due taken now" v={`${tk(oldTaken)} · ${shortName(accList.find((a) => a.id === oldAcc))}`} tone="!text-emerald-600" />}
+          {oldTaken > 0 && <Row k="Take in total" v={tk(Math.min(tendered, t.net) + oldTaken)} />}
 
           {due ? (
             <div className="rounded-[14px] bg-amber-100/80 p-3.5 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">

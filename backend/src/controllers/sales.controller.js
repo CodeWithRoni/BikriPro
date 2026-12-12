@@ -11,6 +11,7 @@ import * as settings from '../services/settings.service.js';
 import { sendSaleSms, sendSms, sendOwnerSms, render, receiptLink } from '../services/sms.service.js';
 import { activeOffers, computeOffers } from '../utils/offers.js';
 import { HttpError } from '../utils/http.js';
+import { collectionTx } from './finance.controller.js';
 
 /**
  * POST /sales — complete a POS invoice.
@@ -245,10 +246,27 @@ async function once(b, fn) {
 
 export const create = asyncHandler(async (req, res) => {
   const b = req.body;
-  const result = await once(b, () => transaction((conn) => createSaleTx(conn, req, b)));
+  // { old_due: { amount, account_id } } — part of what the customer already owed, taken at the till. Its own due
+  // collection (receipt), made before this bill, so it settles only older invoices and stays if this bill is cancelled.
+  const old = b.old_due && Number(b.old_due.amount) > 0 ? b.old_due : null;
+  const result = await once(b, () => transaction(async (conn) => {
+    let oldDue = null;
+    if (old) {
+      if (!req.can('collect')) throw forbidden('Collecting old dues needs the “Collect due payments” permission');
+      const cust = b.customer_id ? await conn.one('SELECT id, is_walk_in FROM customers WHERE id = ?', [b.customer_id]) : null;
+      if (!cust || cust.is_walk_in) throw badRequest('Choose the customer to take their previous due');
+      const bal = await conn.one('SELECT COALESCE(balance, 0) AS balance FROM v_customer_balance WHERE customer_id = ?', [cust.id]);
+      if (money(old.amount) > money(bal?.balance || 0)) throw badRequest(`The previous due is only ${money(bal?.balance || 0)} Tk`);
+      oldDue = await collectionTx(conn, req, { customer_id: cust.id, account_id: old.account_id, amount: old.amount, note: 'Previous due — taken at the POS' });
+    }
+    const r = await createSaleTx(conn, req, b);
+    return { ...r, oldDue };
+  }));
   if (result.duplicate) return res.status(200).json(result.duplicate);
   await logActivity(req, 'sales', 'create', result.saleId, { invoice: result.invoiceNo, ...(b.approved ? { approved: b.approved } : {}) });
+  if (result.oldDue) await logActivity(req, 'collections', 'create', result.oldDue.id, result.oldDue);
   const sale = await loadSale(result.saleId);
+  if (result.oldDue) sale.old_due_collection = result.oldDue;
 
   // SMS after commit — a slow gateway must never block or roll back the sale
   if (b.send_sms !== false && sale.customer) {

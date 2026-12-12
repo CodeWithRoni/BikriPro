@@ -45,3 +45,24 @@ as $TM -XPUT $B/settings -d '{"shop_name":"x"}' | py 'print("settings:", d.get("
 
 echo "== defaults back"
 j -XPUT $B/permissions/roles -d "$(j $B/permissions | python3 -c 'import sys,json;print(json.dumps(json.load(sys.stdin)["defaults"]))')" | py 'print("cashier:", sorted(d["cashier"]))'
+
+echo "== old supplier due paid on the purchase screen"
+SP=$(j -XPOST $B/suppliers -d '{"name":"Due Supplier","phone":"01700000077"}' | py 'print(d["id"])')
+j -XPOST $B/purchases -d '{"supplier_id":'$SP',"items":[{"variant_id":1,"qty":2,"unit_cost":100}]}' | py 'print("first bill due", d["due_amount"])'
+j -XPOST $B/purchases -d '{"supplier_id":'$SP',"items":[{"variant_id":1,"qty":1,"unit_cost":100}],"old_due":{"amount":500,"account_id":1}}' | py 'print(d.get("message"))'
+P2=$(j -XPOST $B/purchases -d '{"supplier_id":'$SP',"items":[{"variant_id":1,"qty":1,"unit_cost":100}],"old_due":{"amount":150,"account_id":1}}' | py 'print(d["id"], d["due_amount"], d["old_due_payment"]["amount"], d["old_due_payment"]["voucher_no"] is not None)')
+echo "second bill: $P2"
+$PSQL -tAc "select purchase_id is null, amount from supplier_payments where supplier_id=$SP"
+$PSQL -tAc "select due_amount from purchases where supplier_id=$SP order by id"
+j $B/suppliers/$SP | py 'print("supplier owes", d["balance"])'
+
+echo "== old customer due taken at the POS"
+CU=$(j -XPOST $B/customers -d '{"name":"Due Customer","phone":"01800000077"}' | py 'print(d["id"])')
+j -XPOST $B/sales -d '{"customer_id":'$CU',"items":[{"variant_id":1,"qty":1}],"payments":[],"next_payment_date":"2030-01-01"}' | py 'print("first sale due", d["due_amount"] > 0)'
+j -XPOST $B/sales -d '{"items":[{"variant_id":1,"qty":1}],"payments":[{"account_id":1,"amount":5000}],"old_due":{"amount":10,"account_id":1}}' | py 'print(d.get("message"))'
+S=$(j -XPOST $B/sales -d '{"customer_id":'$CU',"items":[{"variant_id":1,"qty":1}],"payments":[{"account_id":1,"amount":5000}],"old_due":{"amount":100,"account_id":1}}' | py 'print(d["id"], d["old_due_collection"]["amount"], d["old_due_collection"]["receipt_no"] is not None)')
+echo "sale: $S"
+SID=${S%% *}
+$PSQL -tAc "select sale_id is null, amount from customer_collections where customer_id=$CU"
+j -XPOST $B/sales/$SID/cancel -d '{"reason":"test old due","pin":"1234"}' | py 'print("cancel", d.get("status"))'
+$PSQL -tAc "select count(*) from customer_collections where customer_id=$CU"

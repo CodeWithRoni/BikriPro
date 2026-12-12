@@ -27,3 +27,18 @@ set roles: This action needs admin access
 settings: You do not have permission for this. Ask the admin (Users → permissions).
 == defaults back
 cashier: ['barcode', 'collect', 'customers', 'dashboard', 'dayclose', 'online', 'pos', 'sales.cancel', 'sales.view']
+== old supplier due paid on the purchase screen
+first bill due 200
+The previous due is only 200 Tk
+second bill: 9 100 150 True
+t|150.00
+50.00
+100.00
+supplier owes 150
+== old customer due taken at the POS
+first sale due True
+Choose the customer to take their previous due
+sale: 36 100 True
+t|100.00
+cancel cancelled
+1

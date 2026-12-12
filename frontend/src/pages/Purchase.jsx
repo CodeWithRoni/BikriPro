@@ -39,6 +39,8 @@ function NewPurchase({ onDone }) {
   const [discount, setDiscount] = useState('');
   const [paid, setPaid] = useState('');
   const [account, setAccount] = useState(null);
+  const [oldPay, setOldPay] = useState(''); // part of the previous due, paid now as its own voucher
+  const [oldAcc, setOldAcc] = useState(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [newProd, setNewProd] = useState(false);
@@ -62,10 +64,10 @@ function NewPurchase({ onDone }) {
       ? rs.map((r) => (r.variant_id !== p.variant_id ? r : r.track_serial
         ? { ...r, serials: [r.serials, serial].filter(Boolean).join('\n') }
         : { ...r, qty: Number(r.qty) + step }))
-      : [...rs, {
-        variant_id: p.variant_id, name: p.name, label: variantLabel(p), sku: p.sku, qty: p.track_serial ? 0 : step, unit_cost: p.purchase_price || '', retail_price: p.retail_price ?? '', wholesale_price: p.wholesale_price ?? '',
+      : [{ // the newest product goes on top
+        variant_id: p.variant_id, name: p.name, label: variantLabel(p), sku: p.sku, stock_qty: p.stock_qty, qty: p.track_serial ? 0 : step, unit_cost: p.purchase_price || '', retail_price: p.retail_price ?? '', wholesale_price: p.wholesale_price ?? '',
         track_serial: !!p.track_serial, serials: serial, pack_name: p.pack_name, pack_qty: p.pack_qty, unit: p.unit, batch_no: '', expiry_date: '',
-      }]));
+      }, ...rs]));
   };
   const set = (i, k, v) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   const serialsOf = (r) => [...new Set(String(r.serials || '').split(/[\n,]+/).map((x) => x.trim()).filter(Boolean))];
@@ -75,11 +77,12 @@ function NewPurchase({ onDone }) {
   const grand = subtotal - (Number(discount) || 0);
   const prevDue = Number(supInfo?.balance ?? supplier?.balance ?? 0); // > 0: we owe them · < 0: advance paid to them
   const thisDue = grand - (Number(paid) || 0);
-  const totalDue = prevDue + thisDue;
+  const oldPaid = prevDue > 0 ? Math.min(Number(oldPay) || 0, prevDue) : 0;
+  const totalDue = prevDue - oldPaid + thisDue;
 
   const onProductCreated = async ({ id }) => {
     const { data } = await api.get(`/products/${id}`);
-    data.variants.forEach((v) => addRow({ ...v, variant_id: v.id, name: data.name, kind: data.kind, track_serial: data.track_serial, pack_name: data.pack_name, pack_qty: data.pack_qty, unit: data.unit }));
+    [...data.variants].reverse().forEach((v) => addRow({ ...v, variant_id: v.id, stock_qty: v.stock_here ?? v.stock_qty, name: data.name, kind: data.kind, track_serial: data.track_serial, pack_name: data.pack_name, pack_qty: data.pack_qty, unit: data.unit }));
   };
 
   const save = async () => {
@@ -87,9 +90,12 @@ function NewPurchase({ onDone }) {
     if (!rows.length) return toast.error('Add products');
     const noSn = rows.find((x) => x.track_serial && !serialsOf(x).length);
     if (noSn) return toast.error(`${noSn.name}: scan the serial numbers that came in`);
+    if (Number(oldPay) > prevDue + 0.001) return toast.error(`The previous due is only ${tk(Math.max(prevDue, 0))}`);
+    if (Number(oldPay) > 0 && !(oldAcc || account)) return toast.error('Choose the account the previous due is paid from');
     setBusy(true);
     try {
       const { data } = await api.post('/purchases', {
+        old_due: Number(oldPay) > 0 ? { amount: Number(oldPay), account_id: oldAcc || account } : undefined,
         supplier_id: supplier.id, supplier_ref: ref, purchase_date: date, discount: Number(discount) || 0, note,
         items: rows.map((r) => ({
           variant_id: r.variant_id, qty: qtyOf(r), unit_cost: Number(r.unit_cost), retail_price: r.retail_price, wholesale_price: r.wholesale_price,
@@ -98,6 +104,7 @@ function NewPurchase({ onDone }) {
         payments: Number(paid) > 0 ? [{ account_id: account, amount: Number(paid) }] : [],
       });
       toast.success(`${data.invoice_no} saved — stock updated`);
+      if (data.old_due_payment) toast.success(`Previous due ${tk(data.old_due_payment.amount)} paid — voucher ${data.old_due_payment.voucher_no}`);
       onDone();
     } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
@@ -117,8 +124,8 @@ function NewPurchase({ onDone }) {
         <div className="mb-3 flex gap-2"><ProductPicker onPick={addRow} placeholder="Search or scan product to add…" /><button type="button" className="btn-secondary h-12" onClick={() => setNewProd(true)}><Plus className="h-4 w-4" /> New product</button></div>
         {rows.length === 0 ? <Empty icon={Package} title="No items yet" hint="Search existing products or create a new one." /> : (
           <div className="overflow-x-auto">
-            <table className="table min-w-[760px]">
-              <thead><tr><th>Product</th><th>Qty</th><th>Unit cost</th><th>New retail</th><th>New wholesale</th><th className="text-right">Line total</th><th /></tr></thead>
+            <table className="table min-w-[760px] [&_td]:px-2 [&_th]:px-2">
+              <thead><tr><th className="w-full">Product</th><th className="whitespace-nowrap text-right">In stock</th><th>Qty</th><th className="whitespace-nowrap">Unit cost</th><th className="whitespace-nowrap">New retail</th><th className="whitespace-nowrap">New wholesale</th><th className="whitespace-nowrap text-right">Line total</th><th /></tr></thead>
               <tbody>{rows.map((r, i) => (
                 <tr key={r.variant_id}>
                   <td>
@@ -133,9 +140,12 @@ function NewPurchase({ onDone }) {
                       </div>
                     )}
                   </td>
+                  <td className={cls('whitespace-nowrap text-right font-semibold tabular-nums', Number(r.stock_qty) <= 0 ? 'text-rose-500' : 'text-slate-600 dark:text-slate-300')}>
+                    {r.stock_qty === undefined || r.stock_qty === null ? '—' : <>{num(r.stock_qty)} <span className="text-xs font-normal text-slate-400">{r.unit || 'pcs'}</span></>}
+                  </td>
                   <td>
                     {r.track_serial ? <span className="inline-block w-20 py-1.5 text-center font-semibold">{qtyOf(r)}</span>
-                      : <input type="number" step="any" className="input w-20 py-1.5" value={r.qty} onChange={(e) => set(i, 'qty', e.target.value)} />}
+                      : <input type="number" step="any" className="input w-[4.5rem] py-1.5" value={r.qty} onChange={(e) => set(i, 'qty', e.target.value)} />}
                     {Number(r.pack_qty) > 1 && !r.track_serial && (
                       <label className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
                         <input type="number" min="0" step="any" className="input-sm w-14 py-0.5" placeholder="0" aria-label={`${r.pack_name} count`}
@@ -143,10 +153,10 @@ function NewPurchase({ onDone }) {
                       </label>
                     )}
                   </td>
-                  <td><input type="number" className="input w-24 py-1.5" value={r.unit_cost} onChange={(e) => set(i, 'unit_cost', e.target.value)} /></td>
-                  <td><input type="number" className="input w-24 py-1.5" value={r.retail_price} onChange={(e) => set(i, 'retail_price', e.target.value)} /></td>
-                  <td><input type="number" className="input w-24 py-1.5" value={r.wholesale_price} onChange={(e) => set(i, 'wholesale_price', e.target.value)} /></td>
-                  <td className="text-right font-semibold">{tk(qtyOf(r) * (Number(r.unit_cost) || 0))}</td>
+                  <td><input type="number" className="input w-[5.5rem] py-1.5" value={r.unit_cost} onChange={(e) => set(i, 'unit_cost', e.target.value)} /></td>
+                  <td><input type="number" className="input w-[5.5rem] py-1.5" value={r.retail_price} onChange={(e) => set(i, 'retail_price', e.target.value)} /></td>
+                  <td><input type="number" className="input w-[5.5rem] py-1.5" value={r.wholesale_price} onChange={(e) => set(i, 'wholesale_price', e.target.value)} /></td>
+                  <td className="whitespace-nowrap text-right font-semibold">{tk(qtyOf(r) * (Number(r.unit_cost) || 0))}</td>
                   <td><button type="button" className="text-rose-500" onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></button></td>
                 </tr>
               ))}</tbody>
@@ -160,6 +170,20 @@ function NewPurchase({ onDone }) {
           <Field label="Discount" className="sm:col-span-2"><input type="number" className="input" value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
           <Field label="Paid now"><input type="number" className="input" value={paid} placeholder="0" onChange={(e) => setPaid(e.target.value)} /></Field>
           <Field label="Paid from"><AccountSelect value={account} onChange={setAccount} /></Field>
+          {prevDue > 0 && (
+            <div className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 sm:col-span-2 sm:grid-cols-2 dark:border-amber-900/50 dark:bg-amber-900/10">
+              <p className="text-xs text-amber-800 sm:col-span-2 dark:text-amber-200">
+                <b>Previous due {tk(prevDue)}.</b> Pay some of it here — it is saved as a separate supplier payment, so it stays even if this purchase is returned.
+              </p>
+              <Field label="Pay previous due">
+                <div className="flex gap-2">
+                  <input type="number" className="input" value={oldPay} placeholder="0" max={prevDue} onChange={(e) => setOldPay(e.target.value)} />
+                  <button type="button" className="btn-secondary whitespace-nowrap px-3 text-xs" onClick={() => setOldPay(String(prevDue))}>All</button>
+                </div>
+              </Field>
+              <Field label="Previous due paid from"><AccountSelect value={oldAcc || account} onChange={setOldAcc} /></Field>
+            </div>
+          )}
           <Field label="Note" className="sm:col-span-2"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         </div>
         <div className="min-w-0 space-y-2 lg:border-l lg:border-slate-200 lg:pl-4 lg:dark:border-slate-700">
@@ -174,6 +198,7 @@ function NewPurchase({ onDone }) {
               {supplier && (
                 <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
                   <div className="flex justify-between gap-2"><dt>Previous {prevDue < 0 ? 'advance' : 'due'}</dt><dd>{tk(Math.abs(prevDue))}</dd></div>
+                  {oldPaid > 0 && <div className="flex justify-between gap-2"><dt>Previous due paid now</dt><dd>−{tk(oldPaid)}</dd></div>}
                   <div className="flex justify-between gap-2"><dt>This purchase {thisDue < 0 ? '(overpaid)' : ''}</dt><dd>{thisDue < 0 ? '−' : '+'}{tk(Math.abs(thisDue))}</dd></div>
                 </div>
               )}

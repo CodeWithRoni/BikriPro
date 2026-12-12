@@ -6,6 +6,7 @@ import { nextNumber } from '../utils/numbering.js';
 import { adjustStock } from '../services/stock.service.js';
 import { itemInfo, purchaseIn, takeBatches, cleanSerials } from '../services/items.service.js';
 import { recordTxn } from '../services/accounts.service.js';
+import { supplierPaymentTx } from './finance.controller.js';
 
 /**
  * POST /purchases
@@ -77,10 +78,26 @@ export async function createPurchaseTx(conn, req, b) {
   }
 }
 
+/**
+ * POST /purchases — also { old_due: { amount, account_id } }: pay part of what we already owed this supplier.
+ * That is its own supplier payment (voucher), made before this bill, so it settles only older bills and stays
+ * even if this purchase is returned later.
+ */
 export const create = asyncHandler(async (req, res) => {
-  const result = await transaction((conn) => createPurchaseTx(conn, req, { ...req.body, po_id: undefined }));
+  const old = req.body?.old_due;
+  const result = await transaction(async (conn) => {
+    let oldPay = null;
+    if (old && Number(old.amount) > 0) {
+      const bal = await conn.one('SELECT COALESCE(balance, 0) AS balance FROM v_supplier_balance WHERE supplier_id = ?', [req.body.supplier_id]);
+      if (money(old.amount) > money(bal?.balance || 0)) throw badRequest(`The previous due is only ${money(bal?.balance || 0)} Tk`);
+      oldPay = await supplierPaymentTx(conn, req, { supplier_id: req.body.supplier_id, account_id: old.account_id, amount: old.amount, note: 'Previous due — paid on the purchase screen' });
+    }
+    const pur = await createPurchaseTx(conn, req, { ...req.body, po_id: undefined });
+    return { ...pur, old_due_payment: oldPay };
+  });
   await logActivity(req, 'purchases', 'create', result.id, result);
-  res.status(201).json(await loadPurchase(result.id));
+  if (result.old_due_payment) await logActivity(req, 'payments', 'create', result.old_due_payment.id, result.old_due_payment);
+  res.status(201).json({ ...(await loadPurchase(result.id)), old_due_payment: result.old_due_payment });
 });
 
 async function loadPurchase(id) {

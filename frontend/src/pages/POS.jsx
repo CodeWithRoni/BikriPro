@@ -117,6 +117,7 @@ export default function POS() {
   };
   const [approval, setApproval] = useState(null); // { reasons, print, override } — manager PIN needed
   const [payments, setPayments] = useState([]); // [{account_id, amount, trx_ref}]
+  const [oldDue, setOldDue] = useState({ amount: '', account_id: null }); // previous due taken with this bill (its own receipt)
   const [dueDate, setDueDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
@@ -266,7 +267,7 @@ export default function POS() {
     dispatch({ type: 'clear' });
     if (sp) dispatch({ type: 'field', key: 'salesperson', value: sp });
     if (mode !== 'retail') dispatch({ type: 'priceMode', mode });
-    setPayments([]); setDueDate(''); setSelected(null); setSendSms(true);
+    setPayments([]); setDueDate(''); setSelected(null); setSendSms(true); setOldDue({ amount: '', account_id: null });
   };
   const reloadAll = () => { setReloadKey((k) => k + 1); held.reload(); accounts.reload(); shift.reload(); };
 
@@ -360,6 +361,8 @@ export default function POS() {
         payments: pays.filter((p) => n(p.amount) > 0).map((p) => ({ ...p, amount: n(p.amount) })),
         next_payment_date: due > 0.009 ? dueDate : null, note: cart.note || null, hold_id: cart.holdId, quote_id: cart.quoteId || null, send_sms: sendSms,
         price_mode: cart.priceMode, client_ref: cart.ref, approval_pin: approvalPin || undefined,
+        old_due: !cart.exchange && n(oldDue.amount) > 0 && cart.customer && !cart.customer.is_walk_in
+          ? { amount: n(oldDue.amount), account_id: oldDue.account_id || pays.find((p) => n(p.amount) > 0)?.account_id || cashAcc?.id } : undefined,
       };
       const { data } = cart.exchange
         ? await api.post('/sales/exchange', {
@@ -368,6 +371,7 @@ export default function POS() {
         })
         : await api.post('/sales', body);
       toast.success(cart.exchange ? `Exchange done — ${data.invoice_no}` : `${data.invoice_no} completed`);
+      if (data.old_due_collection) toast.success(`Previous due ${tk(data.old_due_collection.amount)} taken — receipt ${data.old_due_collection.receipt_no}`);
       reset(); setPayMode(null); setSheet(false); reloadAll();
       setApproval(null);
       lastDone.current = {
@@ -632,7 +636,7 @@ export default function POS() {
 
       <SerialPicker ask={serialAsk} onDone={() => setSerialAsk(null)} />
       <PaymentModal open={Boolean(payMode)} mode={payMode} onClose={() => setPayMode(null)} t={t} cart={cart} accList={accList}
-        payments={payments} setPayments={setPayments} dueDate={dueDate} setDueDate={setDueDate} busy={busy} onComplete={complete}
+        payments={payments} setPayments={setPayments} oldDue={oldDue} setOldDue={setOldDue} dueDate={dueDate} setDueDate={setDueDate} busy={busy} onComplete={complete}
         sendSms={sendSms} setSendSms={setSendSms} print={print} setPrint={setPrint} onNote={(v) => dispatch({ type: 'field', key: 'note', value: v })} settings={settings} />
 
       <RecentDrawer open={Boolean(drawer)} initialTab={drawer || 'sales'} onClose={() => setDrawer(null)} onPrintSale={printOld} onRetrieve={retrieve}

@@ -98,13 +98,13 @@ export const manualEntry = asyncHandler(async (req, res) => {
 
 // ---------- Supplier Payments (Payment menu) ----------
 /** POST /payments { supplier_id, account_id, amount, payment_date?, purchase_id?, trx_ref?, note? } */
-export const createPayment = asyncHandler(async (req, res) => {
-  requireFields(req.body, ['supplier_id', 'account_id', 'amount']);
-  const b = req.body;
+/** One payment to a supplier (its own voucher), paid off their oldest dues first. */
+export async function supplierPaymentTx(conn, req, b) {
   const amount = money(b.amount);
   if (amount <= 0) throw badRequest('Amount must be positive');
+  if (!b.account_id) throw badRequest('Choose the account the payment is made from');
   const date = b.payment_date || today();
-  const result = await transaction(async (conn) => {
+  {
     const sup = await conn.one('SELECT id, name FROM suppliers WHERE id = ?', [b.supplier_id]);
     if (!sup) throw notFound('Supplier not found');
     const no = await nextNumber(conn, 'supplier_payment');
@@ -112,9 +112,14 @@ export const createPayment = asyncHandler(async (req, res) => {
       [no, sup.id, b.purchase_id || null, b.account_id, amount, date, b.trx_ref || null, b.note || null, req.user.id]);
     await recordTxn(conn, { accountId: b.account_id, direction: 'out', amount, refType: 'supplier_payment', refId: r.insertId, note: `${no} — ${sup.name}`, date, userId: req.user.id });
     const advance = await allocateFifo(conn, 'supplier', sup.id, amount, { invoiceId: b.purchase_id });
-    return { id: r.insertId, voucher_no: no, advance };
-  });
-  await logActivity(req, 'payments', 'create', result.id, { ...result, amount });
+    return { id: r.insertId, voucher_no: no, advance, amount };
+  }
+}
+
+export const createPayment = asyncHandler(async (req, res) => {
+  requireFields(req.body, ['supplier_id', 'account_id', 'amount']);
+  const result = await transaction((conn) => supplierPaymentTx(conn, req, req.body));
+  await logActivity(req, 'payments', 'create', result.id, result);
   res.status(201).json(result);
 });
 
@@ -163,14 +168,14 @@ export const payables = asyncHandler(async (req, res) => {
  *                     waive_amount?, next_payment_date?, trx_ref?, note? }
  * waive_amount books a "round_off" deduction on the customer ledger (e.g. forgive the last 20 Tk).
  */
-export const createCollection = asyncHandler(async (req, res) => {
-  requireFields(req.body, ['customer_id', 'account_id', 'amount']);
-  const b = req.body;
+/** One due collection from a customer (its own receipt), settling their oldest invoices first. */
+export async function collectionTx(conn, req, b) {
   const amount = money(b.amount);
   const waive = money(b.waive_amount || 0);
   if (amount <= 0) throw badRequest('Amount must be positive');
+  if (!b.account_id) throw badRequest('Choose the account the money goes to');
   const date = b.collection_date || today();
-  const result = await transaction(async (conn) => {
+  {
     const cust = await conn.one('SELECT id, name FROM customers WHERE id = ?', [b.customer_id]);
     if (!cust) throw notFound('Customer not found');
     const no = await nextNumber(conn, 'collection');
@@ -187,9 +192,14 @@ export const createCollection = asyncHandler(async (req, res) => {
     const advance = await allocateFifo(conn, 'customer', cust.id, money(amount + waive), {
       invoiceId: b.sale_id, nextPaymentDate: b.next_payment_date === undefined ? undefined : b.next_payment_date,
     });
-    return { id: r.insertId, receipt_no: no, advance };
-  });
-  await logActivity(req, 'collections', 'create', result.id, { ...result, amount, waive });
+    return { id: r.insertId, receipt_no: no, advance, amount, waive };
+  }
+}
+
+export const createCollection = asyncHandler(async (req, res) => {
+  requireFields(req.body, ['customer_id', 'account_id', 'amount']);
+  const result = await transaction((conn) => collectionTx(conn, req, req.body));
+  await logActivity(req, 'collections', 'create', result.id, result);
   res.status(201).json(result);
 });
 
