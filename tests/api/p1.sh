@@ -21,7 +21,7 @@ j -XPOST $B/sales -d '{"items":[{"variant_id":1,"qty":1,"discount":200,"offer_id
 j -XPOST $B/expenses -d '{"account_id":1,"amount":150,"note":"tea"}' >/dev/null
 j $B/cash-sessions/current | py 's=d["session"];print("live expected", s["expected_cash"], "in", s["cash_in"], "out", s["cash_out"], s["sales"])'
 SID=$(j $B/cash-sessions/current | py 'print(d["session"]["id"])')
-j -XPOST $B/cash-sessions/$SID/close -d '{"counted_cash":2600,"denominations":{"1000":2,"500":1,"100":1}}' | py 'print("closed: expected",d["expected_cash"],"counted",d["counted_cash"],"variance",d["variance"], d["status"])'
+j -XPOST $B/cash-sessions/$SID/close -d '{"counted_cash":2600,"note":"Cash drawer recounted and confirmed short","denominations":{"1000":2,"500":1,"100":1}}' | py 'print("closed: expected",d["expected_cash"],"counted",d["counted_cash"],"variance",d["variance"], d["status"])'
 j "$B/cash-sessions?result=short" | py 'print("list short", d["total"], d["summary"])'
 echo "== offers"
 OID=$(j -XPOST $B/offers -d '{"name":"Eid 20%","type":"percent","value":20,"scope":"category","scope_ids":['$C1']}' | py 'print(d["id"])')
