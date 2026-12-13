@@ -8,6 +8,7 @@ import {status as driveStatus} from '../../backend/src/services/drive.service.js
 import {createShop, deleteShop, resetOwnerLogin, validSubdomain} from './shops.mjs';
 import * as billing from './billing.mjs';
 import {serverStatus, diskBackups, shopUsage, shopTables} from './insights.mjs';
+import {shopSalesHistory} from './shop-sales.mjs';
 import {sendSms, runReminders, reminderText, ocsBalance} from './reminders.mjs';
 import {newSecret, otpauthUrl} from './totp.mjs';
 import {xlsx} from './xlsx.mjs';
@@ -61,6 +62,11 @@ export function createAdmin({control, connection = {}, secure = true, onShopsCha
         const resets = (await control.query(`select created_by, created_at, expires_at, used_at from owner_resets where subdomain=$1 order by id desc limit 5`, [sub])).rows;
         return {shop: pub, usage, payments: await billing.shopPayments(control, sub, 200), reminders: await billing.shopReminders(control, sub), resets,
           nightly: backups.available ? {latest: backups.latest, file: backups.files?.[sub] || null} : null, drive: await driveOf(sub)};
+      }
+      case 'shop.sales_history': {
+        const shop = (await control.query('select subdomain, db_name from shops where subdomain=$1', [String(body.subdomain || '')])).rows[0];
+        if (!shop) throw new Error('Shop not found');
+        return shopSalesHistory(shop, body, {connection});
       }
       case 'shop.db_tables': {
         const shop = (await control.query('select subdomain, db_name from shops where subdomain=$1', [String(body.subdomain || '')])).rows[0];

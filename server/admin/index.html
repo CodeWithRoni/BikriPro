@@ -123,6 +123,13 @@ dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);c
 dialog::backdrop{background:rgba(4,12,20,.6)}
 dialog h2{font-size:17px}
 .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.shoptabs button[aria-pressed="true"]{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand,#1a7cee) 25%,transparent)}
+.shfilters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.shfilters label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted);min-width:150px}
+.shfilters label.grow{flex:1;min-width:200px}
+.shfilters button{height:40px}
+.invbtn{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;padding:6px 12px;border-radius:10px}
+.pager{justify-content:center;align-items:center}
 .key{font:700 17px ui-monospace,Consolas,monospace;background:var(--panel-2);border:1px dashed var(--fiber);border-radius:10px;padding:12px;word-break:break-all;margin:10px 0;letter-spacing:.5px}
 .qr{background:#fff;border-radius:12px;padding:8px;width:196px;height:196px;margin:10px auto}
 .qr svg{width:100%;height:100%;display:block}
@@ -243,7 +250,7 @@ const L = {
  en: {dashboard:'Dashboard',shops:'Shops',payments:'Payments',plans:'Plans',server:'Server',settings:'Settings',signout:'Sign out',theme_dark:'Dark theme',theme_light:'Light theme',theme:'Theme',lang_switch:'বাংলা',
   new_shop:'New shop',active_shops:'Active shops',due_in:'Due in {n} days',paused:'Paused',this_month:'This month',new_month:'+{n} new this month',expected:'{a} expected',vs_last:'{p} vs last month',same_last:'Same as last month',no_last:'No payments last month',unpaid:'{n} unpaid',
   income12:'Income, last 12 months',shops_growth:'Shops over 12 months',by_plan:'Shops by plan',upcoming:'Upcoming renewals',none_due:'No renewals in the next 30 days.',days_left:'{n} days left',today:'Ends today',overdue:'{n} days over',
-  db_where:'Where the space goes',db_title:'Database space · {shop}',db_total:'Total',db_system:'PostgreSQL itself (fixed)',db_system_note:'Every database has this, even when empty. It does not grow with sales.',db_yours:'Shop data (tables + indexes)',db_rows:'Rows',db_size_col:'Size',db_table:'Table',db_show_all:'Show all {n} tables',db_hint:'Size includes the search indexes. Deleted or edited rows leave reusable free space, so a table can look bigger than its rows.',close:'Close',bk_dl:'Download a backup',bk_title:'Download a backup · {shop}',bk_app:'BikriPro backup — restore in the shop',bk_app_txt:'A fresh copy of this shop right now. Restore it from the shop: Shop Setup → Backup → Restore.',bk_now:'Download now',bk_pg:'PostgreSQL copy — for the server',bk_pg_txt:'The server’s own copies (nightly, and before each update). Restore on the VPS with pg_restore.',bk_none:'No server copy of this shop yet. The nightly copy runs at 2:30 AM.',bk_nightly:'Nightly',bk_pre:'Before update',bk_making:'Making the backup… the download starts in a moment.',drive:'Google Drive backup',drive_on:'Connected',drive_off:'Not connected',drive_last:'Last backup',drive_fail:'Last try failed',backups:'Backups',nightly_copy:'Nightly server copy',no_backup_dir:'Backup folder not found on this server.',never:'Never',
+  db_where:'Where the space goes',db_title:'Database space · {shop}',db_total:'Total',db_system:'PostgreSQL itself (fixed)',db_system_note:'Every database has this, even when empty. It does not grow with sales.',db_yours:'Shop data (tables + indexes)',db_rows:'Rows',db_size_col:'Size',db_table:'Table',db_show_all:'Show all {n} tables',db_hint:'Size includes the search indexes. Deleted or edited rows leave reusable free space, so a table can look bigger than its rows.',close:'Close',bk_dl:'Download a backup',bk_title:'Download a backup · {shop}',bk_app:'BikriPro backup — restore in the shop',bk_app_txt:'A fresh copy of this shop right now. Restore it from the shop: Shop Setup → Backup → Restore.',bk_now:'Download now',bk_pg:'PostgreSQL copy — for the server',bk_pg_txt:'The server’s own copies (nightly, and before each update). Restore on the VPS with pg_restore.',bk_none:'No server copy of this shop yet. The nightly copy runs at 2:30 AM.',bk_nightly:'Nightly',bk_pre:'Before update',bk_making:'Making the backup… the download starts in a moment.',drive:'Google Drive backup',drive_on:'Connected',drive_off:'Not connected',drive_last:'Last backup',drive_fail:'Last try failed',backups:'Backups',nightly_copy:'Nightly server copy',no_backup_dir:'Backup folder not found on this server.',never:'Never',tab_overview:'Overview',tab_sales:'Sales History',tab_backups:'Backup History',sh_title:'Sales History',sh_src:'Source: {shop} shop database · Read-only',sh_from:'From',sh_to:'To',sh_branch:'Branch',sh_all_br:'All branches',sh_inv:'Invoice',sh_search:'Invoice, customer or phone',sh_apply:'Apply filters',sh_count:'Invoices',sh_sales:'Invoice Sales',sh_recv:'Total Received',sh_due:'Outstanding',sh_date:'Date',sh_cust:'Customer',sh_total:'Invoice Total',sh_paid:'Paid at Sale',sh_coll:'Collected Later',sh_duenow:'Due Now',sh_none:'No matching invoices',sh_prev:'Previous',sh_next:'Next',sh_page:'Page {p} of {n}',sh_loading:'Loading sales…',sh_staff:'Staff',sh_item:'Item',sh_qty:'Qty',sh_price:'Price',sh_returned:'Returned',sh_ret_note:'Returns: {v}',sh_xlsx:'Download Excel',
   disk:'Disk',memory:'Memory',cpu:'CPU',swap:'swap',open_server:'Details',
   all:'All',active:'Active',due_soon:'Due soon',unpaid_t:'Unpaid',paused_t:'Paused',search_shops:'Search name, address or phone',sort_name:'Name',sort_due:'Paid until',sort_new:'Newest',sort:'Sort',
   shop:'Shop',plan:'Plan',paid_until:'Paid until',status:'Status',actions:'Actions',no_end:'No end date',payment:'Payment',pause:'Pause',resume:'Resume',
@@ -282,7 +289,7 @@ const L = {
  bn: {dashboard:'ড্যাশবোর্ড',shops:'দোকান',payments:'পেমেন্ট',plans:'প্ল্যান',server:'সার্ভার',settings:'সেটিংস',signout:'সাইন আউট',theme_dark:'ডার্ক থিম',theme_light:'লাইট থিম',theme:'থিম',lang_switch:'English',
   new_shop:'নতুন দোকান',active_shops:'চালু দোকান',due_in:'{n} দিনে মেয়াদ শেষ',paused:'বন্ধ',this_month:'এই মাসে',new_month:'এই মাসে +{n} নতুন',expected:'{a} আসার কথা',vs_last:'গত মাসের চেয়ে {p}',same_last:'গত মাসের সমান',no_last:'গত মাসে পেমেন্ট নেই',unpaid:'{n}টি বকেয়া',
   income12:'আয়, গত ১২ মাস',shops_growth:'১২ মাসে দোকান',by_plan:'প্ল্যান অনুযায়ী দোকান',upcoming:'আসন্ন রিনিউ',none_due:'আগামী ৩০ দিনে কোনো রিনিউ নেই।',days_left:'{n} দিন বাকি',today:'আজ শেষ',overdue:'{n} দিন পার',
-  db_where:'জায়গা কোথায় যাচ্ছে',db_title:'ডেটাবেসের জায়গা · {shop}',db_total:'মোট',db_system:'PostgreSQL নিজে (স্থির)',db_system_note:'খালি ডেটাবেসেও এটা থাকে। বিক্রির সাথে বাড়ে না।',db_yours:'দোকানের ডেটা (টেবিল + index)',db_rows:'সারি',db_size_col:'সাইজ',db_table:'টেবিল',db_show_all:'সব {n}টি টেবিল দেখাও',db_hint:'সাইজে খোঁজার index-ও ধরা আছে। মুছে ফেলা বা বদলানো সারির খালি জায়গা পরে আবার কাজে লাগে, তাই টেবিল তার সারির চেয়ে বড় দেখাতে পারে।',close:'বন্ধ',bk_dl:'ব্যাকআপ ডাউনলোড',bk_title:'ব্যাকআপ ডাউনলোড · {shop}',bk_app:'BikriPro ব্যাকআপ — দোকানে restore করা যায়',bk_app_txt:'এই মুহূর্তের ডেটা দিয়ে নতুন কপি। দোকানের Shop Setup → Backup → Restore থেকে ফিরিয়ে আনা যায়।',bk_now:'এখনই ডাউনলোড',bk_pg:'PostgreSQL কপি — সার্ভারের জন্য',bk_pg_txt:'সার্ভারের নিজের কপি (প্রতি রাতে, আর প্রতিটা update-এর আগে)। VPS-এ pg_restore দিয়ে ফেরানো যায়।',bk_none:'এই দোকানের সার্ভার কপি এখনো হয়নি। রাতের কপি হয় রাত ২:৩০-এ।',bk_nightly:'রাতের কপি',bk_pre:'Update-এর আগে',bk_making:'ব্যাকআপ তৈরি হচ্ছে… একটু পরেই ডাউনলোড শুরু হবে।',drive:'Google Drive ব্যাকআপ',drive_on:'যুক্ত',drive_off:'যুক্ত নয়',drive_last:'শেষ ব্যাকআপ',drive_fail:'শেষ চেষ্টা ব্যর্থ',backups:'ব্যাকআপ',nightly_copy:'রাতের সার্ভার কপি',no_backup_dir:'এই সার্ভারে ব্যাকআপ ফোল্ডার পাওয়া যায়নি।',never:'কখনো না',
+  db_where:'জায়গা কোথায় যাচ্ছে',db_title:'ডেটাবেসের জায়গা · {shop}',db_total:'মোট',db_system:'PostgreSQL নিজে (স্থির)',db_system_note:'খালি ডেটাবেসেও এটা থাকে। বিক্রির সাথে বাড়ে না।',db_yours:'দোকানের ডেটা (টেবিল + index)',db_rows:'সারি',db_size_col:'সাইজ',db_table:'টেবিল',db_show_all:'সব {n}টি টেবিল দেখাও',db_hint:'সাইজে খোঁজার index-ও ধরা আছে। মুছে ফেলা বা বদলানো সারির খালি জায়গা পরে আবার কাজে লাগে, তাই টেবিল তার সারির চেয়ে বড় দেখাতে পারে।',close:'বন্ধ',bk_dl:'ব্যাকআপ ডাউনলোড',bk_title:'ব্যাকআপ ডাউনলোড · {shop}',bk_app:'BikriPro ব্যাকআপ — দোকানে restore করা যায়',bk_app_txt:'এই মুহূর্তের ডেটা দিয়ে নতুন কপি। দোকানের Shop Setup → Backup → Restore থেকে ফিরিয়ে আনা যায়।',bk_now:'এখনই ডাউনলোড',bk_pg:'PostgreSQL কপি — সার্ভারের জন্য',bk_pg_txt:'সার্ভারের নিজের কপি (প্রতি রাতে, আর প্রতিটা update-এর আগে)। VPS-এ pg_restore দিয়ে ফেরানো যায়।',bk_none:'এই দোকানের সার্ভার কপি এখনো হয়নি। রাতের কপি হয় রাত ২:৩০-এ।',bk_nightly:'রাতের কপি',bk_pre:'Update-এর আগে',bk_making:'ব্যাকআপ তৈরি হচ্ছে… একটু পরেই ডাউনলোড শুরু হবে।',drive:'Google Drive ব্যাকআপ',drive_on:'যুক্ত',drive_off:'যুক্ত নয়',drive_last:'শেষ ব্যাকআপ',drive_fail:'শেষ চেষ্টা ব্যর্থ',backups:'ব্যাকআপ',nightly_copy:'রাতের সার্ভার কপি',no_backup_dir:'এই সার্ভারে ব্যাকআপ ফোল্ডার পাওয়া যায়নি।',never:'কখনো না',tab_overview:'সারসংক্ষেপ',tab_sales:'বিক্রির ইতিহাস',tab_backups:'ব্যাকআপের ইতিহাস',sh_title:'বিক্রির ইতিহাস',sh_src:'উৎস: {shop}-এর ডেটাবেস · শুধু দেখা যায়',sh_from:'শুরু',sh_to:'শেষ',sh_branch:'শাখা',sh_all_br:'সব শাখা',sh_inv:'ইনভয়েস',sh_search:'ইনভয়েস, কাস্টমার বা ফোন',sh_apply:'ফিল্টার করুন',sh_count:'ইনভয়েস',sh_sales:'মোট বিক্রি',sh_recv:'মোট পাওয়া',sh_due:'বাকি',sh_date:'তারিখ',sh_cust:'কাস্টমার',sh_total:'ইনভয়েসের মোট',sh_paid:'বিক্রির সময় পাওয়া',sh_coll:'পরে আদায়',sh_duenow:'এখনো বাকি',sh_none:'কোনো ইনভয়েস মেলেনি',sh_prev:'আগের',sh_next:'পরের',sh_page:'পাতা {p} / {n}',sh_loading:'বিক্রি লোড হচ্ছে…',sh_staff:'স্টাফ',sh_item:'পণ্য',sh_qty:'পরিমাণ',sh_price:'দাম',sh_returned:'ফেরত',sh_ret_note:'ফেরত: {v}',sh_xlsx:'Excel ডাউনলোড',
   disk:'ডিস্ক',memory:'মেমরি',cpu:'CPU',swap:'swap',open_server:'বিস্তারিত',
   all:'সব',active:'চালু',due_soon:'শিগগির শেষ',unpaid_t:'বকেয়া',paused_t:'বন্ধ',search_shops:'নাম, ঠিকানা বা ফোন খুঁজুন',sort_name:'নাম',sort_due:'মেয়াদ',sort_new:'নতুন আগে',sort:'সাজান',
   shop:'দোকান',plan:'প্ল্যান',paid_until:'মেয়াদ',status:'অবস্থা',actions:'কাজ',no_end:'সীমা নেই',payment:'পেমেন্ট',pause:'বন্ধ',resume:'চালু',
@@ -569,7 +576,13 @@ async function pageShop(sub, seq) {
     ${stat(t('sales_month'), bad ? '—' : u.sales_month, bad ? '' : tk(u.sales_month_total))}
     ${stat(t('last_signin'), bad ? '—' : u.last_seen ? ago(u.last_seen) : t('never'), u.last_sale ? `${t('last_sale')}: ${day(String(u.last_sale).slice(0, 10))}` : '')}
   </div>
-  <div class="grid g21 mt" style="align-items:start">
+  <nav class="btns mt shoptabs" aria-label="${esc(t('details'))}">
+    <button type="button" data-shop-view="overview" aria-pressed="true" class="primary">${ic('file')}${t('tab_overview')}</button>
+    <button type="button" data-shop-view="sales" aria-pressed="false">${ic('cash')}${t('tab_sales')}</button>
+    <button type="button" data-shop-backups>${ic('down')}${t('tab_backups')}</button>
+  </nav>
+  <section id="shop-sales" class="mt" hidden></section>
+  <div id="shop-summary" class="grid g21 mt" style="align-items:start">
     <div class="card"><h2>${t('pay_history')}</h2>
       ${d.payments.length ? `<div class="tablewrap"><table><thead><tr><th>${t('date')}</th><th class="r">${t('amount')}</th><th>${t('method')}</th><th class="hide-sm">${t('period')}</th><th class="r">${t('receipt')}</th></tr></thead><tbody>
         ${d.payments.map(p => `<tr><td class="nowrap">${day(p.paid_on)}</td><td class="r nowrap"><b>${tk(p.amount)}</b></td><td>${esc(p.method)}${p.note ? `<div class="small muted">${esc(p.note)}</div>` : ''}</td><td class="hide-sm small nowrap">${p.months ? `${day(p.from_date)} → ${day(p.to_date)}` : '—'}</td><td class="r"><a class="iconlink" href="/admin/receipt/${encodeURIComponent(p.id)}" target="_blank" rel="noopener" title="${esc(t('receipt'))}" aria-label="${esc(t('receipt'))}">${ic('file')}</a></td></tr>`).join('')}
@@ -590,6 +603,8 @@ async function pageShop(sub, seq) {
       <div class="card danger-zone"><h2 class="c-bad">${t('danger')}</h2><p class="small muted" style="margin:0 0 12px">${t('danger_txt')}</p><button type="button" class="danger" data-delete>${ic('trash')}${t('delete_shop')}</button></div>
     </div>
   </div>`)) return;
+  bindShopSales(sub, s.name, seq);
+  $('[data-shop-backups]').onclick = e => busy(e.currentTarget, () => backupDialog(sub, s.name)).catch(fail);
   $('[data-pay]').onclick = () => payDialog(sub);
   $('[data-pause]') && ($('[data-pause]').onclick = () => pauseDialog(sub, true));
   $('[data-resume]') && ($('[data-resume]').onclick = () => pauseDialog(sub, false));
@@ -599,6 +614,85 @@ async function pageShop(sub, seq) {
   { const b = $('[data-dbsize]'); if (b) b.onclick = e => busy(e.currentTarget, () => dbSizeDialog(sub, s.name)).catch(fail); }
   $('[data-delete]').onclick = e => busy(e.currentTarget, async () => deleteDialog(sub, s, (await api('totp.status')).enabled)).catch(fail);
   $('[data-note]').onclick = e => busy(e.currentTarget, async () => { await api('shop.note', {subdomain: sub, note: $('#note').value}); toast(t('t_saved')); }).catch(fail);
+}
+
+/* ---------- Shop → Sales History (read-only, from the shop's own database) ---------- */
+function bindShopSales(sub, name, seq) {
+  const section = $('#shop-sales'), summary = $('#shop-summary');
+  const tabs = [...document.querySelectorAll('[data-shop-view]')];
+  const today = dhakaDate(new Date().toISOString());
+  const filters = {from: today.slice(0, 8) + '01', to: today, branch: '', query: '', page: 1};
+  let revision = 0, loaded = false;
+  section.innerHTML = `<div class="head" style="margin-bottom:10px"><div><h2 style="margin:0">${t('sh_title')}</h2>
+    <div class="sub">${esc(t('sh_src', {shop: name}))}</div></div></div>
+    <form class="card shfilters" id="shop-sales-filters">
+      <label>${t('sh_from')}<input type="date" name="from" required value="${filters.from}"></label>
+      <label>${t('sh_to')}<input type="date" name="to" required value="${filters.to}"></label>
+      <label>${t('sh_branch')}<select name="branch"><option value="">${t('sh_all_br')}</option></select></label>
+      <label class="grow">${t('sh_inv')}<input type="search" name="query" maxlength="100" placeholder="${esc(t('sh_search'))}"></label>
+      <button type="submit" class="primary">${t('sh_apply')}</button>
+    </form><div id="shop-sales-results" class="mt" aria-live="polite"></div>`;
+  const form = section.querySelector('form'), results = section.querySelector('#shop-sales-results');
+  const show = async () => {
+    const request = ++revision;
+    results.innerHTML = `<div class="sk" style="height:220px" aria-label="${esc(t('sh_loading'))}"></div>`;
+    try {
+      const data = await api('shop.sales_history', {subdomain: sub, ...filters});
+      if (seq !== renderSeq || revision !== request) return;
+      loaded = true;
+      form.elements.branch.innerHTML = `<option value="">${t('sh_all_br')}</option>` + data.branches.map(b =>
+        `<option value="${esc(b.id)}" ${b.id === filters.branch ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+      const stat = (lbl, val, note = '', cls = '') => `<div class="card stat"><div class="lbl">${lbl}</div><div class="val ${cls}" style="font-size:24px">${val}</div><div class="note">${note || '&nbsp;'}</div></div>`;
+      results.innerHTML = `<div class="grid g4">
+          ${stat(t('sh_count'), Number(data.count).toLocaleString('en-IN'))}
+          ${stat(t('sh_sales'), tk(data.totals.sales), data.totals.returned ? esc(t('sh_ret_note', {v: tk(data.totals.returned)})) : '')}
+          ${stat(t('sh_recv'), tk(data.totals.received), '', 'c-ok')}
+          ${stat(t('sh_due'), tk(data.totals.due), '', data.totals.due > 0 ? 'c-warn' : '')}
+        </div>
+        <div class="card mt"><div class="tablewrap"><table><thead><tr>
+          <th>${t('sh_date')}</th><th>${t('sh_inv')}</th><th>${t('sh_cust')}</th><th class="hide-sm">${t('sh_branch')}</th><th class="r">${t('sh_total')}</th>
+          <th class="r hide-sm">${t('sh_paid')}</th><th class="r hide-sm">${t('sh_coll')}</th><th class="r">${t('sh_duenow')}</th>
+        </tr></thead><tbody>${data.rows.map((r, i) => `<tr><td class="nowrap">${day(r.date)}<div class="small muted">${esc(r.time)}</div></td>
+          <td><button type="button" class="invbtn" data-invoice="${i}">${esc(r.invoice_no)}</button>${r.returned ? `<div class="small c-warn">${t('sh_returned')} ${tk(r.returned)}</div>` : ''}</td>
+          <td>${esc(r.customer)}${r.phone ? `<div class="small muted">${esc(r.phone)}</div>` : ''}</td>
+          <td class="hide-sm">${esc(r.branch)}</td><td class="r nowrap"><b>${tk(r.total)}</b></td><td class="r nowrap hide-sm">${tk(r.paid)}</td>
+          <td class="r nowrap hide-sm">${r.collected ? `<span class="c-ok">${tk(r.collected)}</span>` : tk(0)}</td><td class="r nowrap ${r.due > 0 ? 'c-warn' : ''}">${tk(r.due)}</td></tr>`).join('') ||
+          `<tr><td colspan="8" class="empty">${t('sh_none')}</td></tr>`}</tbody></table></div>
+        ${data.pages > 1 ? `<div class="btns pager"><button type="button" data-prev ${data.page <= 1 ? 'disabled' : ''}>${ic('back')}${t('sh_prev')}</button>
+          <span class="small muted">${esc(t('sh_page', {p: data.page, n: data.pages}))}</span><button type="button" data-next ${data.page >= data.pages ? 'disabled' : ''}>${t('sh_next')}</button></div>` : ''}</div>`;
+      const prev = results.querySelector('[data-prev]'), next = results.querySelector('[data-next]');
+      if (prev) prev.onclick = () => { filters.page = data.page - 1; show(); };
+      if (next) next.onclick = () => { filters.page = data.page + 1; show(); };
+      results.querySelectorAll('[data-invoice]').forEach(btn => { btn.onclick = () => showShopInvoice(data.rows[Number(btn.dataset.invoice)]); });
+    } catch (error) {
+      if (seq === renderSeq && request === revision) results.innerHTML = `<div class="card c-bad">${esc(error.message)}</div>`;
+    }
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form));
+    Object.assign(filters, {from: f.from, to: f.to, branch: f.branch, query: String(f.query || '').trim(), page: 1});
+    show();
+  };
+  tabs.forEach(tab => {
+    tab.onclick = () => {
+      const sales = tab.dataset.shopView === 'sales';
+      for (const other of tabs) { other.classList.toggle('primary', other === tab); other.setAttribute('aria-pressed', String(other === tab)); }
+      section.hidden = !sales; summary.hidden = sales;
+      if (sales && !loaded) show();
+    };
+  });
+}
+function showShopInvoice(sale) {
+  dialog(`<h2 id="dlgTitle">${t('sh_inv')} ${esc(sale.invoice_no)}</h2>
+    <dl class="kv"><dt>${t('sh_date')}</dt><dd>${day(sale.date)} · ${esc(sale.time)}</dd><dt>${t('sh_cust')}</dt><dd>${esc(sale.customer)}${sale.phone ? ` · ${esc(sale.phone)}` : ''}</dd>
+    <dt>${t('sh_branch')}</dt><dd>${esc(sale.branch)}</dd><dt>${t('sh_staff')}</dt><dd>${esc(sale.staff || '—')}</dd>
+    <dt>${t('sh_total')}</dt><dd><b>${tk(sale.total)}</b></dd><dt>${t('sh_paid')}</dt><dd>${tk(sale.paid)}</dd>
+    <dt>${t('sh_coll')}</dt><dd>${tk(sale.collected)}</dd><dt>${t('sh_duenow')}</dt><dd class="${sale.due > 0 ? 'c-warn' : ''}">${tk(sale.due)}</dd>
+    ${sale.returned ? `<dt>${t('sh_returned')}</dt><dd class="c-warn">${tk(sale.returned)}</dd>` : ''}</dl>
+    <div class="tablewrap mt"><table><thead><tr><th>${t('sh_item')}</th><th class="r">${t('sh_qty')}</th><th class="r">${t('sh_price')}</th><th class="r">${t('sh_total')}</th></tr></thead><tbody>
+    ${sale.items.map(i => `<tr><td>${esc(i.name)}${i.variant ? ` <span class="small muted">· ${esc(i.variant)}</span>` : ''}${i.returned_qty ? `<div class="small c-warn">${t('sh_returned')}: ${esc(i.returned_qty)}</div>` : ''}</td><td class="r">${esc(i.qty)}</td><td class="r nowrap">${tk(i.price)}</td><td class="r nowrap">${tk(i.total)}</td></tr>`).join('')}
+    </tbody></table></div><div class="btns mt"><button value="cancel" formnovalidate>${t('close')}</button></div>`, async () => {});
 }
 
 /* ---------- Payments ---------- */
