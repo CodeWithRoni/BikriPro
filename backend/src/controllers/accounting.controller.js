@@ -4,6 +4,7 @@
  */
 import { query } from '../config/db.js';
 import { asyncHandler, badRequest, money, today } from '../utils/http.js';
+import { returnRevenue } from '../utils/accounting.js';
 import * as settings from '../services/settings.service.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -26,29 +27,39 @@ export const daybook = asyncHandler(async (req, res) => {
   if (req.query.account_id) { where.push('t.account_id = ?'); params.push(req.query.account_id); }
   if (req.query.type === 'in' || req.query.type === 'out') { where.push('t.direction = ?'); params.push(req.query.type); }
   if (req.query.ref_type) { where.push('t.ref_type = ?'); params.push(req.query.ref_type); }
-  const rows = await query(
-    `SELECT t.*, a.name AS account_name, a.type AS account_type, u.name AS user_name FROM account_transactions t
-     JOIN accounts a ON a.id = t.account_id LEFT JOIN users u ON u.id = t.user_id
-     WHERE ${where.join(' AND ')} ORDER BY t.txn_date, t.id LIMIT 3000`, params);
   const accWhere = [accScope];
   const accParams = [];
   if (req.query.account_id) { accWhere.push('a.id = ?'); accParams.push(req.query.account_id); }
   const prev = new Date(`${from}T00:00:00Z`);
   prev.setUTCDate(prev.getUTCDate() - 1);
   const [{ opening }] = await query(`SELECT COALESCE(SUM(${BAL}), 0) AS opening FROM accounts a WHERE ${accWhere.join(' AND ')}`, [prev.toISOString().slice(0, 10), ...accParams]);
-  let run = Number(opening);
+  const [{ closing }] = await query(`SELECT COALESCE(SUM(${BAL}), 0) AS closing FROM accounts a WHERE ${accWhere.join(' AND ')}`, [to, ...accParams]);
+  const rows = await query(
+    `WITH movements AS (
+       SELECT t.*, a.name AS account_name, a.type AS account_type, u.name AS user_name,
+         ?::numeric + SUM(CASE WHEN t.direction='in' THEN t.amount ELSE -t.amount END)
+           OVER (ORDER BY t.txn_date, t.id) AS balance
+       FROM account_transactions t JOIN accounts a ON a.id = t.account_id
+       LEFT JOIN users u ON u.id = t.user_id
+       WHERE t.txn_date BETWEEN ? AND ? AND ${accWhere.join(' AND ')}
+     )
+     SELECT t.* FROM movements t JOIN accounts a ON a.id = t.account_id
+     WHERE ${where.join(' AND ')} ORDER BY t.txn_date, t.id LIMIT 3001`, [opening, from, to, ...accParams, ...params]);
+  const [totals] = await query(
+    `SELECT COALESCE(SUM(t.amount) FILTER (WHERE t.direction='in'),0) AS incoming,
+            COALESCE(SUM(t.amount) FILTER (WHERE t.direction='out'),0) AS outgoing
+     FROM account_transactions t JOIN accounts a ON a.id = t.account_id WHERE ${where.join(' AND ')}`, params);
+  const truncated = rows.length > 3000;
+  if (truncated) rows.pop();
   const days = {};
   for (const r of rows) {
     const d = String(r.txn_date).slice(0, 10);
     days[d] ||= { day: d, in: 0, out: 0, rows: [] };
     const amt = Number(r.amount);
-    run = money(run + (r.direction === 'in' ? amt : -amt));
     days[d][r.direction] = money(days[d][r.direction] + amt);
-    days[d].rows.push({ ...r, label: REF[r.ref_type] || r.ref_type, balance: run });
+    days[d].rows.push({ ...r, label: REF[r.ref_type] || r.ref_type, balance: money(r.balance) });
   }
-  const totIn = money(rows.filter((r) => r.direction === 'in').reduce((t, r) => t + Number(r.amount), 0));
-  const totOut = money(rows.filter((r) => r.direction === 'out').reduce((t, r) => t + Number(r.amount), 0));
-  res.json({ from, to, opening: money(opening), closing: money(run), in: totIn, out: totOut, days: Object.values(days), truncated: rows.length >= 3000 });
+  res.json({ from, to, opening: money(opening), closing: money(closing), in: money(totals.incoming), out: money(totals.outgoing), days: Object.values(days), truncated });
 });
 
 /** GET /accounting/pnl?from=&to= — profit & loss statement */
@@ -58,14 +69,18 @@ export const pnl = asyncHandler(async (req, res) => {
   const sc = '(@SCOPE IS NULL OR branch_id = @SCOPE)';
   const [s] = await query(`SELECT COALESCE(SUM(subtotal),0) AS gross_sales, COALESCE(SUM(item_discount + invoice_discount),0) AS discounts,
       COALESCE(SUM(vat_amount),0) AS vat, COALESCE(SUM(delivery_charge),0) AS delivery, COALESCE(SUM(round_off + points_value),0) AS waivers,
-      COALESCE(SUM(grand_total),0) AS revenue, COALESCE(SUM(cost_total),0) AS cogs
+      COALESCE(SUM(grand_total - vat_amount),0) AS revenue, COALESCE(SUM(cost_total),0) AS cogs
     FROM sales WHERE ${sc} AND status <> 'cancelled' AND DATE(sale_date) BETWEEN ? AND ?`, [from, to]);
-  const [r] = await query(`SELECT COALESCE(SUM(total_amount),0) AS value, COALESCE(SUM(cost_total),0) AS cost FROM sale_returns WHERE ${sc} AND DATE(return_date) BETWEEN ? AND ?`, [from, to]);
+  const [r] = await query(`SELECT COALESCE(SUM(${returnRevenue}),0) AS value, COALESCE(SUM(r.cost_total),0) AS cost
+    FROM sale_returns r JOIN sales s ON s.id=r.sale_id WHERE (@SCOPE IS NULL OR r.branch_id=@SCOPE) AND DATE(r.return_date) BETWEEN ? AND ?`, [from, to]);
+  const [dueWaivers] = await query(`SELECT COALESCE(SUM(a.amount),0) AS amount FROM ledger_adjustments a
+    JOIN customer_collections c ON c.id=a.ref_id WHERE a.party_type='customer' AND a.effect='deduction'
+    AND a.ref_type='collection' AND a.reason='round_off' AND (@SCOPE IS NULL OR c.branch_id=@SCOPE) AND a.adj_date BETWEEN ? AND ?`, [from,to]);
   const exp = await query(`SELECT COALESCE(ec.name, 'Other') AS category, SUM(e.amount) AS amount FROM expenses e LEFT JOIN expense_categories ec ON ec.id = e.category_id
     WHERE (@SCOPE IS NULL OR e.branch_id = @SCOPE) AND e.expense_date BETWEEN ? AND ? GROUP BY 1 ORDER BY 2 DESC`, [from, to]);
   const [adj] = await query(`SELECT COALESCE(SUM(value) FILTER (WHERE value < 0),0) AS loss, COALESCE(SUM(value) FILTER (WHERE value > 0),0) AS gain FROM stock_adjustments WHERE ${sc} AND adj_date BETWEEN ? AND ?`, [from, to]);
   const [cash] = await query(`SELECT COALESCE(SUM(variance) FILTER (WHERE variance < 0),0) AS short, COALESCE(SUM(variance) FILTER (WHERE variance > 0),0) AS over FROM cash_sessions WHERE ${sc} AND status = 'closed' AND DATE(closed_at) BETWEEN ? AND ?`, [from, to]);
-  const netSales = money(Number(s.revenue) - Number(r.value));
+  const netSales = money(Number(s.revenue) - Number(r.value) - Number(dueWaivers.amount));
   const cogs = money(Number(s.cogs) - Number(r.cost));
   const gross = money(netSales - cogs);
   const expenses = money(exp.reduce((t, e) => t + Number(e.amount), 0));
@@ -74,7 +89,7 @@ export const pnl = asyncHandler(async (req, res) => {
   const net = money(gross - expenses + stockNet + cashNet);
   res.json({
     from, to,
-    income: { gross_sales: money(s.gross_sales), discounts: money(s.discounts), vat: money(s.vat), delivery: money(s.delivery), waivers: money(s.waivers), returns: money(r.value), net_sales: netSales },
+    income: { gross_sales: money(s.gross_sales), discounts: money(s.discounts), vat: money(s.vat), delivery: money(s.delivery), waivers: money(s.waivers), due_waivers: money(dueWaivers.amount), returns: money(r.value), net_sales: netSales },
     cogs, gross_profit: gross, margin: netSales ? money((gross / netSales) * 100) : 0,
     expenses: exp.map((e) => ({ ...e, amount: money(e.amount) })), total_expenses: expenses,
     other: { stock_loss: money(adj.loss), stock_gain: money(adj.gain), cash_short: money(cash.short), cash_over: money(cash.over) },
@@ -86,18 +101,38 @@ export const pnl = asyncHandler(async (req, res) => {
 export const balanceSheet = asyncHandler(async (req, res) => {
   const date = req.query.date || today();
   if (!DATE.test(date)) throw badRequest('Invalid date');
-  const accounts = await query(`SELECT a.id, a.name, a.type, ROUND(${BAL}, 2) AS balance FROM accounts a WHERE a.is_active AND ${accScope} ORDER BY a.type, a.name`, [date]);
-  const [stock] = await query('SELECT COALESCE(SUM(GREATEST(bp_stock(v.id, @SCOPE), 0) * v.purchase_price),0) AS value, COALESCE(SUM(GREATEST(bp_stock(v.id, @SCOPE), 0)),0) AS qty FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.is_active AND p.is_active');
-  const [cust] = await query('SELECT COALESCE(SUM(balance) FILTER (WHERE balance > 0),0) AS receivable, COALESCE(-SUM(balance) FILTER (WHERE balance < 0),0) AS advances, COUNT(*) FILTER (WHERE balance > 0) AS n FROM v_customer_balance');
-  const [sup] = await query('SELECT COALESCE(SUM(balance) FILTER (WHERE balance > 0),0) AS payable, COALESCE(-SUM(balance) FILTER (WHERE balance < 0),0) AS advances, COUNT(*) FILTER (WHERE balance > 0) AS n FROM v_supplier_balance');
-  const [staff] = await query('SELECT COALESCE(SUM(amount),0) AS amount FROM employee_advances WHERE salary_payment_id IS NULL AND adv_date <= ?', [date]);
-  const [owner] = await query(`SELECT COALESCE(SUM(t.amount) FILTER (WHERE t.ref_type = 'deposit'),0) AS deposits, COALESCE(SUM(t.amount) FILTER (WHERE t.ref_type = 'withdraw'),0) AS withdrawals
-    FROM account_transactions t JOIN accounts a ON a.id = t.account_id WHERE t.txn_date <= ? AND ${accScope}`, [date]);
-  const [opening] = await query(`SELECT COALESCE(SUM(a.opening_balance),0) AS amount FROM accounts a WHERE ${accScope}`);
+  if (date > today()) throw badRequest('Balance sheet date cannot be in the future');
+  const historical = date < today();
+  const [{ partial_branch }] = await query('SELECT (@SCOPE IS NOT NULL AND EXISTS (SELECT 1 FROM branches WHERE id <> @SCOPE)) AS partial_branch');
+  const complete = !historical && !partial_branch;
+  const accounts = await query(`SELECT a.id, a.name, a.type, ROUND(${BAL}, 2) AS balance FROM accounts a WHERE DATE(a.created_at) <= ? AND ${accScope} ORDER BY a.type, a.name`, [date, date]);
+  const [stock] = historical ? [{}] : await query('SELECT COALESCE(SUM(GREATEST(bp_stock(v.id,@SCOPE),0) * v.purchase_price),0) AS value, COALESCE(SUM(GREATEST(bp_stock(v.id,@SCOPE),0)),0) AS qty FROM product_variants v JOIN products p ON p.id=v.product_id');
+  const openingBalance = (alias) => `CASE WHEN @SCOPE IS NULL OR @SCOPE=bp_main_branch() THEN ${alias}.opening_balance ELSE 0 END`;
+  const [cust] = await query(`WITH balances AS (
+    SELECT ${openingBalance('c')}
+      + COALESCE((SELECT SUM(s.grand_total-s.paid_amount) FROM sales s WHERE s.customer_id=c.id AND (@SCOPE IS NULL OR s.branch_id=@SCOPE) AND DATE(s.sale_date)<=? AND (s.status<>'cancelled' OR DATE(s.cancelled_at)>?)),0)
+      - COALESCE((SELECT SUM(r.total_amount-r.refund_amount) FROM sale_returns r WHERE r.customer_id=c.id AND (@SCOPE IS NULL OR r.branch_id=@SCOPE) AND DATE(r.return_date)<=?),0)
+      - COALESCE((SELECT SUM(x.amount) FROM customer_collections x WHERE x.customer_id=c.id AND (@SCOPE IS NULL OR x.branch_id=@SCOPE) AND x.collection_date<=?),0)
+      + COALESCE((SELECT SUM(CASE WHEN a.effect='addition' THEN a.amount ELSE -a.amount END) FROM ledger_adjustments a WHERE a.party_type='customer' AND a.party_id=c.id AND a.adj_date<=? AND (@SCOPE IS NULL OR COALESCE((SELECT x.branch_id FROM customer_collections x WHERE a.ref_type='collection' AND x.id=a.ref_id),bp_main_branch())=@SCOPE)),0) AS balance
+    FROM customers c WHERE DATE(c.created_at)<=?)
+    SELECT SUM(balance) FILTER (WHERE balance>0) AS receivable, -SUM(balance) FILTER (WHERE balance<0) AS advances, COUNT(*) FILTER (WHERE balance>0) AS n FROM balances`, Array(6).fill(date));
+  const [sup] = await query(`WITH balances AS (
+    SELECT ${openingBalance('s')}
+      + COALESCE((SELECT SUM(p.grand_total-p.paid_amount) FROM purchases p WHERE p.supplier_id=s.id AND (@SCOPE IS NULL OR p.branch_id=@SCOPE) AND p.purchase_date<=?),0)
+      - COALESCE((SELECT SUM(r.total_amount-r.refund_amount) FROM purchase_returns r WHERE r.supplier_id=s.id AND (@SCOPE IS NULL OR r.branch_id=@SCOPE) AND r.return_date<=?),0)
+      - COALESCE((SELECT SUM(x.amount) FROM supplier_payments x WHERE x.supplier_id=s.id AND (@SCOPE IS NULL OR x.branch_id=@SCOPE) AND x.payment_date<=?),0)
+      + COALESCE((SELECT SUM(CASE WHEN a.effect='addition' THEN a.amount ELSE -a.amount END) FROM ledger_adjustments a WHERE a.party_type='supplier' AND a.party_id=s.id AND a.adj_date<=? AND (@SCOPE IS NULL OR COALESCE((SELECT x.branch_id FROM customer_collections x WHERE a.ref_type='collection' AND x.id=a.ref_id),bp_main_branch())=@SCOPE)),0) AS balance
+    FROM suppliers s WHERE DATE(s.created_at)<=?)
+    SELECT SUM(balance) FILTER (WHERE balance>0) AS payable, -SUM(balance) FILTER (WHERE balance<0) AS advances, COUNT(*) FILTER (WHERE balance>0) AS n FROM balances`, Array(5).fill(date));
+  const [staff] = await query(`SELECT COALESCE(SUM(a.amount),0) AS amount FROM employee_advances a
+    LEFT JOIN salary_payments s ON s.id=a.salary_payment_id LEFT JOIN users u ON u.id=a.user_id WHERE (@SCOPE IS NULL OR COALESCE(u.branch_id,bp_main_branch())=@SCOPE) AND (s.id IS NULL OR s.paid_date>?) AND a.adv_date<=?`, [date,date]);
+  const [owner] = await query(`SELECT COALESCE(SUM(t.amount) FILTER (WHERE t.ref_type='deposit'),0) AS deposits,
+    COALESCE(SUM(t.amount) FILTER (WHERE t.ref_type='withdraw'),0) AS withdrawals FROM account_transactions t JOIN accounts a ON a.id=t.account_id WHERE t.txn_date<=? AND ${accScope}`, [date]);
+  const [opening] = await query(`SELECT COALESCE(SUM(a.opening_balance),0) AS amount FROM accounts a WHERE DATE(a.created_at)<=? AND ${accScope}`, [date]);
   const cashTotal = money(accounts.reduce((t, a) => t + Number(a.balance), 0));
   const assets = [
     ...accounts.map((a) => ({ group: 'Cash, bank & MFS', name: a.name, amount: money(a.balance) })),
-    { group: 'Stock', name: `Goods in stock (${Number(stock.qty)} pcs, at cost)`, amount: money(stock.value) },
+    ...(historical ? [] : [{ group: 'Stock', name: `Goods in stock (${Number(stock.qty)} pcs, at cost)`, amount: money(stock.value) }]),
     { group: 'Receivable', name: `Customers owe (${cust.n})`, amount: money(cust.receivable) },
     { group: 'Receivable', name: 'Advance paid to suppliers', amount: money(sup.advances) },
     { group: 'Receivable', name: 'Staff advances', amount: money(staff.amount) },
@@ -109,9 +144,9 @@ export const balanceSheet = asyncHandler(async (req, res) => {
   const totalAssets = money(assets.reduce((t, a) => t + a.amount, 0));
   const totalLiab = money(liabilities.reduce((t, a) => t + a.amount, 0));
   res.json({
-    date, assets, liabilities, total_assets: totalAssets, total_liabilities: totalLiab, net_worth: money(totalAssets - totalLiab), cash_total: cashTotal,
+    date, assets, liabilities, total_assets: historical ? null : totalAssets, total_liabilities: totalLiab, net_worth: complete ? money(totalAssets - totalLiab) : null, cash_total: cashTotal,
     owner: { opening_capital: money(opening.amount), deposits: money(owner.deposits), withdrawals: money(owner.withdrawals) },
-    note: 'Receivables and payables are shop-wide; cash and stock follow the selected branch.',
+    note: historical ? 'Historical inventory valuation and net worth are unavailable.' : partial_branch ? 'Branch balances. Select All branches for shop-wide net worth.' : 'Stock is valued at the current purchase price.',
   });
 });
 
@@ -147,7 +182,7 @@ export const notifications = asyncHandler(async (req, res) => {
     for (const b of bigs) push('sale', 'good', `Big sale ${b.invoice_no}`, `৳${money(b.grand_total)} today.`, '/sales');
   }
   const [online] = await query(`SELECT COUNT(*) FILTER (WHERE status = 'new') AS fresh, COUNT(*) FILTER (WHERE status IN ('confirmed','packed')) AS to_ship,
-      COALESCE(SUM(cod_amount) FILTER (WHERE status = 'delivered' AND cod_status = 'pending'),0) AS cod FROM online_orders WHERE ${sc}`);
+      COALESCE(SUM((SELECT s.due_amount FROM sales s WHERE s.id = online_orders.sale_id)) FILTER (WHERE status = 'delivered' AND cod_status = 'pending'),0) AS cod FROM online_orders WHERE ${sc}`);
   if (Number(online.fresh)) push('online', 'warning', `${online.fresh} new online order(s)`, 'Confirm them with the customer.', '/online-orders');
   if (Number(online.to_ship)) push('online', 'info', `${online.to_ship} online order(s) ready to ship`, '', '/online-orders');
   if (Number(online.cod) > 0) push('online', 'info', 'COD to settle with courier', `৳${money(online.cod)} delivered but not yet received.`, '/online-orders?cod=pending');
@@ -164,7 +199,7 @@ export const notifications = asyncHandler(async (req, res) => {
 
 /** Text of yesterday's summary, used by the daily owner SMS and the owner page. */
 export async function dailySummary(date) {
-  const [s] = await query(`SELECT COUNT(*) AS bills, COALESCE(SUM(grand_total),0) AS sales, COALESCE(SUM(grand_total - cost_total),0) AS gross,
+  const [s] = await query(`SELECT COUNT(*) AS bills, COALESCE(SUM(grand_total),0) AS sales, COALESCE(SUM(grand_total - vat_amount - cost_total),0) AS gross,
       COALESCE(SUM(due_amount),0) AS due FROM sales WHERE status <> 'cancelled' AND DATE(sale_date) = ?`, [date]);
   const [r] = await query('SELECT COALESCE(SUM(total_amount),0) AS value FROM sale_returns WHERE DATE(return_date) = ?', [date]);
   const [e] = await query('SELECT COALESCE(SUM(amount),0) AS amount FROM expenses WHERE expense_date = ?', [date]);
@@ -179,7 +214,7 @@ export const ownerSummary = asyncHandler(async (req, res) => {
   const y = new Date(`${t}T00:00:00Z`);
   y.setUTCDate(y.getUTCDate() - 1);
   const [todayS, yest] = await Promise.all([dailySummary(t), dailySummary(y.toISOString().slice(0, 10))]);
-  const [month] = await query(`SELECT COALESCE(SUM(grand_total),0) AS sales, COUNT(*) AS bills, COALESCE(SUM(grand_total - cost_total),0) AS gross FROM sales
+  const [month] = await query(`SELECT COALESCE(SUM(grand_total),0) AS sales, COUNT(*) AS bills, COALESCE(SUM(grand_total - vat_amount - cost_total),0) AS gross FROM sales
     WHERE status <> 'cancelled' AND sale_date >= date_trunc('month', bp_today())`);
   const [lastMonth] = await query(`SELECT COALESCE(SUM(grand_total),0) AS sales FROM sales WHERE status <> 'cancelled'
     AND sale_date >= date_trunc('month', bp_today()) - interval '1 month' AND sale_date < date_trunc('month', bp_today()) - interval '1 month' + (bp_today() - date_trunc('month', bp_today())::date + 1) * interval '1 day'`);

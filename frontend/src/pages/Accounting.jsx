@@ -123,7 +123,8 @@ function ProfitLoss() {
           <Line label="Sales (before discount)" value={d.income.gross_sales} sub />
           {d.income.discounts > 0 && <Line label="Discounts given" value={d.income.discounts} minus sub />}
           {d.income.waivers > 0 && <Line label="Round-off & points used" value={d.income.waivers} minus sub />}
-          {d.income.vat > 0 && <Line label="VAT collected" value={d.income.vat} sub />}
+          {d.income.vat > 0 && <Line label="VAT (excluded from income)" value={d.income.vat} sub />}
+          {d.income.due_waivers > 0 && <Line label="Due waived at collection" value={d.income.due_waivers} minus sub />}
           {d.income.delivery > 0 && <Line label="Delivery charge collected" value={d.income.delivery} sub />}
           {d.income.returns > 0 && <Line label="Sales returns" value={d.income.returns} minus sub />}
           <div className="border-t border-slate-200 dark:border-slate-700"><Line label="Net sales" value={d.income.net_sales} bold /></div>
@@ -175,7 +176,7 @@ function BalanceSheet() {
                   {rows.map((r) => <Line key={r.name} label={r.name} value={r.amount} sub />)}
                 </div>
               ))}
-              <div className="border-t-2 border-slate-300 dark:border-slate-600"><Line label="Total assets" value={d.total_assets} bold /></div>
+              <div className="border-t-2 border-slate-300 dark:border-slate-600">{d.total_assets !== null && <Line label="Total assets" value={d.total_assets} bold />}</div>
             </div>
             <div>
               <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">What the business owes</p>
@@ -192,10 +193,10 @@ function BalanceSheet() {
               <Line label="Owner withdrawals" value={d.owner.withdrawals} minus sub />
             </div>
           </div>
-          <div className={cls('mt-5 flex items-center justify-between rounded-xl px-4 py-3 text-base font-bold', d.net_worth >= 0 ? 'bg-ocean-50 text-ocean-800 dark:bg-ocean-900/20 dark:text-ocean-200' : 'bg-rose-50 text-rose-700')}>
+          {d.net_worth !== null && <div className={cls('mt-5 flex items-center justify-between rounded-xl px-4 py-3 text-base font-bold', d.net_worth >= 0 ? 'bg-ocean-50 text-ocean-800 dark:bg-ocean-900/20 dark:text-ocean-200' : 'bg-rose-50 text-rose-700')}>
             <span>Net worth of the business (assets − liabilities)</span><span>{tk(d.net_worth)}</span>
-          </div>
-          <p className="mt-3 text-xs text-slate-500">{d.note} Stock is valued at purchase price.</p>
+          </div>}
+          <p className="mt-3 text-xs text-slate-500">{d.note}</p>
         </div>
       )}
     </>

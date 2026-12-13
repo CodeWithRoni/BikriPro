@@ -117,7 +117,7 @@ const one = async (sql, params = []) => (await query(sql, params))[0] || null;
  * Run fn(conn) in a transaction. conn.query / conn.q return rows,
  * conn.one returns the first row. Commits on success, rolls back on error.
  */
-async function transaction(fn) {
+async function transaction(fn, { snapshot = false } = {}) {
   const client = await currentPool().connect();
   const conn = {
     query: (sql, params) => run(client, sql, params),
@@ -126,7 +126,7 @@ async function transaction(fn) {
     raw: client,
   };
   try {
-    await client.query('BEGIN');
+    await client.query(snapshot ? 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY' : 'BEGIN');
     // new rows in branch-level tables get this branch (BEFORE INSERT trigger)
     const branch = currentBranch();
     if (branch) await client.query("SELECT set_config('bikripro.branch_id', $1, true)", [String(branch)]);

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { can } from '../components/layout/nav';
 import toast from 'react-hot-toast';
-import api from '../api/client';
+import api, { getBranch, getServerUrl } from '../api/client';
 import useApi from '../hooks/useApi';
 import { ProductPicker, PartyPicker } from '../components/Pickers';
 import { OpenShift, CloseShift } from './DayClosing';
@@ -81,11 +81,11 @@ function reducer(state, a) {
 }
 
 // Each user keeps their own cart on this device (the next cashier never continues someone else's bill)
-const cartKey = (userId) => `bp_pos_cart_${userId || 'x'}`;
-const loadSaved = (userId) => {
+const cartKey = (userId, branch) => `bp_pos_cart_${getServerUrl()}_${userId || 'x'}_${branch}`;
+const loadSaved = (key) => {
   try { localStorage.removeItem('bp_pos_cart'); } catch { /* older shared key */ }
   try {
-    const c = { ...EMPTY, ...JSON.parse(localStorage.getItem(cartKey(userId))) };
+    const c = { ...EMPTY, ...JSON.parse(localStorage.getItem(key)) };
     return c.ref ? c : { ...c, ref: newRef() };
   } catch { return fresh(); }
 };
@@ -96,7 +96,9 @@ export default function POS() {
   const settings = useSelector((s) => s.settings.data);
   const user = useSelector((s) => s.auth.user);
   const canDo = (k) => can(user, k);
-  const [cart, rawDispatch] = useReducer(reducer, user?.id, loadSaved);
+  const branchSelection = user?.role === 'admin' ? getBranch() : null;
+  const savedCartKey = cartKey(user?.id, branchSelection && branchSelection !== 'all' ? branchSelection : user?.branch_id || 'main');
+  const [cart, rawDispatch] = useReducer(reducer, savedCartKey, loadSaved);
   const allowNegative = settings.allow_negative_stock === '1';
   /** Stops the cashier going over the stock here (unless Shop Setup allows selling below zero). */
   const dispatch = (a) => {
@@ -147,6 +149,7 @@ export default function POS() {
   const popRef = useRef(null);
 
   const accounts = useApi('/accounts');
+  const branches = useApi('/branches');
   const held = useApi('/sales/held');
   const offersApi = useApi('/offers/active');
   const staffApi = useApi('/staff/options');
@@ -154,10 +157,11 @@ export default function POS() {
   const shiftRequired = settings.shift_required === '1';
   const shiftBlocked = shiftRequired && (!shift.data?.session || Boolean(shift.error));
   const [shiftDialog, setShiftDialog] = useState(null);
-  const accList = (accounts.data?.data || []).filter((a) => a.is_active);
+  const workingBranch = branches.data?.current;
+  const accList = (accounts.data?.data || []).filter((a) => a.is_active && (a.branch_id == null || String(a.branch_id) === String(workingBranch)));
   const cashAcc = accList.find((a) => a.type === 'cash');
 
-  useEffect(() => { localStorage.setItem(cartKey(user?.id), JSON.stringify(cart)); }, [cart, user?.id]);
+  useEffect(() => { localStorage.setItem(savedCartKey, JSON.stringify(cart)); }, [cart, savedCartKey]);
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(id); }, []);
   useEffect(() => {
     const onFs = () => setFull(Boolean(document.fullscreenElement));

@@ -16,7 +16,7 @@ async function loadPo(id) {
      FROM purchase_orders po JOIN suppliers s ON s.id = po.supplier_id LEFT JOIN users u ON u.id = po.created_by WHERE po.id = ?`, [id]);
   if (!po) return null;
   po.items = await query(
-    `SELECT i.*, p.name, v.sku, v.barcode, v.size, v.color, v.stock_qty, v.purchase_price, v.retail_price
+    `SELECT i.*, p.name, p.track_serial, v.sku, v.barcode, v.size, v.color, v.stock_qty, v.purchase_price, v.retail_price
      FROM purchase_order_items i JOIN product_variants v ON v.id = i.variant_id JOIN products p ON p.id = v.product_id
      WHERE i.po_id = ? ORDER BY i.id`, [id]);
   po.purchases = await query('SELECT id, invoice_no, purchase_date, grand_total FROM purchases WHERE po_id = ? ORDER BY id', [id]);
@@ -91,7 +91,7 @@ export const update = asyncHandler(async (req, res) => {
   const b = req.body || {};
   const items = cleanItems(b.items);
   await transaction(async (conn) => {
-    const po = await conn.one('SELECT * FROM purchase_orders WHERE id = ? FOR UPDATE', [req.params.id]);
+    const po = await conn.one('SELECT * FROM purchase_orders WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [req.params.id]);
     if (!po) throw notFound('Purchase order not found');
     if (!['draft', 'sent'].includes(po.status)) throw badRequest('Only an order that has not been received can be edited');
     const total = money(items.reduce((t, i) => t + i.qty * i.unit_cost, 0));
@@ -125,7 +125,7 @@ export const setStatus = asyncHandler(async (req, res) => {
 export const receive = asyncHandler(async (req, res) => {
   const b = req.body || {};
   const result = await transaction(async (conn) => {
-    const po = await conn.one('SELECT * FROM purchase_orders WHERE id = ? FOR UPDATE', [req.params.id]);
+    const po = await conn.one('SELECT * FROM purchase_orders WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [req.params.id]);
     if (!po) throw notFound('Purchase order not found');
     if (['received', 'cancelled'].includes(po.status)) throw badRequest(`This order is already ${po.status}`);
     const lines = await conn.q('SELECT * FROM purchase_order_items WHERE po_id = ? FOR UPDATE', [po.id]);
@@ -135,7 +135,7 @@ export const receive = asyncHandler(async (req, res) => {
       if (!(qty > 0)) continue;
       const line = lines.find((l) => Number(l.variant_id) === Number(it.variant_id));
       if (!line) throw badRequest('A received item is not on this order');
-      items.push({ variant_id: line.variant_id, qty, unit_cost: it.unit_cost ?? line.unit_cost, retail_price: it.retail_price, wholesale_price: it.wholesale_price });
+      items.push({ variant_id: line.variant_id, qty, unit_cost: it.unit_cost ?? line.unit_cost, retail_price: it.retail_price, wholesale_price: it.wholesale_price, serials: it.serials, batch_no: it.batch_no, expiry_date: it.expiry_date });
       await conn.query('UPDATE purchase_order_items SET received_qty = received_qty + ? WHERE id = ?', [qty, line.id]);
     }
     if (!items.length) throw badRequest('Enter the quantity that arrived');

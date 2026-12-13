@@ -26,3 +26,9 @@ test('Bangladeshi phone numbers are normalised', () => {
 test('SMS templates fill placeholders', () => {
   assert.equal(render('Hi {name}, due {due}', { name: 'Karim', due: 50 }), 'Hi Karim, due 50');
 });
+
+test('return allocations add up to the exact invoice amount', async () => {
+  const { allocateReturnValues } = await import('../src/utils/accounting.js');
+  const lines = [1, 2, 3].map((id) => ({ id, line_total: '1000.00' }));
+  assert.deepEqual([...allocateReturnValues(lines, 2000).values()], [666.67, 666.66, 666.67]);
+});

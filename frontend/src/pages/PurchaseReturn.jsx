@@ -1,3 +1,4 @@
+import { returnValue } from '../utils/returnValue';
 import { useState } from 'react';
 import { PackageMinus } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -22,8 +23,7 @@ export default function PurchaseReturn() {
   const [busy, setBusy] = useState(false);
 
   const load = async (id) => { if (!id) return setPur(null); setPur((await api.get(`/purchases/${id}`)).data); setQty({}); setRefund(''); };
-  const ratio = pur ? pur.grand_total / (pur.items.reduce((s, i) => s + i.line_total, 0) || 1) : 1;
-  const value = pur ? pur.items.reduce((s, i) => s + (Number(qty[i.id]) || 0) * i.unit_cost * ratio, 0) : 0;
+  const value = pur ? pur.items.reduce((s, i) => s + returnValue(i, qty[i.id]), 0) : 0;
 
   const submit = async () => {
     const items = pur.items.filter((i) => Number(qty[i.id]) > 0).map((i) => ({ purchase_item_id: i.id, qty: Number(qty[i.id]) }));
@@ -54,7 +54,7 @@ export default function PurchaseReturn() {
             <thead><tr><th>Item</th><th className="text-right">Bought</th><th className="text-right">Returned</th><th className="text-right">Unit cost</th><th>Return qty</th></tr></thead>
             <tbody>{pur.items.map((i) => {
               const left = i.qty - i.returned_qty;
-              return <tr key={i.id}><td>{i.product_name} <span className="text-xs text-slate-500">{i.variant_label}</span></td><td className="text-right">{num(i.qty)}</td><td className="text-right">{num(i.returned_qty)}</td><td className="text-right">{tk(i.unit_cost * ratio)}</td>
+              return <tr key={i.id}><td>{i.product_name} <span className="text-xs text-slate-500">{i.variant_label}</span></td><td className="text-right">{num(i.qty)}</td><td className="text-right">{num(i.returned_qty)}</td><td className="text-right">{tk(returnValue(i, Math.min(left, 1)))}</td>
                 <td><input type="number" min="0" max={left} disabled={left <= 0} className="input w-24 py-1.5" value={qty[i.id] || ''} onChange={(e) => setQty({ ...qty, [i.id]: Math.min(Number(e.target.value), left) || '' })} /></td></tr>;
             })}</tbody>
           </table></div>

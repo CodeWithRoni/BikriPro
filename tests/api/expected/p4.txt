@@ -15,8 +15,8 @@ o3 cancelled
 list 3 {'cancelled': 1, 'delivered': 1, 'returned': 1} {'total': 3, 'amount': 3360, 'to_ship': 0, 'on_the_way': 0, 'cod_pending': 0}
 ---- accounting
 daybook 0 10860 16520 -5660 [('Staff advance', 'out', 2000, 2650), ('Expense', 'out', 9850, -7200), ('Sale', 'in', 200, -7000), ('Due collected', 'in', 1460, -5540), ('Expense', 'out', 70, -5610), ('Expense', 'out', 50, -5660)]
-pnl {'gross_sales': 15400, 'discounts': 800, 'vat': 0, 'delivery': 160, 'waivers': 0, 'returns': 2900, 'net_sales': 11860} 7060 4800 15120 -17570 ['Staff Salary', 'Other', 'Courier & Delivery']
-bs 16970 8660 8310
+pnl {'gross_sales': 15400, 'discounts': 800, 'vat': 0, 'delivery': 160, 'waivers': 0, 'due_waivers': 0, 'returns': 2900, 'net_sales': 11860} 7060 4800 15120 -17570 ['Staff Salary', 'Other', 'Courier & Delivery']
+bs 16970 8660 None
    {'group': 'Cash, bank & MFS', 'name': 'Cash Drawer', 'amount': -7250}
    {'group': 'Cash, bank & MFS', 'name': 'bKash', 'amount': 1590}
    {'group': 'Stock', 'name': 'Goods in stock (43 pcs, at cost)', 'amount': 21230}

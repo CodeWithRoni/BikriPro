@@ -8,6 +8,7 @@
  *   COD (clears the due) and an Expense for the courier charge.
  * - Returned (customer refused): a Sales Return puts the goods back and cancels the due.
  */
+import * as settings from '../services/settings.service.js';
 import * as loyalty from '../services/loyalty.service.js';
 import { query, one, transaction } from '../config/db.js';
 import { asyncHandler, requireFields, badRequest, notFound, paging, money, today } from '../utils/http.js';
@@ -21,9 +22,9 @@ const STEPS = ['new', 'confirmed', 'packed'];
 
 async function loadOrder(id) {
   const o = await one(
-    `SELECT o.*, u.name AS created_by_name, s.invoice_no, a.name AS advance_account_name, sa.name AS settle_account_name
+    `SELECT o.*, u.name AS created_by_name, s.invoice_no, s.due_amount AS cod_due, a.name AS advance_account_name, sa.name AS settle_account_name
      FROM online_orders o LEFT JOIN users u ON u.id = o.created_by LEFT JOIN sales s ON s.id = o.sale_id
-     LEFT JOIN accounts a ON a.id = o.advance_account_id LEFT JOIN accounts sa ON sa.id = o.settle_account_id WHERE o.id = ?`, [id]);
+     LEFT JOIN accounts a ON a.id = o.advance_account_id LEFT JOIN accounts sa ON sa.id = o.settle_account_id WHERE o.id = ? AND (@SCOPE IS NULL OR o.branch_id = @SCOPE)`, [id]);
   if (!o) return null;
   o.items = await query(
     `SELECT i.*, p.name, p.kind, p.track_serial, v.sku, v.size, v.color, bp_item_stock(v.id, @BRANCH) AS stock_qty FROM online_order_items i
@@ -31,9 +32,11 @@ async function loadOrder(id) {
   return o;
 }
 
-function totals(items, discount, delivery) {
+function totals(items, discount, delivery, vatPercent) {
   const subtotal = money(items.reduce((t, i) => t + Number(i.qty) * Number(i.unit_price) - Number(i.discount || 0), 0));
-  return { subtotal, total: money(subtotal - money(discount) + money(delivery)) };
+  const taxable = money(subtotal - money(discount));
+  if (taxable < 0) throw badRequest('Discount is larger than the order');
+  return { subtotal, total: money(taxable + money(taxable * vatPercent / 100) + money(delivery)) };
 }
 
 export const list = asyncHandler(async (req, res) => {
@@ -48,17 +51,17 @@ export const list = asyncHandler(async (req, res) => {
   else if (qs.status) { where.push('o.status = ?'); params.push(qs.status); }
   if (qs.source) { where.push('o.source = ?'); params.push(qs.source); }
   if (qs.courier) { where.push('o.courier = ?'); params.push(qs.courier); }
-  if (qs.cod === 'pending') where.push("o.cod_status = 'pending' AND o.status IN ('shipped','delivered')");
+  if (qs.cod === 'pending') where.push("o.cod_status = 'pending' AND o.status IN ('shipped','delivered') AND s.due_amount > 0");
   else if (qs.cod === 'settled') where.push("o.cod_status = 'settled'");
   addRange(where, params, qs, 'amount', 'o.total');
   if (qs.q) { where.push('(o.order_no ILIKE ? OR o.customer_name ILIKE ? OR o.phone ILIKE ? OR o.tracking_no ILIKE ? OR o.address ILIKE ?)'); const l = `%${qs.q}%`; params.push(l, l, l, l, l); }
-  const base = `FROM online_orders o WHERE ${where.join(' AND ')}`;
+  const base = `FROM online_orders o LEFT JOIN sales s ON s.id = o.sale_id WHERE ${where.join(' AND ')}`;
   const [sum] = await query(`SELECT COUNT(*) AS total, COALESCE(SUM(o.total),0) AS amount,
       COUNT(*) FILTER (WHERE o.status IN ('new','confirmed','packed')) AS to_ship,
       COUNT(*) FILTER (WHERE o.status = 'shipped') AS on_the_way,
-      COALESCE(SUM(o.cod_amount) FILTER (WHERE o.status IN ('shipped','delivered') AND o.cod_status = 'pending'),0) AS cod_pending ${base}`, params);
+      COALESCE(SUM(s.due_amount) FILTER (WHERE o.status IN ('shipped','delivered') AND o.cod_status = 'pending'),0) AS cod_pending ${base}`, params);
   const counts = await query(`SELECT o.status, COUNT(*) AS n FROM online_orders o WHERE ${['1=1', ...(req.branchScope ? ['o.branch_id = ?'] : [])].join(' AND ')} GROUP BY o.status`, req.branchScope ? [req.branchScope] : []);
-  const rows = await query(`SELECT o.*, (SELECT COALESCE(SUM(qty),0) FROM online_order_items i WHERE i.order_id = o.id) AS qty ${base}
+  const rows = await query(`SELECT o.*, s.due_amount AS cod_due, (SELECT COALESCE(SUM(qty),0) FROM online_order_items i WHERE i.order_id = o.id) AS qty ${base}
     ORDER BY ${orderBy(qs.sort, { oldest: 'o.id ASC', amount_desc: 'o.total DESC' }, 'o.id DESC')} LIMIT ? OFFSET ?`, [...params, limit, offset]);
   res.json({ data: rows, summary: sum, counts: Object.fromEntries(counts.map((c) => [c.status, Number(c.n)])), total: sum.total, page, limit });
 });
@@ -69,14 +72,14 @@ export const get = asyncHandler(async (req, res) => {
   res.json(o);
 });
 
-function clean(b) {
+async function clean(b) {
   requireFields(b, ['customer_name', 'phone']);
   if (!Array.isArray(b.items) || !b.items.length) throw badRequest('Add the ordered products');
   const items = b.items.map((i) => {
     if (!(Number(i.qty) > 0)) throw badRequest('Quantity must be greater than 0');
     return { variant_id: Number(i.variant_id), qty: Number(i.qty), unit_price: money(i.unit_price), discount: money(i.discount) };
   });
-  const t = totals(items, b.discount, b.delivery_charge);
+  const t = totals(items, b.discount, b.delivery_charge, Number((await settings.getAll()).vat_percent) || 0);
   if (t.total < 0) throw badRequest('Discount is larger than the order');
   const advance = money(b.advance_paid);
   if (advance > t.total) throw badRequest('Advance is more than the order total');
@@ -87,7 +90,7 @@ function clean(b) {
 /** POST /online-orders — advance (bKash etc.) is noted now and booked when the order ships */
 export const create = asyncHandler(async (req, res) => {
   const b = req.body || {};
-  const c = clean(b);
+  const c = await clean(b);
   const id = await transaction(async (conn) => {
     const no = await nextNumber(conn, 'online_order');
     const r = await conn.q(
@@ -107,9 +110,9 @@ export const create = asyncHandler(async (req, res) => {
 /** PUT /online-orders/:id — while not shipped */
 export const update = asyncHandler(async (req, res) => {
   const b = req.body || {};
-  const c = clean(b);
+  const c = await clean(b);
   await transaction(async (conn) => {
-    const o = await conn.one('SELECT * FROM online_orders WHERE id = ? FOR UPDATE', [req.params.id]);
+    const o = await conn.one('SELECT * FROM online_orders WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [req.params.id]);
     if (!o) throw notFound('Order not found');
     if (!STEPS.includes(o.status)) throw badRequest('A shipped order cannot be edited');
     await conn.query(
@@ -135,7 +138,7 @@ export const setStatus = asyncHandler(async (req, res) => {
   const b = req.body || {};
   const to = b.status;
   const result = await transaction(async (conn) => {
-    const o = await conn.one('SELECT * FROM online_orders WHERE id = ? FOR UPDATE', [req.params.id]);
+    const o = await conn.one('SELECT * FROM online_orders WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [req.params.id]);
     if (!o) throw notFound('Order not found');
     const set = (sql, params) => conn.query(`UPDATE online_orders SET ${sql}, updated_at = bp_now() WHERE id = ?`, [...params, o.id]);
 
@@ -152,17 +155,16 @@ export const setStatus = asyncHandler(async (req, res) => {
       if (!cust) cust = await conn.one('SELECT id FROM customers WHERE phone = ? AND NOT is_walk_in ORDER BY id LIMIT 1', [o.phone]);
       if (!cust) cust = await conn.one('INSERT INTO customers (name, phone, address, area) VALUES (?,?,?,?) RETURNING id', [o.customer_name, o.phone, o.address, o.area]);
       const items = await conn.q('SELECT * FROM online_order_items WHERE order_id = ?', [o.id]);
-      const cod = money(Number(o.total) - Number(o.advance_paid));
       const sale = await createSaleTx(conn, req, {
         customer_id: cust.id,
         items: items.map((i) => ({ variant_id: i.variant_id, qty: Number(i.qty), unit_price: Number(i.unit_price), discount: Number(i.discount), serials: b.serials?.[i.id] })), // serials: { order item id: [serial…] } for serial-numbered products
         invoice_discount: Number(o.discount), delivery_charge: Number(o.delivery_charge),
         payments: Number(o.advance_paid) > 0 ? [{ account_id: o.advance_account_id, amount: Number(o.advance_paid), trx_ref: o.advance_ref }] : [],
-        next_payment_date: cod > 0 ? today() : null, note: `Online order ${o.order_no} (${o.source})`,
+        next_payment_date: today(), note: `Online order ${o.order_no} (${o.source})`,
       }, { online: true });
-      await set(`status = 'shipped', shipped_at = bp_now(), sale_id = ?, customer_id = ?, cod_amount = ?, cod_status = ?, courier = COALESCE(?, courier),
+      await set(`status = 'shipped', shipped_at = bp_now(), sale_id = ?, customer_id = ?, total = ?, cod_amount = ?, cod_status = ?, courier = COALESCE(?, courier),
                  tracking_no = COALESCE(?, tracking_no), courier_charge = COALESCE(?, courier_charge)`,
-        [sale.saleId, cust.id, cod, cod > 0 ? 'pending' : 'none', b.courier || null, b.tracking_no || null, b.courier_charge === undefined || b.courier_charge === '' ? null : money(b.courier_charge)]);
+        [sale.saleId, cust.id, sale.grandTotal, sale.due, sale.due > 0 ? 'pending' : 'none', b.courier || null, b.tracking_no || null, b.courier_charge === undefined || b.courier_charge === '' ? null : money(b.courier_charge)]);
       return { invoice_no: sale.invoiceNo };
     } else if (to === 'delivered') {
       if (o.status !== 'shipped') throw badRequest('Only a shipped order can be delivered');
@@ -185,13 +187,13 @@ export const setStatus = asyncHandler(async (req, res) => {
   res.json({ ...(await loadOrder(req.params.id)), ...result });
 });
 
-async function bookCourierCharge(conn, req, o, amount, accountId, what = 'delivery charge') {
+async function bookCourierCharge(conn, req, o, amount, accountId, what = 'delivery charge', date = today()) {
   if (!(amount > 0)) return;
   let cat = await conn.one("SELECT id FROM expense_categories WHERE lower(name) = 'courier & delivery'");
   if (!cat) cat = await conn.one("INSERT INTO expense_categories (name) VALUES ('Courier & Delivery') RETURNING id");
   const note = `${o.courier || 'Courier'} ${what} — ${o.order_no}`;
-  const e = await conn.q('INSERT INTO expenses (category_id, account_id, amount, expense_date, note, user_id) VALUES (?,?,?,?,?,?)', [cat.id, accountId, amount, today(), note, req.user.id]);
-  await recordTxn(conn, { accountId, direction: 'out', amount, refType: 'expense', refId: e.insertId, note, date: today(), userId: req.user.id });
+  const e = await conn.q('INSERT INTO expenses (category_id, account_id, amount, expense_date, note, user_id) VALUES (?,?,?,?,?,?)', [cat.id, accountId, amount, date, note, req.user.id]);
+  await recordTxn(conn, { accountId, direction: 'out', amount, refType: 'expense', refId: e.insertId, note, date, userId: req.user.id });
 }
 
 /**
@@ -207,18 +209,21 @@ export const settle = asyncHandler(async (req, res) => {
     let cod = 0;
     let charges = 0;
     for (const x of b.orders) {
-      const o = await conn.one('SELECT * FROM online_orders WHERE id = ? FOR UPDATE', [x.id]);
+      const o = await conn.one('SELECT * FROM online_orders WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [x.id]);
       if (!o) throw notFound('Order not found');
       if (o.cod_status !== 'pending' || !['shipped', 'delivered'].includes(o.status)) throw badRequest(`${o.order_no} has no COD waiting`);
-      const amount = Number(o.cod_amount);
+      const sale = await conn.one("SELECT due_amount FROM sales WHERE id = ? AND branch_id = @BRANCH AND status <> 'cancelled' FOR UPDATE", [o.sale_id]);
+      const amount = money(sale?.due_amount);
+      if (amount <= 0) throw badRequest(`${o.order_no} has no invoice balance left to collect`);
       const charge = x.courier_charge === undefined || x.courier_charge === '' ? Number(o.courier_charge) : money(x.courier_charge);
+      if (charge < 0) throw badRequest('Courier charge cannot be negative');
       const no = await nextNumber(conn, 'collection');
       const col = await conn.q('INSERT INTO customer_collections (receipt_no, customer_id, sale_id, account_id, amount, collection_date, trx_ref, note, user_id) VALUES (?,?,?,?,?,?,?,?,?)',
         [no, o.customer_id, o.sale_id, b.account_id, amount, b.date || today(), o.tracking_no, `COD ${o.order_no} via ${o.courier || 'courier'}`, req.user.id]);
       await recordTxn(conn, { accountId: b.account_id, direction: 'in', amount, refType: 'collection', refId: col.insertId, note: `COD ${o.order_no}`, date: b.date || today(), userId: req.user.id });
       await conn.query('UPDATE sales SET due_amount = GREATEST(due_amount - ?, 0) WHERE id = ?', [amount, o.sale_id]);
       await loyalty.earnOnCollection(conn, { customerId: o.customer_id, saleId: o.sale_id, amount, note: `Earned on ${no}` });
-      await bookCourierCharge(conn, req, o, charge, b.account_id);
+      await bookCourierCharge(conn, req, o, charge, b.account_id, 'delivery charge', b.date || today());
       await conn.query("UPDATE online_orders SET cod_status = 'settled', settled_amount = ?, settled_at = bp_now(), settle_account_id = ?, courier_charge = ?, status = CASE WHEN status = 'shipped' THEN 'delivered' ELSE status END, delivered_at = COALESCE(delivered_at, bp_now()), updated_at = bp_now() WHERE id = ?",
         [money(amount - charge), b.account_id, charge, o.id]);
       cod += amount;

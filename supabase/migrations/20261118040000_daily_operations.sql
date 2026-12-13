@@ -30,7 +30,7 @@ create index if not exists idx_cash_sessions_user on public.cash_sessions (user_
 create index if not exists idx_cash_sessions_account on public.cash_sessions (account_id);
 create index if not exists idx_cash_sessions_closed_by on public.cash_sessions (closed_by);
 -- One open shift per cashier
-create unique index if not exists uq_cash_sessions_open on public.cash_sessions (user_id) where status = 'open';
+-- The per-branch open-shift index is installed by the branch-shift migration.
 
 -- ---------------------------------------------------------------------
 -- Offers & discounts

@@ -1,3 +1,4 @@
+import { returnValue } from '../../utils/returnValue';
 import { useState } from 'react';
 import { Repeat2, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -22,9 +23,8 @@ export default function ExchangeModal({ open, onClose, onPick }) {
     try { const { data } = await api.get(`/sales/${id}`); setSale(data); setQty({}); setRestock({}); setSns({}); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
   const close = () => { setSale(null); setCode(''); onClose(); };
-  const ratio = sale ? sale.grand_total / (sale.items.reduce((t, i) => t + i.line_total, 0) || 1) : 1;
-  const unit = (i) => Math.round((i.line_total / i.qty) * ratio * 100) / 100;
-  const lineValue = (i, q) => Math.round(((i.line_total * ratio * q) / i.qty) * 100) / 100; // same rounding as the server
+  const unit = (i) => returnValue(i, Math.min(i.qty - i.returned_qty, 1));
+  const lineValue = returnValue;
   const chosen = sale ? sale.items.filter((i) => Number(qty[i.id]) > 0) : [];
   const credit = Math.round(chosen.reduce((t, i) => t + lineValue(i, Number(qty[i.id])), 0) * 100) / 100;
 

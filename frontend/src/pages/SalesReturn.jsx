@@ -1,3 +1,4 @@
+import { returnValue } from '../utils/returnValue';
 import { useState } from 'react';
 import { Undo2, X } from 'lucide-react';
 import InvoiceSearch from '../components/pos/InvoiceSearch';
@@ -29,8 +30,7 @@ export default function SalesReturn() {
   };
   const clear = () => { setSale(null); setQty({}); setRestock({}); setSns({}); setRefund(''); setReason(''); };
 
-  const ratio = sale ? sale.grand_total / (sale.items.reduce((s, i) => s + i.line_total, 0) || 1) : 1;
-  const value = sale ? sale.items.reduce((s, i) => s + Math.round(((i.line_total * ratio * (Number(qty[i.id]) || 0)) / i.qty) * 100) / 100, 0) : 0;
+  const value = sale ? sale.items.reduce((s, i) => s + returnValue(i, qty[i.id]), 0) : 0;
   const suggestedRefund = sale?.customer_id ? Math.max(value - sale.due_amount, 0) : value;
 
   const submit = async () => {
@@ -73,7 +73,7 @@ export default function SalesReturn() {
                           onChange={(v) => { setSns({ ...sns, [i.id]: v }); setQty({ ...qty, [i.id]: v.length || '' }); }} />}
                       </td>
                       <td className="text-right">{num(i.qty)}</td><td className="text-right">{num(i.returned_qty)}</td>
-                      <td className="text-right">{tk((i.line_total / i.qty) * ratio)}</td>
+                      <td className="text-right">{tk(returnValue(i, Math.min(left, 1)))}</td>
                       <td>{i.serials_left?.length > 0
                         ? <span className="inline-block w-24 py-1.5 text-center font-semibold" title="Tap the serial numbers coming back">{qty[i.id] || 0}</span>
                         : <input type="number" min="0" max={left} disabled={left <= 0} className="input w-24 py-1.5" value={qty[i.id] || ''} onChange={(e) => setQty({ ...qty, [i.id]: Math.min(Number(e.target.value), left) || '' })} />}</td>

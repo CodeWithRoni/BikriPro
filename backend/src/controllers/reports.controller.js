@@ -1,3 +1,4 @@
+import { returnRevenue } from '../utils/accounting.js';
 /**
  * Dashboard · Profit · Report Hub · Price Manager · Activity Log
  */
@@ -16,7 +17,7 @@ export const dashboard = asyncHandler(async (req, res) => {
   const t = today();
   const [todaySales] = await query(
     `SELECT COUNT(*) AS invoices, COALESCE(SUM(grand_total),0) AS amount, COALESCE(SUM(paid_amount),0) AS cash_in,
-            COALESCE(SUM(grand_total - cost_total),0) AS gross_profit
+            COALESCE(SUM(grand_total - vat_amount - cost_total),0) AS gross_profit
      FROM sales WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND DATE(sale_date) = ? AND status <> 'cancelled'`, [t]);
   const [monthSales] = await query(
     `SELECT COUNT(*) AS invoices, COALESCE(SUM(grand_total),0) AS amount FROM sales
@@ -175,29 +176,39 @@ export const profit = asyncHandler(async (req, res) => {
     `SELECT d.day,
         COALESCE(s.revenue,0) AS revenue, COALESCE(s.cogs,0) AS cogs,
         COALESCE(r.ret_value,0) AS returns_value, COALESCE(r.ret_cost,0) AS returns_cost,
-        COALESCE(e.expenses,0) AS expenses, COALESCE(sa.stock_value,0) AS stock_adjust
+        COALESCE(e.expenses,0) AS expenses, COALESCE(sa.stock_value,0) AS stock_adjust, COALESCE(cs.variance,0) AS cash_variance, COALESCE(w.amount,0) AS due_waivers
      FROM (
        SELECT DATE(sale_date) AS day FROM sales WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND DATE(sale_date) BETWEEN ? AND ?
        UNION SELECT DATE(return_date) FROM sale_returns WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND DATE(return_date) BETWEEN ? AND ?
        UNION SELECT expense_date FROM expenses WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND expense_date BETWEEN ? AND ?
+       UNION SELECT DATE(closed_at) FROM cash_sessions WHERE (@SCOPE IS NULL OR branch_id=@SCOPE) AND status='closed' AND DATE(closed_at) BETWEEN ? AND ?
+       UNION SELECT a.adj_date FROM ledger_adjustments a JOIN customer_collections c ON c.id=a.ref_id
+         WHERE a.party_type='customer' AND a.effect='deduction' AND a.ref_type='collection' AND a.reason='round_off'
+           AND (@SCOPE IS NULL OR c.branch_id=@SCOPE) AND a.adj_date BETWEEN ? AND ?
        UNION SELECT adj_date FROM stock_adjustments WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND adj_date BETWEEN ? AND ?
      ) d
-     LEFT JOIN (SELECT DATE(sale_date) AS day, SUM(grand_total) AS revenue, SUM(cost_total) AS cogs FROM sales
+     LEFT JOIN (SELECT DATE(sale_date) AS day, SUM(grand_total-vat_amount) AS revenue, SUM(cost_total) AS cogs FROM sales
                 WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND status <> 'cancelled' AND DATE(sale_date) BETWEEN ? AND ? GROUP BY DATE(sale_date)) s ON s.day = d.day
-     LEFT JOIN (SELECT DATE(return_date) AS day, SUM(total_amount) AS ret_value, SUM(cost_total) AS ret_cost FROM sale_returns
-                WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND DATE(return_date) BETWEEN ? AND ? GROUP BY DATE(return_date)) r ON r.day = d.day
+     LEFT JOIN (SELECT DATE(r.return_date) AS day, SUM(${returnRevenue}) AS ret_value, SUM(r.cost_total) AS ret_cost
+                FROM sale_returns r JOIN sales s ON s.id=r.sale_id
+                WHERE (@SCOPE IS NULL OR r.branch_id=@SCOPE) AND DATE(r.return_date) BETWEEN ? AND ? GROUP BY DATE(r.return_date)) r ON r.day = d.day
      LEFT JOIN (SELECT expense_date AS day, SUM(amount) AS expenses FROM expenses
                 WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND expense_date BETWEEN ? AND ? GROUP BY expense_date) e ON e.day = d.day
      LEFT JOIN (SELECT adj_date AS day, SUM(value) AS stock_value FROM stock_adjustments
                 WHERE (@SCOPE IS NULL OR branch_id = @SCOPE) AND adj_date BETWEEN ? AND ? GROUP BY adj_date) sa ON sa.day = d.day
+     LEFT JOIN (SELECT DATE(closed_at) AS day, SUM(variance) AS variance FROM cash_sessions
+                WHERE (@SCOPE IS NULL OR branch_id=@SCOPE) AND status='closed' AND DATE(closed_at) BETWEEN ? AND ? GROUP BY DATE(closed_at)) cs ON cs.day=d.day
+     LEFT JOIN (SELECT a.adj_date AS day, SUM(a.amount) AS amount FROM ledger_adjustments a JOIN customer_collections c ON c.id=a.ref_id
+                WHERE a.party_type='customer' AND a.effect='deduction' AND a.ref_type='collection' AND a.reason='round_off'
+                  AND (@SCOPE IS NULL OR c.branch_id=@SCOPE) AND a.adj_date BETWEEN ? AND ? GROUP BY a.adj_date) w ON w.day=d.day
      ORDER BY d.day`,
-    [from, to, from, to, from, to, from, to, from, to, from, to, from, to, from, to]);
+    Array.from({ length: 12 }, () => [from,to]).flat());
   const rows = daily.map((d) => {
-    const netSales = money(d.revenue - d.returns_value);
+    const netSales = money(d.revenue - d.returns_value - d.due_waivers);
     const cogs = money(d.cogs - d.returns_cost);
     const gross = money(netSales - cogs);
     const stockLoss = money(-d.stock_adjust); // damage / lost / count shortfall (minus = stock found)
-    return { day: d.day, net_sales: netSales, cogs, gross_profit: gross, expenses: money(d.expenses), stock_loss: stockLoss, net_profit: money(gross - d.expenses - stockLoss) };
+    return { day: d.day, net_sales: netSales, cogs, gross_profit: gross, expenses: money(d.expenses), stock_loss: stockLoss, cash_variance: money(d.cash_variance), net_profit: money(gross - d.expenses - stockLoss + Number(d.cash_variance)) };
   });
   const sum = (k) => money(rows.reduce((t, r) => t + r[k], 0));
   const summary = {

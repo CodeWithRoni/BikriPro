@@ -36,7 +36,7 @@ count items [('Shirt A', 'M', 17, None), ('Shirt A', 'L', 18, None)]
 after scan [('SHIR-00001', 17, 3, -14), ('SHIR-00002', 18, None, None)]
 {"changed":1,"adj_no":"ADJ-000003"}
 applied applied [('SHIR-00001', 17, 3, 3), ('SHIR-00002', 18, None, 18)]
-profit {'net_sales': 3700, 'cogs': 2300, 'gross_profit': 1400, 'expenses': 150, 'stock_loss': 7200, 'net_profit': -5950, 'margin_percent': 37.84}
+profit {'net_sales': 3700, 'cogs': 2300, 'gross_profit': 1400, 'expenses': 150, 'stock_loss': 7200, 'net_profit': -6000, 'margin_percent': 37.84}
 == receipt link + sms
 
 public INV-000003 BikriPro Fashion {'name': 'Karim', 'is_walk_in': False, 'loyalty_points': 21} False

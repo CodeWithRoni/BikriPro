@@ -1,3 +1,4 @@
+import { allocateReturnValues } from '../utils/accounting.js';
 import crypto from 'node:crypto';
 import { query, one, transaction } from '../config/db.js';
 import { addRange, orderBy, scopeFilter } from '../utils/filters.js';
@@ -36,7 +37,7 @@ async function createSaleTx(conn, req, b, { exchange = null, online = false } = 
   const vatPercent = Number(s.vat_percent) || 0;
   // "Open a shift before selling" (Shop Setup) — checked here too, not only on the screen
   if (!online && s.shift_required === '1') {
-    const open = await conn.one("SELECT id FROM cash_sessions WHERE user_id = ? AND status = 'open' LIMIT 1", [req.user.id]);
+    const open = await conn.one("SELECT id FROM cash_sessions WHERE user_id = ? AND branch_id = @BRANCH AND status = 'open' LIMIT 1 FOR UPDATE", [req.user.id]);
     if (!open) throw badRequest('Open your shift first (Day Closing)');
   }
   {
@@ -217,7 +218,7 @@ async function createSaleTx(conn, req, b, { exchange = null, online = false } = 
 
     if (b.hold_id) await conn.query("DELETE FROM held_invoices WHERE id = ? AND kind = 'hold'", [b.hold_id]);
     if (b.quote_id) await conn.query("UPDATE held_invoices SET converted_sale_id = ? WHERE id = ? AND kind = 'quotation'", [saleId, b.quote_id]);
-    return { saleId, invoiceNo, grandTotal, credit };
+    return { saleId, invoiceNo, grandTotal, due, credit };
   }
 }
 
@@ -291,9 +292,11 @@ async function loadSale(id) {
     `SELECT s.*, u.name AS cashier, e.name AS salesperson, cu.name AS cancelled_by_name FROM sales s LEFT JOIN users u ON u.id = s.user_id
      LEFT JOIN employees e ON e.id = s.salesperson_id LEFT JOIN users cu ON cu.id = s.cancelled_by WHERE s.id = ?`, [id]);
   if (!sale) return null;
-  sale.items = await query(`SELECT si.*, (SELECT MAX(vs.warranty_until) FROM variant_serials vs WHERE vs.sale_item_id = si.id) AS warranty_until,
+  sale.items = await query(`SELECT si.*, (SELECT COALESCE(SUM(line_total),0) FROM sale_return_items WHERE sale_item_id=si.id) AS returned_value, (SELECT MAX(vs.warranty_until) FROM variant_serials vs WHERE vs.sale_item_id = si.id) AS warranty_until,
       (SELECT array_agg(vs.serial ORDER BY vs.id) FROM variant_serials vs WHERE vs.sale_item_id = si.id AND vs.status = 'sold') AS serials_left
     FROM sale_items si WHERE si.sale_id = ? ORDER BY si.id`, [id]);
+  const allocations = allocateReturnValues(sale.items, Number(sale.grand_total) - Number(sale.delivery_charge || 0));
+  for (const item of sale.items) item.return_allocation = allocations.get(item.id);
   sale.payments = await query(
     'SELECT sp.*, a.name AS account_name FROM sale_payments sp JOIN accounts a ON a.id = sp.account_id WHERE sp.sale_id = ?', [id]);
   sale.customer = sale.customer_id
@@ -431,39 +434,43 @@ export const deleteHeld = asyncHandler(async (req, res) => {
  */
 async function returnTx(conn, req, b, { exchange = false, withDelivery = false } = {}) {
   {
-    const sale = await conn.one('SELECT * FROM sales WHERE id = ? FOR UPDATE', [b.sale_id]);
+    const sale = await conn.one('SELECT * FROM sales WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [b.sale_id]);
     if (!sale) throw notFound('Invoice not found');
     if (sale.status === 'cancelled') throw badRequest('This invoice was cancelled');
-    const items = await conn.q('SELECT * FROM sale_items WHERE sale_id = ?', [sale.id]);
-    const linesSum = items.reduce((t, i) => t + Number(i.line_total), 0) || 1;
+    const items = await conn.q('SELECT * FROM sale_items WHERE sale_id = ? ORDER BY id', [sale.id]);
     // spreads invoice discount / VAT / round-off over the items; the delivery charge is a service, not refunded with goods
     // (except when an online order comes back undelivered: then nothing was delivered and it all goes back)
-    const ratio = (Number(sale.grand_total) - (withDelivery ? 0 : Number(sale.delivery_charge || 0))) / linesSum;
+    const allocations = allocateReturnValues(items, Number(sale.grand_total) - (withDelivery ? 0 : Number(sale.delivery_charge || 0)));
 
     let total = 0;
     let cost = 0;
     const lines = [];
+    const seen = new Set();
     for (const r of b.items) {
       const qty = Number(r.qty);
       if (!(qty > 0)) continue;
       const it = items.find((i) => i.id === Number(r.sale_item_id));
       if (!it) throw badRequest('Item does not belong to this invoice');
+      if (seen.has(it.id)) throw badRequest('Combine quantities for the same invoice line');
+      seen.add(it.id);
       if (qty > Number(it.qty) - Number(it.returned_qty)) throw badRequest(`Cannot return more than sold for ${it.product_name}`);
       // Round once on the whole line (rounding the unit first can drift by a paisa: 666.67 × 3 = 2000.01)
-      const lineTotal = money((Number(it.line_total) * ratio * qty) / Number(it.qty));
+      const prior = Number((await conn.one('SELECT COALESCE(SUM(line_total),0) AS amount FROM sale_return_items WHERE sale_item_id = ?', [it.id])).amount);
+      const allocation = allocations.get(it.id);
+      const lineTotal = Math.max(0, money(money(allocation * (Number(it.returned_qty) + qty) / Number(it.qty)) - prior));
       const unit = money(lineTotal / qty);
       total += lineTotal;
-      cost += qty * Number(it.cost_price);
+      if (r.restock !== false) cost += qty * Number(it.cost_price);
       lines.push({ it, qty, unit, lineTotal, restock: r.restock !== false, serials: r.serials });
     }
     if (!lines.length) throw badRequest('Select at least one item to return');
     total = money(total);
     const refund = exchange ? 0 : money(b.refund_amount ?? (sale.customer_id ? Math.max(total - Number(sale.due_amount), 0) : total));
-    if (refund > total) throw badRequest('Refund cannot exceed return value');
+    if (refund < 0 || refund > total) throw badRequest('Refund cannot exceed return value');
     if (!exchange && !sale.customer_id && refund !== total) throw badRequest('Cash (no-name) returns must be fully refunded');
     let accountId = b.account_id;
     if (refund > 0 && !accountId) {
-      accountId = (await conn.one("SELECT id FROM accounts WHERE type='cash' AND is_active=true ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;
+      accountId = (await conn.one("SELECT id FROM accounts WHERE type='cash' AND is_active=true AND (branch_id IS NULL OR branch_id = @BRANCH) ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;
       if (!accountId) throw badRequest('Choose the account the refund is paid from');
     }
 
@@ -560,7 +567,7 @@ export const exchange = asyncHandler(async (req, res) => {
         if (!c || c.is_walk_in) throw badRequest('Keeping the balance as credit needs a registered customer');
         refundAmount = sale.credit; // the rest stays on the customer's account as advance
       } else {
-        accountId = b.refund_account_id || (await conn.one("SELECT id FROM accounts WHERE type='cash' AND is_active ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;
+        accountId = b.refund_account_id || (await conn.one("SELECT id FROM accounts WHERE type='cash' AND is_active AND (branch_id IS NULL OR branch_id = @BRANCH) ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;
         if (!accountId) throw badRequest('Choose the account the difference is paid back from');
         await recordTxn(conn, { accountId, direction: 'out', amount: leftover, refType: 'sale_return', refId: ret.id, note: `${ret.return_no} exchange balance`, date: today(), userId: req.user.id });
       }
@@ -588,7 +595,7 @@ export const cancel = asyncHandler(async (req, res) => {
   if (reason.length < 3) throw badRequest('Write why the invoice is cancelled');
   await settings.verifyPin(req.body?.pin);
   const out = await transaction(async (conn) => {
-    const sale = await conn.one('SELECT *, (DATE(sale_date) = bp_today()) AS is_today FROM sales WHERE id = ? FOR UPDATE', [req.params.id]);
+    const sale = await conn.one('SELECT *, (DATE(sale_date) = bp_today()) AS is_today FROM sales WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [req.params.id]);
     if (!sale) throw notFound('Invoice not found');
     if (sale.status === 'cancelled') throw badRequest('This invoice is already cancelled');
     if (sale.status !== 'completed') throw badRequest('This invoice has returns — use Sales Return instead');

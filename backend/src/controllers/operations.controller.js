@@ -23,20 +23,20 @@ async function shiftMovements(conn, s, until = null) {
   const rows = await q(
     `SELECT ref_type, direction, COALESCE(SUM(amount),0) AS amount, COUNT(*) AS n
      FROM account_transactions
-     WHERE account_id = ? AND user_id = ? AND created_at >= ? AND (?::timestamp IS NULL OR created_at <= ?::timestamp)
+     WHERE account_id = ? AND user_id = ? AND COALESCE(branch_id, ?) = ? AND created_at >= ? AND (?::timestamp IS NULL OR created_at <= ?::timestamp)
      GROUP BY ref_type, direction ORDER BY ref_type`,
-    [s.account_id, s.user_id, s.opened_at, until, until]);
+    [s.account_id, s.user_id, s.branch_id, s.branch_id, s.opened_at, until, until]);
   const cashIn = money(rows.filter((r) => r.direction === 'in').reduce((t, r) => t + Number(r.amount), 0));
   const cashOut = money(rows.filter((r) => r.direction === 'out').reduce((t, r) => t + Number(r.amount), 0));
   const [sales] = await q(
     `SELECT COUNT(*) AS invoices, COALESCE(SUM(grand_total),0) AS total, COALESCE(SUM(due_amount),0) AS due
-     FROM sales WHERE user_id = ? AND sale_date >= ? AND (?::timestamp IS NULL OR sale_date <= ?::timestamp) AND status <> 'cancelled'`,
-    [s.user_id, s.opened_at, until, until]);
+     FROM sales WHERE user_id = ? AND branch_id = ? AND sale_date >= ? AND (?::timestamp IS NULL OR sale_date <= ?::timestamp) AND status <> 'cancelled'`,
+    [s.user_id, s.branch_id, s.opened_at, until, until]);
   const byMethod = await q(
     `SELECT sp.method, COALESCE(SUM(sp.amount),0) AS amount FROM sale_payments sp JOIN sales x ON x.id = sp.sale_id
-     WHERE x.status <> 'cancelled' AND x.user_id = ? AND x.sale_date >= ? AND (?::timestamp IS NULL OR x.sale_date <= ?::timestamp)
+     WHERE x.status <> 'cancelled' AND x.user_id = ? AND x.branch_id = ? AND x.sale_date >= ? AND (?::timestamp IS NULL OR x.sale_date <= ?::timestamp)
      GROUP BY sp.method ORDER BY amount DESC`,
-    [s.user_id, s.opened_at, until, until]);
+    [s.user_id, s.branch_id, s.opened_at, until, until]);
   return {
     lines: rows, cash_in: cashIn, cash_out: cashOut,
     expected_cash: money(Number(s.opening_cash) + cashIn - cashOut),
@@ -50,16 +50,16 @@ const SESSION_SQL = `SELECT cs.*, u.name AS user_name, cb.name AS closed_by_name
 
 /** GET /cash-sessions/current — my open shift with live totals (null when none) */
 export const currentSession = asyncHandler(async (req, res) => {
-  const s = await one(`${SESSION_SQL} WHERE cs.user_id = ? AND cs.status = 'open'`, [req.user.id]);
+  const s = await one(`${SESSION_SQL} WHERE cs.user_id = ? AND cs.branch_id = @BRANCH AND cs.status = 'open'`, [req.user.id]);
   if (!s) return res.json({ session: null });
   res.json({ session: { ...s, ...(await shiftMovements(null, s)) } });
 });
 
 /** Last reconciliation for a drawer in the working branch. */
 export const lastDrawerClose = asyncHandler(async (req, res) => {
-  const account = await one("SELECT id FROM accounts WHERE id = ? AND type = 'cash' AND is_active AND (branch_id IS NULL OR branch_id = bp_branch())", [req.params.accountId]);
+  const account = await one("SELECT id FROM accounts WHERE id = ? AND type = 'cash' AND is_active AND (branch_id IS NULL OR branch_id = @BRANCH)", [req.params.accountId]);
   if (!account) throw notFound('Cash drawer not found');
-  const last = await one("SELECT counted_cash FROM cash_sessions WHERE account_id = ? AND branch_id = bp_branch() AND status = 'closed' ORDER BY closed_at DESC, id DESC LIMIT 1", [account.id]);
+  const last = await one("SELECT counted_cash FROM cash_sessions WHERE account_id = ? AND branch_id = @BRANCH AND status = 'closed' ORDER BY closed_at DESC, id DESC LIMIT 1", [account.id]);
   res.json({ account_id: account.id, counted_cash: last?.counted_cash ?? null });
 });
 
@@ -70,12 +70,12 @@ export const openSession = asyncHandler(async (req, res) => {
   const opening = money(b.opening_cash);
   if (opening < 0) throw badRequest('Opening cash cannot be negative');
   const id = await transaction(async (conn) => {
-    if (await conn.one("SELECT id FROM cash_sessions WHERE user_id = ? AND status = 'open'", [req.user.id])) {
+    if (await conn.one("SELECT id FROM cash_sessions WHERE user_id = ? AND branch_id = @BRANCH AND status = 'open'", [req.user.id])) {
       throw badRequest('You already have an open shift. Close it first.');
     }
     let accountId = b.account_id;
-    if (!accountId) accountId = (await conn.one("SELECT id FROM accounts WHERE type = 'cash' AND is_active ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;
-    const acc = await conn.one('SELECT id, type FROM accounts WHERE id = ? AND is_active AND (branch_id IS NULL OR branch_id = bp_branch())', [accountId]);
+    if (!accountId) accountId = (await conn.one("SELECT id FROM accounts WHERE type = 'cash' AND is_active AND (branch_id IS NULL OR branch_id = @BRANCH) ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;
+    const acc = await conn.one('SELECT id, type FROM accounts WHERE id = ? AND is_active AND (branch_id IS NULL OR branch_id = @BRANCH)', [accountId]);
     if (acc?.type !== 'cash') throw badRequest('Choose the cash drawer account');
     const no = await nextNumber(conn, 'cash_session');
     const r = await conn.q('INSERT INTO cash_sessions (session_no, user_id, account_id, opening_cash, opening_note) VALUES (?,?,?,?,?)',
@@ -83,7 +83,7 @@ export const openSession = asyncHandler(async (req, res) => {
     return r.insertId;
   });
   await logActivity(req, 'cash_sessions', 'open', id, { opening_cash: opening });
-  res.status(201).json(await one(`${SESSION_SQL} WHERE cs.id = ?`, [id]));
+  res.status(201).json(await one(`${SESSION_SQL} WHERE cs.id = ? AND cs.branch_id = @BRANCH`, [id]));
 });
 
 /** POST /cash-sessions/:id/close { counted_cash, denominations?, note? } — own shift, or any shift for managers */
@@ -92,11 +92,11 @@ export const closeSession = asyncHandler(async (req, res) => {
   const counted = money(req.body.counted_cash);
   if (counted < 0) throw badRequest('Counted cash cannot be negative');
   const result = await transaction(async (conn) => {
-    const s = await conn.one('SELECT * FROM cash_sessions WHERE id = ? FOR UPDATE', [req.params.id]);
+    const s = await conn.one('SELECT * FROM cash_sessions WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [req.params.id]);
     if (!s) throw notFound('Shift not found');
     if (s.status !== 'open') throw badRequest('This shift is already closed');
     if (s.user_id !== req.user.id && !isManager(req)) throw forbidden('You can only close your own shift');
-    const now = (await conn.one('SELECT bp_now() AS t')).t;
+    const now = (await conn.one("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Dhaka')::timestamp(0) AS t")).t;
     const m = await shiftMovements(conn, s, now);
     const variance = money(counted - m.expected_cash);
     const note = String(req.body.note ?? '').trim();
@@ -109,7 +109,7 @@ export const closeSession = asyncHandler(async (req, res) => {
     return { variance, expected: m.expected_cash };
   });
   await logActivity(req, 'cash_sessions', 'close', req.params.id, { counted, ...result });
-  const s = await one(`${SESSION_SQL} WHERE cs.id = ?`, [req.params.id]);
+  const s = await one(`${SESSION_SQL} WHERE cs.id = ? AND (@SCOPE IS NULL OR cs.branch_id = @SCOPE)`, [req.params.id]);
   res.json({ ...s, ...(await shiftMovements(null, s, s.closed_at)) });
 });
 
@@ -141,7 +141,7 @@ export const listSessions = asyncHandler(async (req, res) => {
 
 /** GET /cash-sessions/:id — one shift with its breakdown */
 export const getSession = asyncHandler(async (req, res) => {
-  const s = await one(`${SESSION_SQL} WHERE cs.id = ?`, [req.params.id]);
+  const s = await one(`${SESSION_SQL} WHERE cs.id = ? AND (@SCOPE IS NULL OR cs.branch_id = @SCOPE)`, [req.params.id]);
   if (!s) throw notFound('Shift not found');
   if (s.user_id !== req.user.id && !isManager(req)) throw forbidden();
   res.json({ ...s, ...(await shiftMovements(null, s, s.closed_at)) });

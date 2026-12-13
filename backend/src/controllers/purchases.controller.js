@@ -1,3 +1,4 @@
+import { allocateReturnValues } from '../utils/accounting.js';
 import { query, one, transaction } from '../config/db.js';
 import { addRange, orderBy, scopeFilter } from '../utils/filters.js';
 import { asyncHandler, requireFields, badRequest, notFound, paging, money, today } from '../utils/http.js';
@@ -106,10 +107,12 @@ async function loadPurchase(id) {
      FROM purchases p LEFT JOIN suppliers s ON s.id = p.supplier_id LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`, [id]);
   if (!p) return null;
   p.items = await query(
-    `SELECT pi.*, v.sku, v.barcode, v.size, v.color, v.retail_price, v.wholesale_price, pr.name AS current_name, b.name AS brand
+    `SELECT pi.*, (SELECT COALESCE(SUM(line_total),0) FROM purchase_return_items WHERE purchase_item_id=pi.id) AS returned_value, v.sku, v.barcode, v.size, v.color, v.retail_price, v.wholesale_price, pr.name AS current_name, b.name AS brand
      FROM purchase_items pi LEFT JOIN product_variants v ON v.id = pi.variant_id
      LEFT JOIN products pr ON pr.id = v.product_id LEFT JOIN brands b ON b.id = pr.brand_id
      WHERE pi.purchase_id = ? ORDER BY pi.id`, [id]);
+  const allocations = allocateReturnValues(p.items, Number(p.grand_total));
+  for (const item of p.items) item.return_allocation = allocations.get(item.id);
   p.payments = await query('SELECT pp.*, a.name AS account_name FROM purchase_payments pp JOIN accounts a ON a.id = pp.account_id WHERE pp.purchase_id = ?', [id]);
   return p;
 }
@@ -160,27 +163,30 @@ export const createReturn = asyncHandler(async (req, res) => {
   requireFields(req.body, ['purchase_id', 'items']);
   const b = req.body;
   const result = await transaction(async (conn) => {
-    const pur = await conn.one('SELECT * FROM purchases WHERE id = ? FOR UPDATE', [b.purchase_id]);
+    const pur = await conn.one('SELECT * FROM purchases WHERE id = ? AND branch_id = @BRANCH FOR UPDATE', [b.purchase_id]);
     if (!pur) throw notFound('Purchase not found');
-    const items = await conn.q('SELECT * FROM purchase_items WHERE purchase_id = ?', [pur.id]);
-    const linesSum = items.reduce((t, i) => t + Number(i.line_total), 0) || 1;
-    const ratio = Number(pur.grand_total) / linesSum;
+    const items = await conn.q('SELECT * FROM purchase_items WHERE purchase_id = ? ORDER BY id', [pur.id]);
+    const allocations = allocateReturnValues(items, Number(pur.grand_total));
     let total = 0;
     const lines = [];
+    const seen = new Set();
     for (const r of b.items) {
       const qty = Number(r.qty);
       if (!(qty > 0)) continue;
       const it = items.find((i) => i.id === Number(r.purchase_item_id));
       if (!it) throw badRequest('Item does not belong to this purchase');
+      if (seen.has(it.id)) throw badRequest('Combine quantities for the same purchase line');
+      seen.add(it.id);
       if (qty > Number(it.qty) - Number(it.returned_qty)) throw badRequest(`Cannot return more than purchased for ${it.product_name}`);
-      const unit = money(Number(it.unit_cost) * ratio);
-      lines.push({ it, qty, unit, lineTotal: money(unit * qty), serials: r.serials });
-      total += unit * qty;
+      const prior = Number((await conn.one('SELECT COALESCE(SUM(line_total),0) AS amount FROM purchase_return_items WHERE purchase_item_id = ?', [it.id])).amount);
+      const lineTotal = Math.max(0, money(money(allocations.get(it.id) * (Number(it.returned_qty) + qty) / Number(it.qty)) - prior));
+      lines.push({ it, qty, unit: money(lineTotal / qty), lineTotal, serials: r.serials });
+      total += lineTotal;
     }
     if (!lines.length) throw badRequest('Select at least one item to return');
     total = money(total);
     const refund = money(b.refund_amount || 0);
-    if (refund > total) throw badRequest('Refund cannot exceed return value');
+    if (refund < 0 || refund > total) throw badRequest('Refund cannot exceed return value');
     if (refund > 0 && !b.account_id) throw badRequest('Choose the account the refund is received into');
     const date = b.return_date || today();
     const no = await nextNumber(conn, 'purchase_return');
@@ -198,10 +204,10 @@ export const createReturn = asyncHandler(async (req, res) => {
         const info = await itemInfo(conn, l.it.variant_id);
         if (info.track_serial) {
           let list = cleanSerials(l.serials);
-          if (!list.length) list = (await conn.q("SELECT serial FROM variant_serials WHERE variant_id = ? AND purchase_id = ? AND status = 'in_stock' ORDER BY id DESC LIMIT ?", [l.it.variant_id, pur.id, l.qty])).map((x) => x.serial);
+          if (!list.length) list = (await conn.q("SELECT serial FROM variant_serials WHERE variant_id = ? AND purchase_id = ? AND branch_id = @BRANCH AND transfer_id IS NULL AND status = 'in_stock' ORDER BY id DESC LIMIT ?", [l.it.variant_id, pur.id, l.qty])).map((x) => x.serial);
           if (list.length !== l.qty) throw badRequest(`${l.it.product_name}: choose ${l.qty} serial number(s) to send back`);
           for (const sn of list) {
-            const row = await conn.one("SELECT id FROM variant_serials WHERE serial = ? AND variant_id = ? AND status = 'in_stock'", [sn, l.it.variant_id]);
+            const row = await conn.one("SELECT id FROM variant_serials WHERE serial = ? AND variant_id = ? AND purchase_id = ? AND branch_id = @BRANCH AND transfer_id IS NULL AND status = 'in_stock'", [sn, l.it.variant_id, pur.id]);
             if (!row) throw badRequest(`Serial ${sn} is not in stock`);
             await conn.query('DELETE FROM variant_serials WHERE id = ?', [row.id]);
           }

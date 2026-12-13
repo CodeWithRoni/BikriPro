@@ -29,13 +29,15 @@ const KEEP_LOCAL = ['jwt_secret', 'cron_secret', 'last_restore_at', 'last_export
   'gdrive_last_ok', 'gdrive_last_try', 'gdrive_last_error', 'gdrive_last_file'];
 
 async function exportAll() {
-  const tables = {};
-  for (const t of TABLE_ORDER) {
-    tables[t] = [...(await query(`SELECT * FROM "${t}" ORDER BY 1`))]
-      // never put server signing secrets into a downloadable file
-      .filter((r) => t !== 'settings' || !KEEP_LOCAL.includes(r.setting_key));
-  }
-  return { app: 'BikriPro', format: 1, exported_at: new Date().toISOString(), tables };
+  return transaction(async (conn) => {
+    const tables = {};
+    const { exported_at } = await conn.one('SELECT transaction_timestamp() AS exported_at');
+    for (const t of TABLE_ORDER) {
+      const rows = await conn.q(`SELECT * FROM "${t}" ORDER BY 1`);
+      tables[t] = rows.filter((r) => t !== 'settings' || !KEEP_LOCAL.includes(r.setting_key));
+    }
+    return { app: 'BikriPro', format: 1, exported_at, tables };
+  }, { snapshot: true });
 }
 
 // MySQL-era backups stored booleans as 1/0 — Postgres accepts those as text

@@ -138,7 +138,7 @@ function OrderView({ id, onClose, onChanged, onEdit }) {
         {['draft', 'sent'].includes(po.status) && <button type="button" className="btn-secondary" onClick={() => onEdit(po)}><Pencil className="h-4 w-4" /> Edit</button>}
         <button type="button" className="btn-secondary text-emerald-700 dark:text-emerald-400" onClick={() => { window.open(`https://wa.me/${waPhone(po.supplier_phone)}?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener'); if (po.status === 'draft') act(() => api.post(`/purchase-orders/${po.id}/status`, { status: 'sent' }), 'Marked as sent'); }}><MessageCircle className="h-4 w-4" /> Send by WhatsApp</button>
         {po.status === 'draft' && <button type="button" className="btn-secondary" disabled={busy} onClick={() => act(() => api.post(`/purchase-orders/${po.id}/status`, { status: 'sent' }), 'Marked as sent')}><Send className="h-4 w-4" /> Mark sent</button>}
-        {open && <button type="button" className="btn-primary" onClick={() => setRecv({ qty: Object.fromEntries(po.items.map((i) => [i.variant_id, Math.max(Number(i.qty) - Number(i.received_qty), 0)])), cost: Object.fromEntries(po.items.map((i) => [i.variant_id, i.unit_cost])), paid: '', account_id: null, supplier_ref: '' })}><PackageCheck className="h-4 w-4" /> Receive goods</button>}
+        {open && <button type="button" className="btn-primary" onClick={() => setRecv({ qty: Object.fromEntries(po.items.map((i) => [i.variant_id, Math.max(Number(i.qty) - Number(i.received_qty), 0)])), cost: Object.fromEntries(po.items.map((i) => [i.variant_id, i.unit_cost])), paid: '', account_id: null, supplier_ref: '', tracking: {} })}><PackageCheck className="h-4 w-4" /> Receive goods</button>}
       </>}>
       {!po ? <div className="flex justify-center py-10"><Spinner /></div> : (
         <div className="space-y-4">
@@ -167,6 +167,20 @@ function OrderView({ id, onClose, onChanged, onEdit }) {
             })}</tbody>
           </table></div>
           {po.note && !recv && <p className="text-sm text-slate-500">Note: {po.note}</p>}
+          {recv && po.items.filter((i) => Number(recv.qty[i.variant_id]) > 0).map((i) => {
+            const fields = recv.tracking[i.variant_id] || {};
+            const update = (key, value) => setRecv((r) => ({ ...r, tracking: { ...r.tracking, [i.variant_id]: { ...r.tracking[i.variant_id], [key]: value } } }));
+            return (
+              <div key={i.variant_id} className="space-y-2 rounded-xl border p-3">
+                <p className="text-sm font-semibold">{i.name} · {i.sku}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Field label="Batch no."><input className="input-sm" value={fields.batch_no || ''} onChange={(e) => update('batch_no', e.target.value)} /></Field>
+                  <Field label="Expiry date"><input type="date" className="input-sm" value={fields.expiry_date || ''} onChange={(e) => update('expiry_date', e.target.value)} /></Field>
+                </div>
+                {i.track_serial && <Field label="Serial numbers"><textarea className="input" placeholder="One serial per line" value={fields.serials || ''} onChange={(e) => update('serials', e.target.value)} /></Field>}
+              </div>
+            );
+          })}
           {recv && (
             <div className="rounded-xl border border-ocean-200 bg-ocean-50/50 p-3 dark:border-ocean-900 dark:bg-ocean-950/30">
               <div className="grid gap-3 sm:grid-cols-4">
@@ -180,7 +194,7 @@ function OrderView({ id, onClose, onChanged, onEdit }) {
                 <button type="button" className="btn-primary" disabled={busy} onClick={() => act(async () => {
                   const { data } = await api.post(`/purchase-orders/${po.id}/receive`, {
                     supplier_ref: recv.supplier_ref,
-                    items: po.items.map((i) => ({ variant_id: i.variant_id, qty: Number(recv.qty[i.variant_id] || 0), unit_cost: Number(recv.cost[i.variant_id] || 0) })),
+                    items: po.items.map((i) => ({ variant_id: i.variant_id, qty: Number(recv.qty[i.variant_id] || 0), unit_cost: Number(recv.cost[i.variant_id] || 0), ...recv.tracking[i.variant_id] })),
                     payments: Number(recv.paid) > 0 ? [{ account_id: recv.account_id, amount: Number(recv.paid) }] : [],
                   });
                   setRecv(null);

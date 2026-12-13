@@ -1,3 +1,4 @@
+import { cleanSerials, takeBatches, refreshExpiry } from '../services/items.service.js';
 /**
  * Branches (multi-branch shops) and stock transfers between them.
  * Each branch has its own stock (branch_stock), cash drawer account and records.
@@ -23,7 +24,7 @@ export const overview = asyncHandler(async (req, res) => {
        (SELECT COALESCE(SUM(grand_total),0) FROM sales s WHERE s.branch_id = b.id AND DATE(s.sale_date) = bp_today() AND s.status <> 'cancelled') AS today_sales,
        (SELECT COUNT(*) FROM sales s WHERE s.branch_id = b.id AND DATE(s.sale_date) = bp_today() AND s.status <> 'cancelled') AS today_bills,
        (SELECT COALESCE(SUM(grand_total),0) FROM sales s WHERE s.branch_id = b.id AND s.sale_date >= date_trunc('month', bp_today()) AND s.status <> 'cancelled') AS month_sales,
-       (SELECT COALESCE(SUM(grand_total - cost_total),0) FROM sales s WHERE s.branch_id = b.id AND s.sale_date >= date_trunc('month', bp_today()) AND s.status <> 'cancelled') AS month_gross,
+       (SELECT COALESCE(SUM(grand_total - vat_amount - cost_total),0) FROM sales s WHERE s.branch_id = b.id AND s.sale_date >= date_trunc('month', bp_today()) AND s.status <> 'cancelled') AS month_gross,
        (SELECT COALESCE(SUM(amount),0) FROM expenses e WHERE e.branch_id = b.id AND e.expense_date >= date_trunc('month', bp_today())) AS month_expenses,
        (SELECT COALESCE(SUM(GREATEST(bs.qty,0)),0) FROM branch_stock bs WHERE bs.branch_id = b.id) AS stock_qty,
        (SELECT COALESCE(SUM(GREATEST(bs.qty,0) * v.purchase_price),0) FROM branch_stock bs JOIN product_variants v ON v.id = bs.variant_id WHERE bs.branch_id = b.id) AS stock_value,
@@ -120,9 +121,18 @@ export const send = asyncHandler(async (req, res) => {
     for (const it of b.items) {
       const qty = Number(it.qty);
       if (!(qty > 0)) throw badRequest('Quantity must be greater than 0');
-      const v = await conn.one('SELECT v.sku, p.name FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id = ?', [it.variant_id]);
+      const v = await conn.one('SELECT v.sku, p.name, p.track_serial FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id = ? FOR UPDATE OF v', [it.variant_id]);
       if (!v) throw badRequest('Product not found');
       await moveBranchStock(conn, from, it.variant_id, -qty, { label: `${v.name} (${v.sku})` });
+      await takeBatches(conn, it.variant_id, qty, { branchId: from, transferId: r.insertId, untrackedFirst: true });
+      if (v.track_serial) {
+        const serials = cleanSerials(it.serials);
+        if (serials.length !== qty) throw badRequest(`Scan ${qty} serial number(s) for ${v.name}`);
+        const changed = await conn.query(`UPDATE variant_serials SET transfer_id = ?
+          WHERE variant_id = ? AND branch_id = ? AND status='in_stock' AND transfer_id IS NULL AND serial IN (?)`,
+          [r.insertId, it.variant_id, from, serials]);
+        if (changed.rowCount !== qty) throw badRequest('Some serials are not available at the sending branch');
+      }
       await conn.query('INSERT INTO stock_transfer_items (transfer_id, variant_id, qty) VALUES (?,?,?)', [r.insertId, it.variant_id, qty]);
     }
     return r.insertId;
@@ -130,6 +140,12 @@ export const send = asyncHandler(async (req, res) => {
   await logActivity(req, 'transfers', 'send', id);
   res.status(201).json(await loadTransfer(id));
 });
+
+async function finishTransferTracking(conn, transferId, branchId) {
+  await conn.query('UPDATE variant_serials SET branch_id = ?, transfer_id = NULL WHERE transfer_id = ?', [branchId, transferId]);
+  const batches = await conn.q('UPDATE stock_batches SET branch_id = ?, transfer_id = NULL WHERE transfer_id = ? RETURNING variant_id', [branchId, transferId]);
+  for (const variantId of new Set(batches.map((b) => b.variant_id))) await refreshExpiry(conn, variantId);
+}
 
 /** POST /transfers/:id/receive — only the receiving branch (or an admin) */
 export const receive = asyncHandler(async (req, res) => {
@@ -141,6 +157,7 @@ export const receive = asyncHandler(async (req, res) => {
     for (const it of await conn.q('SELECT * FROM stock_transfer_items WHERE transfer_id = ?', [t.id])) {
       await moveBranchStock(conn, t.to_branch_id, it.variant_id, Number(it.qty), { allowNegative: true });
     }
+    await finishTransferTracking(conn, t.id, t.to_branch_id);
     await conn.query("UPDATE stock_transfers SET status = 'received', received_by = ?, received_at = bp_now() WHERE id = ?", [req.user.id, t.id]);
   });
   await logActivity(req, 'transfers', 'receive', req.params.id);
@@ -152,10 +169,12 @@ export const cancel = asyncHandler(async (req, res) => {
   await transaction(async (conn) => {
     const t = await conn.one('SELECT * FROM stock_transfers WHERE id = ? FOR UPDATE', [req.params.id]);
     if (!t) throw notFound('Transfer not found');
+    if (req.user.role !== 'admin' && Number(req.branchId) !== Number(t.from_branch_id)) throw forbidden('Only the sending branch can cancel this');
     if (t.status !== 'in_transit') throw badRequest('Only a transfer on the way can be cancelled');
     for (const it of await conn.q('SELECT * FROM stock_transfer_items WHERE transfer_id = ?', [t.id])) {
       await moveBranchStock(conn, t.from_branch_id, it.variant_id, Number(it.qty), { allowNegative: true });
     }
+    await finishTransferTracking(conn, t.id, t.from_branch_id);
     await conn.query("UPDATE stock_transfers SET status = 'cancelled' WHERE id = ?", [t.id]);
   });
   await logActivity(req, 'transfers', 'cancel', req.params.id);

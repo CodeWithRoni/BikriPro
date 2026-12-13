@@ -562,7 +562,7 @@ export const insights = asyncHandler(async (req, res) => {
 
 /** GET /products/variants/:vid/serials?status=in_stock|sold&q= */
 export const serials = asyncHandler(async (req, res) => {
-  const where = ['vs.variant_id = ?'];
+  const where = ['vs.variant_id = ?', 'vs.transfer_id IS NULL', 'vs.branch_id = @BRANCH'];
   const params = [req.params.vid];
   if (['in_stock', 'sold'].includes(req.query.status)) { where.push('vs.status = ?'); params.push(req.query.status); }
   if (req.query.q) { where.push('vs.serial ILIKE ?'); params.push(`%${req.query.q}%`); }

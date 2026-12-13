@@ -34,7 +34,7 @@ export const unitCost = (info) => (info.kind === 'bundle'
 export async function refreshExpiry(conn, variantId) {
   const any = await conn.one('SELECT COUNT(*)::int AS n FROM stock_batches WHERE variant_id = ?', [variantId]);
   if (!any?.n) return;
-  const b = await conn.one(`SELECT batch_no, expiry_date FROM stock_batches WHERE variant_id = ? AND qty > 0
+  const b = await conn.one(`SELECT batch_no, expiry_date FROM stock_batches WHERE variant_id = ? AND qty > 0 AND transfer_id IS NULL
     ORDER BY expiry_date NULLS LAST, id LIMIT 1`, [variantId]);
   await conn.query('UPDATE product_variants SET expiry_date = ?, batch_no = ? WHERE id = ?', [b?.expiry_date || null, b?.batch_no || null, variantId]);
 }
@@ -51,17 +51,26 @@ export async function addBatch(conn, variantId, { batchNo, expiryDate, qty, purc
 }
 
 /** Take qty from the batches, earliest expiry first. Returns [{batch_id, qty}]. Stock without a batch is not tracked here. */
-export async function takeBatches(conn, variantId, qty, { saleItemId = null, purchaseId = null } = {}) {
+export async function takeBatches(conn, variantId, qty, { saleItemId = null, purchaseId = null, branchId = null, transferId = null, untrackedFirst = false } = {}) {
   let need = Number(qty);
   if (!(need > 0)) return [];
-  const rows = await conn.q(`SELECT id, qty FROM stock_batches WHERE variant_id = ? AND qty > 0
+  const rows = await conn.q(`SELECT id, qty, batch_no, expiry_date, purchase_id, branch_id FROM stock_batches WHERE variant_id = ? AND qty > 0 AND transfer_id IS NULL AND branch_id = COALESCE(?::bigint, @BRANCH)
     ORDER BY ${purchaseId ? 'CASE WHEN purchase_id = ? THEN 0 ELSE 1 END, ' : ''}expiry_date NULLS LAST, id FOR UPDATE`,
-  purchaseId ? [variantId, purchaseId] : [variantId]);
+  purchaseId ? [variantId, branchId, purchaseId] : [variantId, branchId]);
+  if (untrackedFirst) {
+    const { qty: remaining } = await conn.one('SELECT bp_stock(?, ?) AS qty', [variantId, branchId]);
+    const tracked = rows.reduce((total, batch) => total + Number(batch.qty), 0);
+    need = Math.min(need, Math.max(tracked - Number(remaining), 0));
+  }
   const taken = [];
   for (const b of rows) {
     if (need <= 0) break;
     const t = Math.min(need, Number(b.qty));
     await conn.query('UPDATE stock_batches SET qty = qty - ? WHERE id = ?', [t, b.id]);
+    if (transferId) {
+      await conn.query('INSERT INTO stock_batches (variant_id, batch_no, expiry_date, qty, purchase_id, branch_id, transfer_id) VALUES (?,?,?,?,?,?,?)',
+        [variantId, b.batch_no, b.expiry_date, t, b.purchase_id, b.branch_id, transferId]);
+    }
     if (saleItemId) await conn.query('INSERT INTO sale_item_batches (sale_item_id, batch_id, qty) VALUES (?,?,?)', [saleItemId, b.id, t]);
     taken.push({ batch_id: b.id, qty: t });
     need -= t;
@@ -96,7 +105,7 @@ export async function addSerials(conn, variantId, serials, { purchaseId = null }
     const old = await conn.one('SELECT id, variant_id, status FROM variant_serials WHERE serial = ?', [s]);
     if (old && old.status === 'in_stock') throw badRequest(`Serial ${s} is already in stock`);
     if (old) { // sold before and bought back / returned to the shop
-      await conn.query("UPDATE variant_serials SET variant_id = ?, status = 'in_stock', purchase_id = COALESCE(?, purchase_id), sale_id = NULL, sale_item_id = NULL, sold_at = NULL, warranty_until = NULL WHERE id = ?", [variantId, purchaseId, old.id]);
+      await conn.query("UPDATE variant_serials SET variant_id = ?, branch_id = @BRANCH, transfer_id = NULL, status = 'in_stock', purchase_id = COALESCE(?, purchase_id), sale_id = NULL, sale_item_id = NULL, sold_at = NULL, warranty_until = NULL WHERE id = ?", [variantId, purchaseId, old.id]);
     } else {
       await conn.query('INSERT INTO variant_serials (variant_id, serial, purchase_id) VALUES (?,?,?)', [variantId, s, purchaseId]);
     }
@@ -113,17 +122,17 @@ export async function saleOut(conn, { info, qty, serials, saleId, saleItemId, br
   if (info.kind === 'bundle') {
     for (const p of info.parts) {
       await adjustStock(conn, p.variant_id, -Number(qty) * Number(p.qty), { branchId });
-      await takeBatches(conn, p.variant_id, Number(qty) * Number(p.qty), { saleItemId });
+      await takeBatches(conn, p.variant_id, Number(qty) * Number(p.qty), { saleItemId, branchId });
     }
     return [];
   }
   await adjustStock(conn, info.id, -Number(qty), { branchId });
-  await takeBatches(conn, info.id, qty, { saleItemId });
+  await takeBatches(conn, info.id, qty, { saleItemId, branchId });
   if (!info.track_serial) return [];
   const list = cleanSerials(serials);
   if (list.length !== Number(qty)) throw badRequest(`${info.name}: scan ${qty} serial number${Number(qty) > 1 ? 's' : ''} (got ${list.length})`);
   for (const s of list) {
-    const row = await conn.one('SELECT id, variant_id, status FROM variant_serials WHERE serial = ? FOR UPDATE', [s]);
+    const row = await conn.one('SELECT id, variant_id, status FROM variant_serials WHERE serial = ? AND branch_id = COALESCE(?::bigint, @BRANCH) AND transfer_id IS NULL FOR UPDATE', [s, branchId]);
     if (!row || Number(row.variant_id) !== Number(info.id)) throw badRequest(`Serial ${s} is not in stock for ${info.name}`);
     if (row.status !== 'in_stock') throw badRequest(`Serial ${s} was already sold`);
     await conn.query(`UPDATE variant_serials SET status = 'sold', sale_id = ?, sale_item_id = ?, sold_at = bp_now(),

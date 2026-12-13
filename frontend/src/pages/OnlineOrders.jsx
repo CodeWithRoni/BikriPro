@@ -44,7 +44,7 @@ export default function OnlineOrders() {
   const [f, set, reset] = useFilters({ source: '', courier: '', amount: { min: '', max: '' } }, () => setPage(1));
   const dq = useDebounced(q);
   const df = useDebounced(f, 350);
-  const statusParam = { open: 'open', cod: undefined, all: undefined }[tab] ?? tab;
+  const statusParam = tab === 'all' || tab === 'cod' ? undefined : tab;
   const { data, reload } = useApi('/online-orders', {
     status: statusParam, cod: tab === 'cod' ? 'pending' : undefined, from: from || undefined, to: to || undefined, q: dq || undefined, sort, page, ...toParams(df),
   });
@@ -98,7 +98,7 @@ export default function OnlineOrders() {
                 <td><span className="font-medium">{o.customer_name}</span><span className="block text-xs text-slate-500">{o.phone}{o.area ? ` · ${o.area}` : ''}</span></td>
                 <td>{o.courier ? CUR[o.courier] : <span className="text-slate-400">—</span>}{o.tracking_no && <span className="block text-xs text-slate-500">{o.tracking_no}</span>}</td>
                 <td className="text-right font-semibold">{tk(o.total)}<span className="block text-xs font-normal text-slate-500">{num(o.qty)} pcs</span></td>
-                <td className="text-right">{Number(o.cod_amount) > 0 ? <>{tk(o.cod_amount)}<span className={cls('block text-xs', o.cod_status === 'settled' ? 'text-emerald-600' : 'text-amber-600')}>{o.cod_status === 'settled' ? 'Received' : 'Waiting'}</span></> : <span className="text-slate-400">—</span>}</td>
+                <td className="text-right">{Number(o.cod_status === 'pending' ? (o.cod_due ?? o.cod_amount) : o.cod_amount) > 0 ? <>{tk(o.cod_status === 'pending' ? (o.cod_due ?? o.cod_amount) : o.cod_amount)}<span className={cls('block text-xs', o.cod_status === 'settled' ? 'text-emerald-600' : 'text-amber-600')}>{o.cod_status === 'settled' ? 'Received' : 'Waiting'}</span></> : <span className="text-slate-400">—</span>}</td>
                 <td><StatusBadge s={o.status} /></td>
               </tr>
             ))}</tbody>
@@ -138,7 +138,9 @@ function OrderForm({ value, onClose, onSaved }) {
   const add = (p) => set({ items: f.items.some((i) => i.variant_id === p.variant_id) ? f.items.map((i) => (i.variant_id === p.variant_id ? { ...i, qty: i.qty + 1 } : i)) : [...f.items, { ...p, qty: 1, unit_price: Number(p.retail_price) || 0, discount: 0 }] });
   const setItem = (vid, p) => set({ items: f.items.map((i) => (i.variant_id === vid ? { ...i, ...p } : i)) });
   const sub = f.items.reduce((t, i) => t + Number(i.qty || 0) * Number(i.unit_price || 0) - Number(i.discount || 0), 0);
-  const total = sub - Number(f.discount || 0) + Number(f.delivery_charge || 0);
+  const taxable = Math.round((sub - Number(f.discount || 0)) * 100) / 100;
+  const vat = Math.round(taxable * (Number(shop.vat_percent) || 0)) / 100;
+  const total = taxable + vat + Number(f.delivery_charge || 0);
   const cod = total - Number(f.advance_paid || 0);
   const fillCustomer = () => hist?.customer && set({ customer_name: f.customer_name || hist.customer.name, address: f.address || hist.customer.address || '', area: f.area || hist.customer.area || '' });
   const save = async () => {
@@ -249,7 +251,7 @@ function OrderView({ id, onClose, onEdit, onChanged }) {
       <h2>${esc(shop.shop_name)}</h2><div>${esc(shop.shop_phone)}</div>
       <div class="box"><div>To:</div><div class="big">${esc(o.customer_name)}</div><div>${esc(o.phone)}</div><div>${esc(o.address)}${o.area ? `, ${esc(o.area)}` : ''}</div></div>
       <div class="box">Order <b>${esc(o.order_no)}</b>${o.courier ? ` · ${esc(CUR[o.courier])}` : ''}${o.tracking_no ? ` · ${esc(o.tracking_no)}` : ''}<br>${o.items.map((i) => `${esc(i.name)} ${esc(variantLabel(i))} × ${Number(i.qty)}`).join('<br>')}
-      <p class="big">COD: ৳ ${Math.max(Number(o.total) - Number(o.advance_paid), 0).toLocaleString('en-IN')}</p></div>
+      <p class="big">COD: ৳ ${Number(o.cod_due ?? Math.max(Number(o.total) - Number(o.advance_paid), 0)).toLocaleString('en-IN')}</p></div>
       <script>window.onload=()=>{window.print()}</script></body></html>`);
     w.document.close();
   };
@@ -292,7 +294,7 @@ function OrderView({ id, onClose, onEdit, onChanged }) {
               {o.courier && <p>Courier <b>{CUR[o.courier]}</b>{o.tracking_no && <> · {o.tracking_no}</>}{Number(o.courier_charge) > 0 && <> · charge {tk(o.courier_charge)}</>}</p>}
               {o.invoice_no && <p>Invoice <b>{o.invoice_no}</b> {o.shipped_at && <>· shipped {fmtDateTime(o.shipped_at)}</>}</p>}
               {o.cod_status === 'settled' && <p className="text-emerald-600">COD received {tk(o.settled_amount)} in {o.settle_account_name} · {fmtDateTime(o.settled_at)}</p>}
-              {o.cod_status === 'pending' && <p className="text-amber-600">Waiting for the courier to pay {tk(o.cod_amount)}</p>}
+              {o.cod_status === 'pending' && <p className="text-amber-600">Waiting for the courier to pay {tk(o.cod_status === 'pending' ? (o.cod_due ?? o.cod_amount) : o.cod_amount)}</p>}
             </div>
           </div>
           <div className="table-wrap"><table className="table">
@@ -308,7 +310,7 @@ function OrderView({ id, onClose, onEdit, onChanged }) {
             <div className="flex justify-between"><span>Delivery</span><span>+ {tk(o.delivery_charge)}</span></div>
             <div className="flex justify-between font-bold"><span>Total</span><span>{tk(o.total)}</span></div>
             {Number(o.advance_paid) > 0 && <div className="flex justify-between text-emerald-600"><span>Advance ({o.advance_account_name})</span><span>− {tk(o.advance_paid)}</span></div>}
-            <div className="flex justify-between font-bold text-ocean-700 dark:text-ocean-300"><span>COD</span><span>{tk(Math.max(Number(o.total) - Number(o.advance_paid), 0))}</span></div>
+            <div className="flex justify-between font-bold text-ocean-700 dark:text-ocean-300"><span>COD</span><span>{tk(Number(o.cod_due ?? Math.max(Number(o.total) - Number(o.advance_paid), 0)))}</span></div>
           </div>
         </div>
       )}
@@ -357,7 +359,7 @@ function SettleCod({ open, onClose, onDone }) {
   useEffect(() => { if (!open) setPick({}); }, [open]);
   const rows = data?.data || [];
   const chosen = rows.filter((r) => pick[r.id] !== undefined);
-  const cod = chosen.reduce((t, r) => t + Number(r.cod_amount), 0);
+  const cod = chosen.reduce((t, r) => t + Number(r.cod_due ?? r.cod_amount), 0);
   const charges = chosen.reduce((t, r) => t + Number(pick[r.id] === '' ? 0 : pick[r.id]), 0);
   const toggleAll = () => setPick(chosen.length === rows.length ? {} : Object.fromEntries(rows.map((r) => [r.id, pick[r.id] ?? String(Number(r.courier_charge) || '')])));
   const save = async () => {
@@ -389,9 +391,9 @@ function SettleCod({ open, onClose, onDone }) {
                 <td><input type="checkbox" aria-label={`Select ${r.order_no}`} checked={on} onChange={() => setPick((p) => { const n = { ...p }; if (on) delete n[r.id]; else n[r.id] = String(Number(r.courier_charge) || ''); return n; })} /></td>
                 <td><span className="font-semibold">{r.order_no}</span><span className="block text-xs text-slate-500">{r.customer_name} · {r.tracking_no || 'no tracking'}</span></td>
                 <td>{CUR[r.courier] || '—'}<span className="block text-xs"><StatusBadge s={r.status} /></span></td>
-                <td className="text-right font-semibold">{tk(r.cod_amount)}</td>
+                <td className="text-right font-semibold">{tk(r.cod_due ?? r.cod_amount)}</td>
                 <td><input type="number" min="0" className="input py-1.5 text-right" disabled={!on} value={on ? pick[r.id] : ''} placeholder={String(Number(r.courier_charge) || 0)} onChange={(e) => setPick((p) => ({ ...p, [r.id]: e.target.value }))} /></td>
-                <td className="text-right">{on ? tk(Number(r.cod_amount) - Number(pick[r.id] || 0)) : '—'}</td>
+                <td className="text-right">{on ? tk(Number(r.cod_due ?? r.cod_amount) - Number(pick[r.id] || 0)) : '—'}</td>
               </tr>
             );
           })}</tbody>

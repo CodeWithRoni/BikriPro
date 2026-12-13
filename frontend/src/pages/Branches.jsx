@@ -161,7 +161,7 @@ function SendTransfer({ open, branches, onClose, onDone }) {
   const send = async () => {
     setBusy(true);
     try {
-      const { data } = await api.post('/transfers', { to_branch_id: Number(to || others[0]?.id), note, items: items.map((i) => ({ variant_id: i.variant_id, qty: Number(i.qty) })) });
+      const { data } = await api.post('/transfers', { to_branch_id: Number(to || others[0]?.id), note, items: items.map((i) => ({ variant_id: i.variant_id, qty: Number(i.qty), serials: i.serials })) });
       toast.success(`${data.transfer_no} sent — the other branch receives it when the goods arrive`);
       setItems([]); setNote(''); setTo('');
       onDone();
@@ -185,7 +185,10 @@ function SendTransfer({ open, branches, onClose, onDone }) {
             <thead><tr><th>Product</th><th className="text-right">In stock here</th><th className="w-32 text-right">Send</th><th /></tr></thead>
             <tbody>{items.map((i) => (
               <tr key={i.variant_id}>
-                <td><span className="font-medium">{i.name}</span><span className="block text-xs text-slate-500">{[variantLabel(i), i.sku].filter(Boolean).join(' · ')}</span></td>
+                <td><span className="font-medium">{i.name}</span><span className="block text-xs text-slate-500">{[variantLabel(i), i.sku].filter(Boolean).join(' · ')}</span>
+                  {i.track_serial && <textarea aria-label="Serial numbers" className="input mt-1" placeholder="One serial per line" value={i.serials || ''}
+                    onChange={(e) => setItems((list) => list.map((x) => x.variant_id === i.variant_id ? { ...x, serials: e.target.value } : x))} />}
+                </td>
                 <td className={cls('text-right', Number(i.qty) > Number(i.stock_qty) && 'font-semibold text-rose-600')}>{num(i.stock_qty)}</td>
                 <td><input type="number" min="1" className="input py-1.5 text-right" value={i.qty} onChange={(e) => setItems((l) => l.map((x) => (x.variant_id === i.variant_id ? { ...x, qty: e.target.value } : x)))} /></td>
                 <td><button type="button" className="btn-ghost btn-sm text-rose-500" aria-label="Remove" onClick={() => setItems((l) => l.filter((x) => x.variant_id !== i.variant_id))}><Trash2 className="h-4 w-4" /></button></td>
