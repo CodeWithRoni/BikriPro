@@ -151,6 +151,8 @@ export default function POS() {
   const offersApi = useApi('/offers/active');
   const staffApi = useApi('/staff/options');
   const shift = useApi('/cash-sessions/current');
+  const shiftRequired = settings.shift_required === '1';
+  const shiftBlocked = shiftRequired && (!shift.data?.session || Boolean(shift.error));
   const [shiftDialog, setShiftDialog] = useState(null);
   const accList = (accounts.data?.data || []).filter((a) => a.is_active);
   const cashAcc = accList.find((a) => a.type === 'cash');
@@ -337,7 +339,7 @@ export default function POS() {
   const validate = () => {
     if (!cart.items.length) { toast.error('Cart is empty'); return false; }
     if (cart.items.some((i) => i.unit_price === '' || i.unit_price === null)) { toast.error('Enter a price for every item'); return false; }
-    if (settings.shift_required === '1' && shift.data && !shift.data.session) { setShiftDialog('open'); return false; }
+    if (shiftBlocked) return false;
     return true;
   };
   const openPay = (mode = 'pay') => { if (validate()) setPayMode(mode); };
@@ -415,6 +417,7 @@ export default function POS() {
   // Keyboard: F2 search · F4/F8 hold · F6 credit · F9 cash / complete · F10 pay / complete & print
   useEffect(() => {
     const onKey = (e) => {
+      if (shiftBlocked || shiftDialog) return;
       if (e.key === 'Escape') {
         if (payMode || drawer || pop || quoteOpen || expOpen || exOpen || quickAdd || pointsCustomer || done || sheet || approval) return;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName) && e.target.value) return; // let Esc clear a typed search first
@@ -600,6 +603,33 @@ export default function POS() {
   const plain = cls(act, 'border-slate-200 bg-white text-slate-700 hover:border-ocean-300 hover:text-ocean-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200');
   const empty = !cart.items.length;
   const slot = typeof document !== 'undefined' ? toolbarSlot : null;
+
+  if (shiftBlocked) {
+    return (
+      <main className="grid min-h-[calc(100dvh-60px)] place-items-center p-4">
+        <section aria-labelledby="pos-shift-title" className="card w-full max-w-md p-7 text-center sm:p-9">
+          <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-ocean-50 text-ocean-600 dark:bg-ocean-900/40 dark:text-ocean-300">
+            <Coins className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <h1 id="pos-shift-title" className="text-xl font-bold">Open a shift to start selling</h1>
+          {shift.error ? (
+            <>
+              <p role="alert" className="mt-2 text-sm text-slate-500 dark:text-slate-400">Could not check your shift status.</p>
+              <button type="button" className="btn-secondary mt-5" onClick={shift.reload}>Retry</button>
+            </>
+          ) : !shift.data ? (
+            <p role="status" className="mt-2 text-sm text-slate-500 dark:text-slate-400">Checking your shift…</p>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Count the cash in your drawer, then open your shift to use the POS.</p>
+              <button type="button" className="btn-primary mt-5" onClick={() => setShiftDialog('open')}>Open shift</button>
+            </>
+          )}
+        </section>
+        {shiftDialog === 'open' && <OpenShift onClose={() => setShiftDialog(null)} onDone={shift.reload} />}
+      </main>
+    );
+  }
 
   return (
     <div className="flex h-[calc(100vh-60px)] flex-col">

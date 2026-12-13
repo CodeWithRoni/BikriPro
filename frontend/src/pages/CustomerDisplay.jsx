@@ -41,7 +41,7 @@ export default function CustomerDisplay() {
   const thanks = st?.done;
   const idle = !thanks && items.length === 0;
   const [now, setNow] = useState(new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   const fsButton = !fullScreen && (
     <button type="button" aria-label="Full screen" title="Full screen" onClick={enterFullScreen}
       className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-slate-900/80 text-slate-200 hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-300">
@@ -99,7 +99,7 @@ export default function CustomerDisplay() {
         </main>
         <footer className="relative flex shrink-0 items-end justify-between gap-4 px-8 pb-7 sm:px-10">
           <span className="text-xl font-medium text-slate-300 sm:text-2xl">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
-          <span className="text-4xl font-bold tabular-nums tracking-tight text-white sm:text-5xl">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+          <span className="text-4xl font-bold tabular-nums tracking-tight text-white sm:text-5xl">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span>
         </footer>
       </div>
     );

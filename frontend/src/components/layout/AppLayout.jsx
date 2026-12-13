@@ -122,8 +122,9 @@ export default function AppLayout() {
             </button>
             <h2 className="hidden whitespace-nowrap text-base font-bold text-slate-900 dark:text-white sm:block">Point of Sale</h2>
             {multiBranch && user?.role === 'admin' ? (
-              <div className="hidden w-44 md:block">
-                <Select className="h-8 rounded-[10px] border border-slate-200 bg-slate-50 px-3 py-0 text-[12.5px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" aria-label="Branch" value={branchValue} onChange={(e) => switchBranch(e.target.value)}>
+              <div className="hidden shrink-0 md:block">
+                <Select className={cls(POS_PILL, 'max-w-44 !gap-1.5 !pr-8 [&>svg:first-child]:!h-[15px] [&>svg:first-child]:!w-[15px] [&>svg:first-child]:!text-current')}
+                  aria-label="Branch" value={branchValue} onChange={(e) => switchBranch(e.target.value)}>
                   {branches.data.filter((b) => b.is_active).map((b) => <option key={b.id} value={String(b.id)} data-icon={Store}>{b.name}</option>)}
                   <option value="all" data-icon={Store}>All branches</option>
                 </Select>
