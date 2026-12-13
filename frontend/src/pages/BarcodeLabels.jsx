@@ -91,6 +91,41 @@ function Label({ item, show, shop, priceField, priceCaption, barcodeCaption, wid
   );
 }
 
+const PREVIEW_COLUMNS = 3;
+const PREVIEW_GAP = 12;
+const PX_PER_MM = 96 / 25.4;
+
+function LabelPreview({ labels, widthMm, heightMm, ...labelProps }) {
+  const grid = useRef(null);
+  const [gridWidth, setGridWidth] = useState(0);
+  useEffect(() => {
+    const element = grid.current;
+    const observer = new ResizeObserver(([entry]) => setGridWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const width = widthMm * PX_PER_MM;
+  const height = heightMm * PX_PER_MM;
+  const columnWidth = Math.max(0, (gridWidth - PREVIEW_GAP * (PREVIEW_COLUMNS - 1)) / PREVIEW_COLUMNS);
+  const scale = Math.min(2.5, columnWidth / width);
+
+  return (
+    <div role="region" aria-label="Label previews" tabIndex={0}
+      className="max-h-[68vh] overflow-y-auto rounded-xl bg-slate-200 p-4 dark:bg-slate-800">
+      <div ref={grid} className="grid grid-cols-3 justify-items-center" style={{ gap: PREVIEW_GAP }}>
+        {labels.map((item, index) => (
+          <div key={index} className="overflow-hidden shadow-md" style={{ width: width * scale, height: height * scale }}>
+            <div style={{ width, height, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+              <Label {...labelProps} item={item} widthMm={widthMm} heightMm={heightMm} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function BarcodeLabels() {
   const shop = useSelector((s) => s.settings.data);
   const recent = useApi('/purchases/recent');
@@ -263,17 +298,8 @@ export default function BarcodeLabels() {
         <div className="card min-w-0 p-4">
           <p className="mb-3 font-bold">Live preview <span className="text-sm font-normal text-slate-500">· {labels.length} label(s) · {dims.w} × {dims.h} mm</span></p>
           {!labels.length ? <Empty icon={BarcodeIcon} title="Nothing to preview" hint="Load a purchase or add products." /> : (
-            <div className="max-h-[75vh] overflow-auto rounded-xl bg-slate-200 p-4 dark:bg-slate-800">
-              {mode === 'a4' ? <div className="mx-auto w-fit bg-white p-[5mm] shadow-lg">{sheet}</div> : (
-                <div className="flex flex-wrap gap-3">
-                  {labels.slice(0, 60).map((it, i) => (
-                    // eslint-disable-next-line react/no-array-index-key
-                    <div key={i} className="shadow-md"><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={printedCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
-                  ))}
-                  {labels.length > 60 && <p className="self-center text-sm text-slate-500">+{labels.length - 60} more…</p>}
-                </div>
-              )}
-            </div>
+            <LabelPreview labels={labels} show={show} shop={shop} priceField={priceField}
+              priceCaption={printedCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} />
           )}
         </div>
       </div>
