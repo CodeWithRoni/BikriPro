@@ -55,9 +55,18 @@ export const currentSession = asyncHandler(async (req, res) => {
   res.json({ session: { ...s, ...(await shiftMovements(null, s)) } });
 });
 
+/** Last reconciliation for a drawer in the working branch. */
+export const lastDrawerClose = asyncHandler(async (req, res) => {
+  const account = await one("SELECT id FROM accounts WHERE id = ? AND type = 'cash' AND is_active AND (branch_id IS NULL OR branch_id = bp_branch())", [req.params.accountId]);
+  if (!account) throw notFound('Cash drawer not found');
+  const last = await one("SELECT counted_cash FROM cash_sessions WHERE account_id = ? AND branch_id = bp_branch() AND status = 'closed' ORDER BY closed_at DESC, id DESC LIMIT 1", [account.id]);
+  res.json({ account_id: account.id, counted_cash: last?.counted_cash ?? null });
+});
+
 /** POST /cash-sessions/open { opening_cash, account_id?, note? } */
 export const openSession = asyncHandler(async (req, res) => {
   const b = req.body || {};
+  requireFields(b, ['opening_cash']);
   const opening = money(b.opening_cash);
   if (opening < 0) throw badRequest('Opening cash cannot be negative');
   const id = await transaction(async (conn) => {
@@ -66,8 +75,8 @@ export const openSession = asyncHandler(async (req, res) => {
     }
     let accountId = b.account_id;
     if (!accountId) accountId = (await conn.one("SELECT id FROM accounts WHERE type = 'cash' AND is_active ORDER BY (branch_id IS NOT DISTINCT FROM bp_branch()) DESC, is_default DESC, id LIMIT 1"))?.id;
-    const acc = await conn.one('SELECT id, type FROM accounts WHERE id = ? AND is_active', [accountId]);
-    if (!acc) throw badRequest('Choose the cash drawer account');
+    const acc = await conn.one('SELECT id, type FROM accounts WHERE id = ? AND is_active AND (branch_id IS NULL OR branch_id = bp_branch())', [accountId]);
+    if (acc?.type !== 'cash') throw badRequest('Choose the cash drawer account');
     const no = await nextNumber(conn, 'cash_session');
     const r = await conn.q('INSERT INTO cash_sessions (session_no, user_id, account_id, opening_cash, opening_note) VALUES (?,?,?,?,?)',
       [no, req.user.id, acc.id, opening, b.note || null]);
@@ -90,11 +99,13 @@ export const closeSession = asyncHandler(async (req, res) => {
     const now = (await conn.one('SELECT bp_now() AS t')).t;
     const m = await shiftMovements(conn, s, now);
     const variance = money(counted - m.expected_cash);
+    const note = String(req.body.note ?? '').trim();
+    if (variance !== 0 && !note) throw badRequest('Enter a reason for the cash difference');
     const denoms = req.body.denominations && typeof req.body.denominations === 'object' ? JSON.stringify(req.body.denominations) : null;
     await conn.query(
       `UPDATE cash_sessions SET status = 'closed', closed_at = ?, closed_by = ?, cash_in = ?, cash_out = ?, expected_cash = ?,
          counted_cash = ?, variance = ?, denominations = ?::jsonb, closing_note = ? WHERE id = ?`,
-      [now, req.user.id, m.cash_in, m.cash_out, m.expected_cash, counted, variance, denoms, req.body.note || null, s.id]);
+      [now, req.user.id, m.cash_in, m.cash_out, m.expected_cash, counted, variance, denoms, note || null, s.id]);
     return { variance, expected: m.expected_cash };
   });
   await logActivity(req, 'cash_sessions', 'close', req.params.id, { counted, ...result });

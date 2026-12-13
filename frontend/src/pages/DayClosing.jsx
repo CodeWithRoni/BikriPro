@@ -50,21 +50,13 @@ export default function DayClosing() {
   const user = useSelector((s) => s.auth.user);
   const isManager = can(user, 'shifts.all'); // everyone's shifts
   const cur = useApi('/cash-sessions/current');
-  const [openForm, setOpenForm] = useState(null);
+  const [openForm, setOpenForm] = useState(false);
   const [closeOf, setCloseOf] = useState(null);
   const [view, setView] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const s = cur.data?.session;
 
   const refresh = () => { cur.reload(); setReloadKey((k) => k + 1); };
-
-  const doOpen = async () => {
-    try {
-      await api.post('/cash-sessions/open', { opening_cash: Number(openForm.amount) || 0, account_id: openForm.account_id, note: openForm.note });
-      toast.success('Shift opened');
-      setOpenForm(null); refresh();
-    } catch (e) { toast.error(e.message); }
-  };
 
   return (
     <div>
@@ -78,7 +70,7 @@ export default function DayClosing() {
             <p className="text-lg font-bold">No open shift</p>
             <p className="text-sm text-slate-500">Count the cash in the drawer and open your shift before you start selling.</p>
           </div>
-          <button type="button" className="btn-primary" onClick={() => setOpenForm({ amount: '', account_id: null, note: '', notes: {} })}><PlayCircle className="h-4 w-4" /> Open shift</button>
+          <button type="button" className="btn-primary" onClick={() => setOpenForm(true)}><PlayCircle className="h-4 w-4" /> Open shift</button>
         </div>
       ) : (
         <div className="card mb-4 overflow-hidden">
@@ -86,7 +78,8 @@ export default function DayClosing() {
             <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" /></span>
             <p className="font-bold">Shift {s.session_no} is open</p>
             <span className="text-sm text-slate-500"><Clock className="mr-1 inline h-3.5 w-3.5" />since {fmtDateTime(s.opened_at)} · {s.account_name}</span>
-            <button type="button" className="btn-danger ml-auto" onClick={() => setCloseOf(s)}><StopCircle className="h-4 w-4" /> Close shift</button>
+            <button type="button" className="btn-secondary ml-auto" onClick={() => printShift(s)}>Print X-report</button>
+            <button type="button" className="btn-danger" onClick={() => setCloseOf(s)}><StopCircle className="h-4 w-4" /> Close shift</button>
           </div>
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-5">
             <StatCard icon={Wallet} label="Opening cash" value={tk(s.opening_cash)} />
@@ -102,29 +95,13 @@ export default function DayClosing() {
       {/* ---------- History ---------- */}
       <History key={reloadKey} isManager={isManager} onView={async (id) => setView((await api.get(`/cash-sessions/${id}`)).data)} />
 
-      {/* Open shift */}
-      <Modal open={!!openForm} onClose={() => setOpenForm(null)} title="Open shift" size="lg"
-        footer={<><button type="button" className="btn-secondary" onClick={() => setOpenForm(null)}>Cancel</button><button type="button" className="btn-primary" onClick={doOpen}><PlayCircle className="h-4 w-4" /> Open shift with {tk(openForm?.amount || 0)}</button></>}>
-        {openForm && (
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Cash drawer"><AccountSelect value={openForm.account_id} filter={(a) => a.type === 'cash'} onChange={(v) => setOpenForm((f) => ({ ...f, account_id: v }))} /></Field>
-              <Field label="Opening cash in drawer"><input type="number" min="0" className="input no-spin text-lg font-bold" value={openForm.amount} onChange={(e) => setOpenForm({ ...openForm, amount: e.target.value })} placeholder="0" /></Field>
-            </div>
-            <details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-              <summary className="cursor-pointer text-sm font-semibold text-ocean-700 dark:text-ocean-300">Count by notes (optional)</summary>
-              <div className="mt-3"><NoteCounter value={openForm.notes} onChange={(notes) => setOpenForm({ ...openForm, notes, amount: String(notesTotal(notes)) })} /></div>
-            </details>
-            <Field label="Note"><input className="input" value={openForm.note} onChange={(e) => setOpenForm({ ...openForm, note: e.target.value })} placeholder="Optional" /></Field>
-          </div>
-        )}
-      </Modal>
+      {openForm && <OpenShift onClose={() => setOpenForm(false)} onDone={refresh} />}
 
       <CloseShift session={closeOf} onClose={() => setCloseOf(null)} onDone={() => { setCloseOf(null); refresh(); }} />
 
       {/* Shift detail */}
       <Modal open={!!view} onClose={() => setView(null)} title={`Shift ${view?.session_no || ''}`} size="lg"
-        footer={view?.status === 'open' && isManager && <button type="button" className="btn-danger" onClick={() => { setCloseOf(view); setView(null); }}><StopCircle className="h-4 w-4" /> Close this shift</button>}>
+        footer={view && <><button type="button" className="btn-secondary" onClick={() => printShift(view)}>Print {view.status === 'open' ? 'X' : 'Z'}-report</button>{view.status === 'open' && isManager && <button type="button" className="btn-danger" onClick={() => { setCloseOf(view); setView(null); }}><StopCircle className="h-4 w-4" /> Close this shift</button>}</>}>
         {view && (
           <div className="space-y-4 text-sm">
             <div className="grid gap-2 sm:grid-cols-2">
@@ -152,6 +129,68 @@ export default function DayClosing() {
       </Modal>
     </div>
   );
+}
+
+export function OpenShift({ onClose, onDone }) {
+  const [accountId, setAccountId] = useState(null);
+  const [amount, setAmount] = useState('');
+  const [notes, setNotes] = useState({});
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { data } = useApi(accountId ? `/cash-sessions/last-close/${accountId}` : null);
+  const last = String(data?.account_id) === String(accountId) ? data?.counted_cash : null;
+  const valid = Boolean(accountId) && amount !== '' && Number.isFinite(Number(amount)) && Number(amount) >= 0;
+
+  const submit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    try {
+      await api.post('/cash-sessions/open', { account_id: accountId, opening_cash: Number(amount), note });
+      toast.success('Shift opened');
+      onDone();
+      onClose();
+    } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal open onClose={onClose} title="Open shift" size="lg"
+      footer={<><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><button type="button" className="btn-primary" disabled={!valid || busy} onClick={submit}><PlayCircle className="h-4 w-4" /> Open shift{valid ? ` with ${tk(amount)}` : ''}</button></>}>
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Cash drawer"><AccountSelect value={accountId} filter={(a) => a.type === 'cash'} onChange={setAccountId} /></Field>
+          <Field label="Opening cash in drawer"><input type="number" min="0" className="input no-spin" value={amount} onChange={(e) => { setAmount(e.target.value); setNotes({}); }} /></Field>
+        </div>
+        {last != null && <p className="text-sm text-slate-600 dark:text-slate-300">Last counted in this drawer <b>{tk(last)}</b></p>}
+        <details className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+          <summary className="cursor-pointer text-sm font-semibold">Count by notes</summary>
+          <div className="mt-3"><NoteCounter value={notes} onChange={(v) => { setNotes(v); setAmount(String(notesTotal(v))); }} /></div>
+        </details>
+        <Field label="Note"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+function printShift(shift) {
+  const popup = window.open('', '_blank', 'width=520,height=680');
+  if (!popup) return toast.error('Allow pop-ups to print the shift report');
+  const closed = shift.status === 'closed';
+  const title = `Shift ${closed ? 'Z' : 'X'}-report · ${shift.session_no}`;
+  popup.document.title = title;
+  const heading = popup.document.createElement('h2');
+  heading.textContent = title;
+  const details = popup.document.createElement('pre');
+  details.style.whiteSpace = 'pre-wrap';
+  details.textContent = [
+    shift.account_name, shift.user_name, `Opened ${fmtDateTime(shift.opened_at)}`,
+    ...(closed ? [`Closed ${fmtDateTime(shift.closed_at)}`] : []),
+    '', `Opening cash  ${tk(shift.opening_cash)}`,
+    ...(shift.lines || []).map((line) => `${REF_LABEL[line.ref_type] || line.ref_type}  ${line.direction === 'in' ? '+' : '−'}${tk(line.amount)}`),
+    `Expected cash  ${tk(shift.expected_cash)}`,
+    ...(closed ? [`Counted cash  ${tk(shift.counted_cash)}`, `Difference  ${tk(shift.variance)}`, shift.closing_note || ''] : []),
+  ].join('\n');
+  popup.document.body.append(heading, details);
+  popup.print();
 }
 
 function Info({ label, value }) {
@@ -186,7 +225,7 @@ function Breakdown({ data, plain = false }) {
 }
 
 /** Count the drawer and close a shift */
-function CloseShift({ session, onClose, onDone }) {
+export function CloseShift({ session, onClose, onDone }) {
   const [notes, setNotes] = useState({});
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -196,12 +235,13 @@ function CloseShift({ session, onClose, onDone }) {
   const counted = amount === '' ? null : Number(amount);
   const variance = counted === null ? null : Math.round((counted - expected) * 100) / 100;
 
+  const valid = counted !== null && Number.isFinite(counted) && counted >= 0 && (variance === 0 || Boolean(note.trim()));
   const reset = () => { setNotes({}); setAmount(''); setNote(''); };
   const submit = async () => {
-    if (counted === null) return toast.error('Enter the cash you counted');
-    if (variance !== 0 && !(await confirmDialog({ title: `Cash is ${variance < 0 ? 'short' : 'over'} by ${tk(Math.abs(variance))}`, message: 'Close the shift anyway? The difference is recorded.', danger: variance < 0, confirmText: 'Close shift' }))) return;
+    if (!valid || busy) return;
     setBusy(true);
     try {
+      if (variance !== 0 && !(await confirmDialog({ title: `Cash is ${variance < 0 ? 'short' : 'over'} by ${tk(Math.abs(variance))}`, message: 'Close the shift anyway? The difference is recorded.', danger: variance < 0, confirmText: 'Close shift' }))) return;
       await api.post(`/cash-sessions/${session.id}/close`, { counted_cash: counted, denominations: Object.keys(notes).length ? notes : null, note });
       toast.success('Shift closed');
       reset(); onDone();
@@ -210,13 +250,13 @@ function CloseShift({ session, onClose, onDone }) {
 
   return (
     <Modal open={!!session} onClose={() => { reset(); onClose(); }} title={`Close shift ${session?.session_no || ''}`} size="lg"
-      footer={<><button type="button" className="btn-secondary" onClick={() => { reset(); onClose(); }}>Cancel</button><button type="button" className="btn-danger" disabled={busy || counted === null} onClick={submit}>{busy && <Spinner className="h-4 w-4 text-white" />}<StopCircle className="h-4 w-4" /> Close shift</button></>}>
+      footer={<><button type="button" className="btn-secondary" onClick={() => { reset(); onClose(); }}>Cancel</button><button type="button" className="btn-danger" disabled={busy || !valid} onClick={submit}>{busy && <Spinner className="h-4 w-4 text-white" />}<StopCircle className="h-4 w-4" /> Close shift</button></>}>
       {session && (
         <div className="space-y-4">
           <NoteCounter value={notes} onChange={(v) => { setNotes(v); setAmount(String(notesTotal(v))); }} />
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-violet-50 p-3 dark:bg-violet-900/20"><p className="text-xs text-slate-500">Should be in drawer</p><p className="text-xl font-bold">{live.loading && !live.data ? '…' : tk(expected)}</p></div>
-            <Field label="Cash counted"><input type="number" min="0" className="input no-spin text-lg font-bold" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" /></Field>
+            <Field label="Cash counted"><input type="number" min="0" className="input no-spin text-lg font-bold" value={amount} onChange={(e) => { setAmount(e.target.value); setNotes({}); }} placeholder="0" /></Field>
             <div className={cls('rounded-xl p-3', variance === null ? 'bg-slate-50 dark:bg-slate-800/60' : variance === 0 ? 'bg-emerald-50 dark:bg-emerald-900/20' : variance < 0 ? 'bg-rose-50 dark:bg-rose-900/20' : 'bg-amber-50 dark:bg-amber-900/20')}>
               <p className="text-xs text-slate-500">Difference</p>
               <p className={cls('text-xl font-bold', variance === null ? 'text-slate-400' : variance === 0 ? 'text-emerald-600' : variance < 0 ? 'text-rose-600' : 'text-amber-600')}>
@@ -225,7 +265,7 @@ function CloseShift({ session, onClose, onDone }) {
             </div>
           </div>
           {variance !== null && variance !== 0 && <p className="flex items-center gap-1.5 text-xs text-amber-600"><AlertTriangle className="h-3.5 w-3.5" /> Please recount once. If it is still different, write the reason below.</p>}
-          <Field label="Note / reason"><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. gave 50 Tk change from own pocket" /></Field>
+          <Field label={variance ? "Reason (required)" : "Note"}><input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. gave 50 Tk change from own pocket" /></Field>
         </div>
       )}
     </Modal>

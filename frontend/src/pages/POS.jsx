@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
 import { ProductPicker, PartyPicker } from '../components/Pickers';
+import { OpenShift, CloseShift } from './DayClosing';
 import PartyForm from '../components/PartyForm';
 import { Modal } from '../components/ui';
 import Select from '../components/ui/Select';
@@ -150,6 +151,7 @@ export default function POS() {
   const offersApi = useApi('/offers/active');
   const staffApi = useApi('/staff/options');
   const shift = useApi('/cash-sessions/current');
+  const [shiftDialog, setShiftDialog] = useState(null);
   const accList = (accounts.data?.data || []).filter((a) => a.is_active);
   const cashAcc = accList.find((a) => a.type === 'cash');
 
@@ -335,7 +337,7 @@ export default function POS() {
   const validate = () => {
     if (!cart.items.length) { toast.error('Cart is empty'); return false; }
     if (cart.items.some((i) => i.unit_price === '' || i.unit_price === null)) { toast.error('Enter a price for every item'); return false; }
-    if (settings.shift_required === '1' && shift.data && !shift.data.session) { toast.error('Open your shift first (Day Closing)'); return false; }
+    if (settings.shift_required === '1' && shift.data && !shift.data.session) { setShiftDialog('open'); return false; }
     return true;
   };
   const openPay = (mode = 'pay') => { if (validate()) setPayMode(mode); };
@@ -463,7 +465,7 @@ export default function POS() {
       <button type="button" className={POS_BTN} onClick={() => setDrawer('sales')} title="Recent transactions"><History className="h-[15px] w-[15px]" /><span className="hidden md:inline">Recent</span></button>
       {canDo('sales.return') && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex', cart.exchange && '!border-amber-400 !text-amber-700')} onClick={() => setExOpen(true)} title="Exchange"><ArrowLeftRight className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Exchange</span></button>}
       {canDo('expenses') && <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex')} onClick={() => setExpOpen(true)} title="Add expense"><Wallet className="h-[15px] w-[15px]" /><span className="hidden xl:inline">Expense</span></button>}
-      <Link to="/day-closing" className={cls(POS_BTN, 'hidden sm:inline-flex')} title={shiftOn ? 'Close shift' : 'Open shift'}><Coins className="h-[15px] w-[15px]" /><span className="hidden xl:inline">{shiftOn ? 'Close shift' : 'Open shift'}</span></Link>
+      <button type="button" className={POS_BTN} title={shiftOn ? 'Close shift' : 'Open shift'} disabled={shift.loading && !shift.data} onClick={() => setShiftDialog(shiftOn ? 'close' : 'open')}><Coins className="h-[15px] w-[15px]" /><span className="hidden xl:inline">{shiftOn ? 'Close shift' : 'Open shift'}</span></button>
       <button type="button" className={cls(POS_BTN, 'hidden lg:inline-flex')} title="Customer display — open it on the screen facing the customer" aria-label="Customer display" onClick={openDisplay}><MonitorSmartphone className="h-[15px] w-[15px]" /></button>
       <button type="button" className={cls(POS_BTN, 'hidden sm:inline-flex')} title={full ? 'Exit full screen' : 'Full screen'} aria-label="Full screen" onClick={toggleFull}>{full ? <Minimize className="h-[15px] w-[15px]" /> : <Maximize className="h-[15px] w-[15px]" />}</button>
     </>
@@ -660,6 +662,8 @@ export default function POS() {
       </Modal>
       <CancelInvoiceModal sale={invCancel} onClose={() => setInvCancel(null)} onDone={(d) => { setInvCancel(null); setInvView(d); }} />
 
+      {shiftDialog === 'open' && <OpenShift onClose={() => setShiftDialog(null)} onDone={shift.reload} />}
+      {shiftDialog === 'close' && shiftOn && <CloseShift session={shiftOn} onClose={() => setShiftDialog(null)} onDone={() => { setShiftDialog(null); shift.reload(); }} />}
       <QuickExpense open={expOpen} onClose={() => setExpOpen(false)} onSaved={() => { accounts.reload(); shift.reload(); }} />
       <QuotationModal open={quoteOpen} onClose={() => setQuoteOpen(false)} total={t.grand} customer={cart.customer} onSave={saveQuote} />
 
@@ -721,9 +725,23 @@ function CustomerBox({ customer, onChange, onAdd, loyalty, onPoints }) {
   const named = customer && !customer.is_walk_in ? customer : null;
   return (
     <div className="relative">
-      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named && (loyalty ? '[&_button.input]:pr-[9.5rem]' : '[&_button.input]:pr-20'))}>
+      <div className={cls('[&_.input]:h-11 [&_.input]:rounded-xl [&_.input]:text-[13.5px]', named && (loyalty ? '[&_button.input]:pr-28' : '[&_button.input]:pr-11'))}>
         <PartyPicker type="customer" value={named} onChange={onChange} placeholder="Cash sale or search customer"
-          allowClear={false} cashOption onAddCustomer={onAdd} renderCustomer={(party) => (
+          allowClear={false} cashOption onAddCustomer={onAdd}
+          customerActions={named && <>
+            {loyalty && (
+              <button type="button" aria-label={`View loyalty points for ${named.name}`} title="View customer points"
+                onClick={() => onPoints(named)}
+                className="absolute right-11 top-1/2 inline-flex h-7 max-w-[4.4rem] -translate-y-1/2 items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-1.5 text-[11px] font-bold text-violet-700 transition hover:border-violet-400 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200 dark:hover:bg-violet-900">
+                <Gift aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="truncate tabular-nums">{num(named.loyalty_points || 0)} pts</span>
+              </button>
+            )}
+            <button type="button" aria-label="Remove customer" title="Back to Cash" onClick={() => onChange(null)}
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </>}
+          renderCustomer={(party) => (
             <>
               <span className="min-w-0 flex-1">
                 <b className="block truncate leading-tight">{party.name}</b>
@@ -733,19 +751,6 @@ function CustomerBox({ customer, onChange, onAdd, loyalty, onPoints }) {
             </>
           )} />
       </div>
-      {named && loyalty && (
-        <button type="button" aria-label={`View loyalty points for ${named.name}`} title="View customer points"
-          onClick={() => onPoints(named)}
-          className="absolute right-20 top-1/2 inline-flex h-7 max-w-[4.4rem] -translate-y-1/2 items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-1.5 text-[11px] font-bold text-violet-700 transition hover:border-violet-400 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-200 dark:hover:bg-violet-900">
-          <Gift aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="truncate tabular-nums">{num(named.loyalty_points || 0)} pts</span>
-        </button>
-      )}
-      {named && (
-        <button type="button" aria-label="Remove customer" title="Back to Cash" onClick={() => onChange(null)}
-          className="absolute right-10 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30">
-          <X className="h-3.5 w-3.5" />
-        </button>
-      )}
     </div>
   );
 }

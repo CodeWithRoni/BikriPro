@@ -312,9 +312,9 @@ function OrderView({ id, onClose, onEdit, onChanged }) {
           </div>
         </div>
       )}
-      <Modal open={Boolean(ship)} onClose={() => setShip(null)} title="Hand over to the courier" size="sm"
-        footer={<><button type="button" className="btn-secondary" onClick={() => setShip(null)}>Back</button><button type="button" className="btn-primary" disabled={busy || o.items.some((i) => i.track_serial && (ship?.serials?.[i.id] || []).length !== Number(i.qty))} onClick={() => move('shipped', ship)}><Truck className="h-4 w-4" /> Ship now</button></>}>
-        {ship && (
+      {ship && o && (
+        <Modal open onClose={() => setShip(null)} title="Hand over to the courier" size="sm"
+          footer={<><button type="button" className="btn-secondary" onClick={() => setShip(null)}>Back</button><button type="button" className="btn-primary" disabled={busy || o.items.some((i) => i.track_serial && (ship.serials[i.id] || []).length !== Number(i.qty))} onClick={() => move('shipped', ship)}><Truck className="h-4 w-4" /> Ship now</button></>}>
           <div className="space-y-3">
             <p className="text-sm text-slate-500">Shipping makes the sale: stock leaves this branch and the COD amount is kept as the customer's due until the courier pays.</p>
             <Field label="Courier"><Select className="input" value={ship.courier} onChange={(e) => setShip({ ...ship, courier: e.target.value })}>{COURIERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
@@ -328,8 +328,8 @@ function OrderView({ id, onClose, onEdit, onChanged }) {
               </div>
             ))}
           </div>
-        )}
-      </Modal>
+        </Modal>
+      )}
       <Modal open={Boolean(ret)} onClose={() => setRet(null)} title="Order came back" size="sm"
         footer={<><button type="button" className="btn-secondary" onClick={() => setRet(null)}>Back</button><button type="button" className="btn-danger" disabled={busy} onClick={() => move('returned', ret)}><Undo2 className="h-4 w-4" /> Mark returned</button></>}>
         {ret && o && (

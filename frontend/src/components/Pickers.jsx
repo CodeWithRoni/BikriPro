@@ -10,7 +10,7 @@ import Select from './ui/Select';
 export const ACCOUNT_ICONS = { cash: Banknote, mfs: Smartphone, bank: Building2, card: CreditCard };
 
 /** Search-as-you-type picker for customers / suppliers. */
-export function PartyPicker({ type = 'customer', value, onChange, placeholder, allowClear = true, cashOption = false, renderCustomer, onAddCustomer }) {
+export function PartyPicker({ type = 'customer', value, onChange, placeholder, allowClear = true, cashOption = false, renderCustomer, customerActions, onAddCustomer }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [list, setList] = useState([]);
@@ -90,12 +90,13 @@ export function PartyPicker({ type = 'customer', value, onChange, placeholder, a
         {cashOption && onAddCustomer && (open || !value || value.is_walk_in) && (
           <button type="button" aria-label={canAddPhone ? `Add “${searchedPhone}”` : 'Add new customer'} title={canAddPhone ? `Add “${searchedPhone}”` : 'Add new customer'}
             className={cls('absolute right-1.5 top-1/2 flex h-8 -translate-y-1/2 items-center justify-center gap-1 rounded-lg text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ocean-500',
-              canAddPhone ? 'max-w-[8.5rem] bg-amber-300 px-2 text-slate-900 hover:bg-amber-400' : 'w-8 bg-ocean-50 text-ocean-600 hover:bg-ocean-100 dark:bg-ocean-900/40 dark:text-ocean-300')}
+              canAddPhone ? 'max-w-[8.5rem] bg-ocean-600 px-2 text-white hover:bg-ocean-700' : 'w-8 bg-ocean-50 text-ocean-600 hover:bg-ocean-100 dark:bg-ocean-900/40 dark:text-ocean-300')}
             onClick={() => { onAddCustomer(open ? q.trim() : ''); setOpen(false); setQ(''); }}>
             <UserPlus className="h-4 w-4 shrink-0" />
             {canAddPhone && <span className="truncate">Add “{searchedPhone}”</span>}
           </button>
         )}
+        {cashOption && value && !open && customerActions}
         {allowClear && value && !open && (
           <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 text-xs text-slate-400 hover:text-rose-500" onClick={() => onChange(null)}>clear</button>
         )}

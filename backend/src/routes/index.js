@@ -117,6 +117,7 @@ r.get('/sales/:id', sales.get);
 
 // ---------- Day closing (cash drawer shifts) ----------
 r.get('/cash-sessions/current', ops.currentSession);
+r.get('/cash-sessions/last-close/:accountId', ops.lastDrawerClose);
 r.post('/cash-sessions/open', ops.openSession);
 r.post('/cash-sessions/:id/close', ops.closeSession);
 r.get('/cash-sessions', ops.listSessions);
