@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import { useSelector } from 'react-redux';
 import {
   Settings2, FolderTree, FolderOpen, BadgeCheck, Ruler, Layers, Palette, Shirt, ArrowLeft, Plus, Pencil, Trash2,
-  Check, X, Search, Package, Lightbulb, Store, Sparkles, CalendarClock,
+  Check, X, Search, Package, Lightbulb, Store,
 } from 'lucide-react';
 import { can } from '../components/layout/nav';
 import toast from 'react-hot-toast';
@@ -15,8 +15,6 @@ import Select from '../components/ui/Select';
 import { confirmDialog } from '../components/ui/Dialogs';
 import ColorPicker from '../components/ui/ColorPicker';
 import useProductSettings from '../hooks/useProductSettings';
-import { SHOP_TYPES, shopType } from '../utils/shopPresets';
-import { settingsLoaded } from '../store';
 
 const TONES = {
   ocean: 'bg-ocean-50 text-ocean-600 dark:bg-ocean-900/30 dark:text-ocean-300',
@@ -62,8 +60,7 @@ export default function ProductSetup() {
       <PageHeader icon={Settings2} title="Product Setup" subtitle="Categories, brands, units, sizes, colours and variations used when adding products"
         actions={<Link to="/products" className="btn-secondary"><ArrowLeft className="h-4 w-4" /> Back to Products</Link>} />
 
-      <ProductProfile c={c} />
-      <ProductExtras />
+      <ProfileSummary />
 
       {c.loading && !c.categories.length ? <div className="flex justify-center py-16"><Spinner /></div> : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -258,160 +255,25 @@ function HowItWorks({ counts, ps }) {
   );
 }
 
-/**
- * How this shop's products vary: kind of shop, names of the two variation columns, expiry tracking —
- * plus an optional one-tap starter list for the kind of shop (a new shop starts empty).
- */
-function ProductProfile({ c }) {
-  const dispatch = useDispatch();
-  const settings = useSelector((st) => st.settings.data) || {};
-  const admin = can(useSelector((st) => st.auth.user), 'settings'); // the shop's product profile is saved in Shop Setup
+/** One line about the shop profile (Shop Setup → Shop profile decides what the product form asks for). */
+function ProfileSummary() {
   const ps = useProductSettings();
-  const [f, setF] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(false);
-  useEffect(() => {
-    setF({ business_type: ps.businessType, variant_label_1: ps.l1, variant_label_2: ps.l2, track_expiry: ps.trackExpiry ? '1' : '0', expiry_alert_days: String(ps.expiryDays) });
-  }, [ps.businessType, ps.l1, ps.l2, ps.trackExpiry, ps.expiryDays]);
-  if (!f) return null;
-  const type = shopType(f.business_type);
-  const changed = f.business_type !== ps.businessType || f.variant_label_1 !== ps.l1 || f.variant_label_2 !== ps.l2 || (f.track_expiry === '1') !== ps.trackExpiry || Number(f.expiry_alert_days) !== ps.expiryDays;
-
-  const pickType = (id) => {
-    const t = shopType(id);
-    setF((x) => ({ ...x, business_type: id, ...(t ? { variant_label_1: t.labels[0], variant_label_2: t.labels[1], track_expiry: t.expiry ? '1' : x.track_expiry } : {}) }));
-  };
-  const save = async () => {
-    const body = { ...f, variant_label_1: f.variant_label_1.trim() || 'Size', variant_label_2: f.variant_label_2.trim() || 'Colour', expiry_alert_days: String(Math.max(1, Number(f.expiry_alert_days) || 30)) };
-    setBusy(true);
-    try { await api.put('/settings', body); dispatch(settingsLoaded({ ...settings, ...body })); toast.success('Saved'); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
-  };
-
-  // What the starter list would add (only what is not there yet)
-  const have = (list, name) => list.some((x) => x.name.toLowerCase() === String(name).toLowerCase());
-  const plan = type ? {
-    units: type.units.filter(([n]) => !have(c.units, n)),
-    sizes: type.sizes.filter((n) => !have(c.sizes, n)),
-    colors: type.colors.filter(([n]) => !have(c.colors, n)),
-    sets: type.sets.filter(([n]) => !have(c.variations, n)),
-    categories: type.categories.filter((n) => !have(c.main, n)),
-  } : null;
-  const planCount = plan ? Object.values(plan).reduce((a, l) => a + l.length, 0) : 0;
-  const addStarter = async () => {
-    const lines = [
-      plan.categories.length && `${plan.categories.length} categories: ${plan.categories.slice(0, 5).join(', ')}${plan.categories.length > 5 ? '…' : ''}`,
-      plan.units.length && `${plan.units.length} units: ${plan.units.map((u) => u[0]).join(', ')}`,
-      plan.sizes.length && `${plan.sizes.length} ${ps.l1s.toLowerCase()}: ${plan.sizes.slice(0, 6).join(', ')}${plan.sizes.length > 6 ? '…' : ''}`,
-      plan.colors.length && `${plan.colors.length} ${ps.l2s.toLowerCase()}: ${plan.colors.slice(0, 6).map((x) => x[0]).join(', ')}${plan.colors.length > 6 ? '…' : ''}`,
-      plan.sets.length && `${plan.sets.length} variation sets`,
-    ].filter(Boolean);
-    if (!(await confirmDialog({ title: `Add the ${type.label.toLowerCase()} starter lists?`, message: `${lines.join('\n')}\n\nYou can edit or delete any of them afterwards.`, confirmText: 'Add them' }))) return;
-    setAdding(true);
-    try {
-      let i = 0;
-      for (const [name, value] of plan.units) await api.post('/product-attributes/unit', { name, value, sort_order: ++i });
-      i = 0; for (const name of plan.sizes) await api.post('/product-attributes/size', { name, sort_order: c.sizes.length + ++i });
-      i = 0; for (const [name, value] of plan.colors) await api.post('/product-attributes/color', { name, value, sort_order: c.colors.length + ++i });
-      i = 0; for (const [name, value] of plan.sets) await api.post('/product-attributes/variation', { name, value, sort_order: c.variations.length + ++i });
-      for (const name of plan.categories) await api.post('/categories', { name });
-      c.reload();
-      toast.success(`${planCount} items added`);
-    } catch (e) { toast.error(e.message); c.reload(); } finally { setAdding(false); }
-  };
-
-  return (
-    <div className="card mb-4 p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 font-bold"><span className={cls('rounded-xl p-2', TONES.ocean)}><Store className="h-4 w-4" /></span> How your products vary</p>
-        {!admin && <p className="text-xs text-slate-500">Only the owner (admin) can change these.</p>}
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] xl:items-end">
-        <label className="block">
-          <span className="label">Kind of shop</span>
-          <Select className="input" value={f.business_type} disabled={!admin} placeholder="Choose your kind of shop" onChange={(e) => pickType(e.target.value)}>
-            <option value="">Not set</option>
-            {SHOP_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </Select>
-        </label>
-        <label className="block">
-          <span className="label">First variation name</span>
-          <input className="input" disabled={!admin} value={f.variant_label_1} maxLength={20} placeholder="Size" onChange={(e) => setF({ ...f, variant_label_1: e.target.value })} />
-        </label>
-        <label className="block">
-          <span className="label">Second variation name</span>
-          <input className="input" disabled={!admin} value={f.variant_label_2} maxLength={20} placeholder="Colour" onChange={(e) => setF({ ...f, variant_label_2: e.target.value })} />
-        </label>
-        <div>
-          <span className="label">Expiry dates</span>
-          <div className="flex h-[42px] items-center gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-ocean-600" disabled={!admin} checked={f.track_expiry === '1'} onChange={(e) => setF({ ...f, track_expiry: e.target.checked ? '1' : '0' })} />
-              <CalendarClock className="h-4 w-4 text-slate-400" /> Track expiry &amp; batch
-            </label>
-            {f.track_expiry === '1' && (
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-500">warn
-                <input className="input-sm w-14 text-center" disabled={!admin} inputMode="numeric" value={f.expiry_alert_days} onChange={(e) => setF({ ...f, expiry_alert_days: e.target.value.replace(/\D/g, '') })} /> days before
-              </label>
-            )}
-          </div>
-        </div>
-        {admin && <button type="button" className="btn-primary" disabled={busy || !changed} onClick={save}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <Check className="h-4 w-4" />} Save</button>}
-      </div>
-      <p className="mt-2 text-xs text-slate-500">
-        The two variation names are the columns of every product with variations — e.g. Size × Colour for clothes, Size × Shade for cosmetics, Model × Colour for phone accessories. The second one can carry a colour swatch.
-        Products without variations (a single item with one price) need neither.
-      </p>
-      {admin && type && planCount > 0 && !changed && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-ocean-50 px-3 py-2.5 text-sm dark:bg-ocean-950/40">
-          <Sparkles className="h-4 w-4 text-ocean-600" />
-          <span className="min-w-0 flex-1 text-ocean-900 dark:text-ocean-200">Quick start: add common categories, units, {ps.l1s.toLowerCase()} and {ps.l2s.toLowerCase()} for a {type.label.toLowerCase()} shop ({planCount} items). Optional — nothing is added unless you press the button.</span>
-          <button type="button" className="btn-secondary btn-sm" disabled={adding} onClick={addStarter}>{adding ? <Spinner className="h-4 w-4" /> : <Plus className="h-4 w-4" />} Add starter lists</button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Extra fields on every product (Fabric, Origin, Model no…) and weighing-scale labels. */
-function ProductExtras() {
-  const dispatch = useDispatch();
-  const settings = useSelector((st) => st.settings.data) || {};
   const admin = can(useSelector((st) => st.auth.user), 'settings');
-  const init = () => ({ product_fields: settings.product_fields || '', scale_barcode: settings.scale_barcode || '0', scale_prefix: settings.scale_prefix || '2', scale_mode: settings.scale_mode || 'weight', scale_price_decimals: settings.scale_price_decimals || '0' });
-  const [f, setF] = useState(init);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { setF(init()); }, [settings.product_fields, settings.scale_barcode, settings.scale_prefix, settings.scale_mode, settings.scale_price_decimals]); // eslint-disable-line react-hooks/exhaustive-deps
-  const changed = Object.entries(init()).some(([k, v]) => String(f[k]) !== String(v));
-  const fields = f.product_fields.split(',').map((x) => x.trim()).filter(Boolean);
-  const save = async () => {
-    const body = { ...f, product_fields: [...new Set(fields)].join(', '), scale_prefix: (f.scale_prefix.replace(/\D/g, '') || '2').slice(0, 2) };
-    setBusy(true);
-    try { await api.put('/settings', body); dispatch(settingsLoaded({ ...settings, ...body })); toast.success('Saved'); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
-  };
-  const ex = `${f.scale_prefix || '2'}00123${f.scale_mode === 'price' ? '01500' : '01250'}7`;
+  const t = ps.type;
+  const bits = [
+    ps.feat.variants ? `${ps.l1} × ${ps.l2}` : 'No sizes / variations',
+    ps.feat.serial ? 'Serial / IMEI' : null, ps.feat.expiry ? 'Expiry & batch' : null, ps.feat.packs ? 'Packs' : null,
+    ps.feat.weight ? 'Sold by weight' : null, ps.medicine ? 'Medicine details' : null,
+    ps.customFields.length ? ps.customFields.join(', ') : null,
+  ].filter(Boolean);
   return (
-    <div className="card mb-4 grid gap-5 p-4 lg:grid-cols-2">
-      <div>
-        <p className="mb-1 font-bold">Extra product details</p>
-        <p className="mb-2 text-xs text-slate-500">Fields every product form shows under "More details" — searchable in Products. Comma separated.</p>
-        <input className="input" disabled={!admin} value={f.product_fields} placeholder="e.g. Fabric, Origin, Model no, Material" onChange={(e) => setF({ ...f, product_fields: e.target.value })} />
-        {fields.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{fields.map((x) => <span key={x} className="chip py-0.5">{x}</span>)}</div>}
+    <div className="card mb-4 flex flex-wrap items-center gap-3 p-4">
+      <span className={cls('rounded-xl p-2', TONES.ocean)}><Store className="h-4 w-4" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="font-bold">{t ? `${t.label} shop` : 'Kind of shop not chosen yet'}</p>
+        <p className="truncate text-xs text-slate-500">{t ? `Product form: ${bits.join(' · ')}` : 'Choose it once and the product form shows only what your shop needs.'}</p>
       </div>
-      <div>
-        <label className="mb-1 flex cursor-pointer items-center gap-2 font-bold"><input type="checkbox" className="accent-ocean-600" disabled={!admin} checked={f.scale_barcode === '1'} onChange={(e) => setF({ ...f, scale_barcode: e.target.checked ? '1' : '0' })} /> Weighing-scale labels</label>
-        <p className="mb-2 text-xs text-slate-500">For shops that weigh rice, sweets, fish or meat on a label-printing scale: the POS reads the product and its weight (or price) from the label.</p>
-        {f.scale_barcode === '1' && (
-          <div className="grid grid-cols-3 gap-2">
-            <label><span className="label">Starts with</span><input className="input-sm" disabled={!admin} inputMode="numeric" maxLength={2} value={f.scale_prefix} onChange={(e) => setF({ ...f, scale_prefix: e.target.value })} /></label>
-            <label><span className="label">Label holds</span>
-              <Select className="input-sm" disabled={!admin} value={f.scale_mode} onChange={(e) => setF({ ...f, scale_mode: e.target.value })}><option value="weight">Weight (grams)</option><option value="price">Price</option></Select>
-            </label>
-            {f.scale_mode === 'price' ? <label><span className="label">Price decimals</span><Select className="input-sm" disabled={!admin} value={f.scale_price_decimals} onChange={(e) => setF({ ...f, scale_price_decimals: e.target.value })}><option value="0">৳ 150 → 00150</option><option value="2">৳ 1.50 → 00150</option></Select></label> : <span />}
-            <p className="col-span-3 text-[11px] text-slate-500">Label <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{ex}</code> = prefix {f.scale_prefix || '2'} · item code 00123 (the product's barcode) · {f.scale_mode === 'price' ? 'price 01500' : 'weight 01250 g = 1.25 kg'} · check digit.</p>
-          </div>
-        )}
-      </div>
-      {admin && changed && <div className="lg:col-span-2"><button type="button" className="btn-primary" disabled={busy} onClick={save}>{busy ? <Spinner className="h-4 w-4 text-white" /> : <Check className="h-4 w-4" />} Save</button></div>}
+      {admin && <Link to="/settings?tab=profile" className={t ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}>{t ? 'Change shop profile' : 'Choose kind of shop'}</Link>}
     </div>
   );
 }

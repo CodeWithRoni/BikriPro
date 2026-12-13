@@ -152,7 +152,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
       <div className="flex shrink-0 gap-2 px-3 py-2.5">
         <FilterBox className="flex-1" icon={LayoutGrid} label="Category" placeholder="All" value={cat} onChange={(next) => { setCat(next); setPill(''); }} options={catOptions} allCount={totals.data?.summary?.products} />
         <FilterBox className="flex-1" icon={Tag} label="Brand" placeholder="All brands" value={brand} onChange={setBrand} options={brandList.map((b) => ({ value: b.id, label: b.name, count: b.product_count }))} allCount={totals.data?.summary?.products} />
-        <FilterBox className="flex-[.7]" label={ps.l1} placeholder="Any" value={size} onChange={setSize} options={(facets.data?.sizes || []).map((s) => ({ value: s.name, label: s.name, count: s.product_count }))} allCount={totals.data?.summary?.products} alignRight />
+        {(ps.feat.variants || facets.data?.sizes?.length > 0) && <FilterBox className="flex-[.7]" label={ps.l1} placeholder="Any" value={size} onChange={setSize} options={(facets.data?.sizes || []).map((s) => ({ value: s.name, label: s.name, count: s.product_count }))} allCount={totals.data?.summary?.products} alignRight />}
       </div>
 
       {pillCats.length > 0 && (
@@ -201,7 +201,7 @@ export default function Catalog({ onAdd, cartQty, offers, priceMode, reloadKey }
                       </div>
                       <div className="flex flex-1 flex-col px-[9px] pb-[9px] pt-2">
                         <p className="line-clamp-2 min-h-[31px] text-[12px] font-semibold leading-[1.3] text-slate-900 dark:text-slate-100">{p.name}</p>
-                        <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{[p.size, p.color].filter(Boolean).join(' · ') || p.sku}</p>
+                        <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">{[p.custom?.['Generic name'], p.custom?.Strength, p.size, p.color].filter(Boolean).join(' · ') || p.sku}{p.custom?.Prescription === 'Yes' && <span className="ml-1 rounded bg-rose-100 px-1 text-[10px] font-bold text-rose-700">Rx</span>}</p>
                         <div className="mt-1.5 flex items-center justify-between gap-1">
                           <span className="text-[13px] font-extrabold tabular-nums text-ocean-700 dark:text-ocean-300">{price === null || price === undefined ? <span className="text-[11px] text-amber-600">Set price</span> : tk(price)}</span>
                           <span className={cls('text-[10.5px] font-bold tabular-nums', svc ? 'text-violet-600' : stock <= 0 ? 'text-rose-600' : low ? 'text-amber-600' : 'text-emerald-600')}>{svc ? 'Service' : stock <= 0 ? 'Out of stock' : `${num(stock)} left`}</span>

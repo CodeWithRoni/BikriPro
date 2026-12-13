@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Plus, Minus, Star, Settings2, ScanBarcode, Camera, Package, Wrench, Gift, AlertTriangle, CheckCircle2, Printer, Copy,
   Info, Layers, Tag, Boxes, Hash, Truck, Building2, CalendarClock, Keyboard, X, Pencil, ChevronDown, ChevronRight, Eye,
-  Lightbulb, FileText, ShieldCheck, Check,
+  Lightbulb, FileText, ShieldCheck, Check, Pill,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api, { fileUrl } from '../api/client';
@@ -21,6 +21,7 @@ import { ProductPicker, PartyPicker } from './Pickers';
 import SheetGrid from './product/SheetGrid';
 import Gallery, { galleryItem } from './product/Gallery';
 import useProductSettings from '../hooks/useProductSettings';
+import { MEDICINE_FIELDS, DOSAGE_FORMS } from '../utils/shopPresets';
 
 let vk = 0;
 const newVariant = (x = {}) => ({ _k: ++vk, size: '', color: '', sku: '', barcode: '', purchase_price: '', retail_price: '', wholesale_price: '', opening_stock: '', low_stock_alert: 3, reorder_qty: '', expiry_date: '', batch_no: '', serials: '', ...x });
@@ -319,6 +320,10 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
     if (kind === 'bundle' && !bundle.length) return toast.error('Add the products this combo contains');
     if (priceMissing) { focusPrice(); return toast.error(multi ? 'Every size / colour needs a selling price' : 'Type the selling price'); }
     if (multi && kind === 'standard' && variants.every((v) => !v.size && !v.color)) return toast.error(`Tap at least one ${ps.l1.toLowerCase()} or ${ps.l2.toLowerCase()}, or turn ${ps.l1s} & ${ps.l2s} off`);
+    if (ps.medicine && kind === 'standard' && isNew && ps.trackExpiry && rows.some((v) => Number(v.opening_stock) > 0 && !v.expiry_date)) {
+      setTimeout(() => document.querySelector('[aria-label="Expiry date"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 30);
+      return toast.error('Medicine in stock needs its expiry date');
+    }
     if (f.pack_on && !(Number(f.pack_qty) > 1)) { setMode('full'); setOpenRow((o) => ({ ...o, pack: true })); return toast.error(`How many ${f.unit} are in one ${f.pack_name || 'pack'}?`); }
     setBusy(true);
     try {
@@ -381,7 +386,10 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
   const bundleRetail = bundle.reduce((t, b) => t + Number(b.retail_price || 0) * Number(b.qty || 0), 0);
   const costOf = (v) => (kind === 'bundle' ? bundleCost : v.purchase_price);
   const usedColors = [...new Set(variants.map((v) => v.color).filter(Boolean))];
-  const customKeys = [...new Set([...ps.customFields, ...Object.keys(f.custom || {})])];
+  const medicine = kind === 'standard' && (ps.medicine || MEDICINE_FIELDS.some((k) => f.custom?.[k]));
+  const customKeys = [...new Set([...ps.customFields, ...Object.keys(f.custom || {})])].filter((k) => !(medicine && MEDICINE_FIELDS.includes(k)));
+  const setCustom = (k, v) => setF((x) => ({ ...x, custom: { ...x.custom, [k]: v } }));
+  const needExpiry = ps.medicine && kind === 'standard' && isNew && ps.trackExpiry && rows.some((v) => Number(v.opening_stock) > 0 && !v.expiry_date);
   const vName = (v) => variantLabel(v) || (kind === 'bundle' ? 'Combo' : f.name || 'This product');
   const preview = variants[0] || {};
   const prices = rows.map((v) => Number(v.retail_price)).filter((x) => x > 0);
@@ -406,6 +414,7 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
     { k: 'cat', t: 'Category', ok: !!f.main_id },
     { k: 'photo', t: 'Photo', ok: photos.length > 0 },
     ...(kind === 'standard' && isNew ? [{ k: 'stock', t: 'Stock', ok: stockPreview > 0 }] : []),
+    ...(needExpiry || (ps.medicine && kind === 'standard' && isNew && ps.trackExpiry && stockPreview > 0) ? [{ k: 'expiry', t: 'Expiry date', ok: !needExpiry, need: true }] : []),
   ];
   const ready = checks.every((x) => !x.need || x.ok);
 
@@ -450,7 +459,7 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
     { key: 'purchase_price', label: 'Buying price', width: '1.05fr', kind: 'custom', render: (v, i) => sharedCell('purchase_price', 'Buying price', i, v) },
     ...(showWholesale && full ? [{ key: 'wholesale_price', label: 'Wholesale', width: '1fr', kind: 'custom', render: (v, i) => sharedCell('wholesale_price', 'Wholesale', i, v) }] : []),
     ...(showStock ? [{ key: 'opening_stock', label: 'Stock', width: '.75fr', kind: 'num', placeholder: '0' }] : []),
-    ...(full && ps.trackExpiry ? [
+    ...(ps.trackExpiry ? [
       { key: 'expiry_date', label: 'Expiry', width: '1.2fr', kind: 'custom', render: (v, i) => <DateInput className="input-sm w-full" placeholder="No expiry" value={v.expiry_date || ''} onChange={(e) => setV(i, 'expiry_date', e.target.value)} aria-label="Expiry date" /> },
     ] : []),
     { key: 'barcode', label: 'Barcode', width: '1.35fr', kind: 'custom', render: (v, i) => (
@@ -612,6 +621,43 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
                           <p className="mt-1.5 text-[11.5px] text-slate-500">Sold by {f.unit}: the POS takes decimals (1.25 {f.unit}){ps.scale ? ' and reads weighing-scale labels' : ''}.</p>
                         )}
                       </div>
+
+                      {medicine && (
+                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                          <p className="mb-3 flex items-center gap-2 text-[13.5px] font-bold text-emerald-800 dark:text-emerald-200"><Pill className="h-4 w-4" /> Medicine details</p>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <label className="block"><span className={field}>Generic name</span><input className="input" placeholder="e.g. Paracetamol" value={f.custom?.['Generic name'] || ''} onChange={(e) => setCustom('Generic name', e.target.value)} /></label>
+                            <label className="block"><span className={field}>Strength</span><input className="input" placeholder="e.g. 500 mg" value={f.custom?.Strength || ''} onChange={(e) => setCustom('Strength', e.target.value)} /></label>
+                          </div>
+                          <span className={cls(field, 'mt-3')}>Dosage form</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {DOSAGE_FORMS.map((d) => {
+                              const on = f.custom?.['Dosage form'] === d;
+                              return <button type="button" key={d} aria-pressed={on} onClick={() => setCustom('Dosage form', on ? '' : d)} className={cls('rounded-full border px-3 py-1 text-[12.5px] font-medium transition', on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300')}>{d}</button>;
+                            })}
+                          </div>
+                          <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end">
+                            <label className="block"><span className={field}>Company</span><input className="input" placeholder="e.g. Square, Beximco" value={f.custom?.Company || ''} onChange={(e) => setCustom('Company', e.target.value)} /></label>
+                            <label className="block"><span className={field}>Rack no</span><input className="input" placeholder="e.g. A-3" value={f.custom?.['Rack no'] || ''} onChange={(e) => setCustom('Rack no', e.target.value)} /></label>
+                            <div className="flex h-[42px] items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-900">
+                              <span className="text-[13px] font-semibold">Prescription needed</span>
+                              <Switch on={f.custom?.Prescription === 'Yes'} onClick={() => setCustom('Prescription', f.custom?.Prescription === 'Yes' ? '' : 'Yes')} label="Prescription needed" tone="bg-rose-500" />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      {full && customKeys.length > 0 && (
+                        <div>
+                          <span className={field}>Product details <span className="font-normal text-slate-400">(optional)</span></span>
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {customKeys.map((k) => (
+                              <label key={k} className="block"><span className="mb-1 block text-[11.5px] font-semibold text-slate-500">{k}</span>
+                                <input className="input" value={f.custom?.[k] || ''} onChange={(e) => setCustom(k, e.target.value)} />
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </section>
@@ -712,14 +758,14 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
                     <div className="mt-4 max-w-xs"><label htmlFor="pf-whole" className={field}>Wholesale price</label><input id="pf-whole" type="number" min="0" className="input no-spin" value={baseVal('wholesale_price')} onChange={(e) => setBase('wholesale_price', e.target.value)} /></div>
                   )}
 
-                  {kind === 'standard' && full && (
-                    <div className={cls('mt-4 grid gap-4', !multi && ps.trackExpiry ? 'sm:grid-cols-3' : 'sm:grid-cols-3')}>
-                      <div>
+                  {kind === 'standard' && (full || (ps.trackExpiry && !multi)) && (
+                    <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                      {full && <div>
                         <label htmlFor="pf-reorder" className={field}>Re-order quantity <span className="font-normal text-slate-400">(optional)</span></label>
                         <input id="pf-reorder" type="number" min="0" className="input no-spin" placeholder="auto" value={baseVal('reorder_qty')} onChange={(e) => setBase('reorder_qty', e.target.value)} />
-                      </div>
+                      </div>}
                       {!multi && ps.trackExpiry && <>
-                        <div><span className={field}>Expiry date</span><DateInput className="w-full" placeholder="No expiry" value={variants[0].expiry_date || ''} onChange={(e) => setV(0, 'expiry_date', e.target.value)} aria-label="Expiry date" /></div>
+                        <div><span className={field}>Expiry date{ps.medicine && Number(variants[0].opening_stock) > 0 && <span className="text-rose-500"> *</span>}</span><DateInput className="w-full" placeholder="No expiry" value={variants[0].expiry_date || ''} onChange={(e) => setV(0, 'expiry_date', e.target.value)} aria-label="Expiry date" /></div>
                         <div><label htmlFor="pf-batch" className={field}>Batch no</label><input id="pf-batch" className="input" placeholder="—" value={variants[0].batch_no || ''} onChange={(e) => setV(0, 'batch_no', e.target.value)} /></div>
                       </>}
                       {!multi && full && <div><label htmlFor="pf-sku" className={field}>SKU <span className="font-normal text-slate-400">(your own code)</span></label><input id="pf-sku" className="input" placeholder="auto" value={variants[0].sku || ''} onChange={(e) => setV(0, 'sku', e.target.value)} /></div>}
@@ -735,7 +781,7 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
                 </section>
 
                 {/* 3 · Sizes & colours / combo contents */}
-                {kind === 'standard' && (
+                {kind === 'standard' && (ps.feat.variants || multi) && (
                   <section className={card}>
                     <div className="flex items-center gap-3">
                       <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-900/30"><Layers className="h-4 w-4" /></span>
@@ -818,20 +864,10 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
                           <p className="mt-1 text-[11.5px] text-slate-400">Low stock → a draft purchase order for this supplier (Purchase → Re-order suggestions).</p>
                         </OptionRow>
                       )}
-                      <OptionRow open={openRow} onToggle={(k) => setOpenRow((o) => ({ ...o, [k]: !o[k] }))} k="details" icon={FileText} title="Description & extra details" sub={f.description ? f.description.slice(0, 80) : customKeys.length ? customKeys.slice(0, 4).join(', ') : 'Fabric, origin, model no…'}>
+                      <OptionRow open={openRow} onToggle={(k) => setOpenRow((o) => ({ ...o, [k]: !o[k] }))} k="details" icon={FileText} title="Description" sub={f.description ? f.description.slice(0, 80) : 'A few words about the product (optional)'}>
                         <textarea rows={2} className="input" placeholder="Description" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
-                        {customKeys.length > 0 && (
-                          <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                            {customKeys.map((k) => (
-                              <label key={k} className="block"><span className="mb-1 block text-[11.5px] font-semibold text-slate-500">{k}</span>
-                                <input className="input-sm" value={f.custom?.[k] || ''} onChange={(e) => setF({ ...f, custom: { ...f.custom, [k]: e.target.value } })} />
-                              </label>
-                            ))}
-                          </div>
-                        )}
-                        <p className="mt-2 text-[11.5px] text-slate-400">{customKeys.length ? 'These fields' : 'Extra fields like Fabric, Origin or Model no'} are set in <Link to="/product-setup" onClick={onClose} className="text-ocean-600 hover:underline">Product Setup</Link>.</p>
                       </OptionRow>
-                      {kind === 'standard' && (
+                      {kind === 'standard' && (ps.feat.packs || f.pack_on) && (
                         <OptionRow open={openRow} onToggle={(k) => setOpenRow((o) => ({ ...o, [k]: !o[k] }))} k="pack" icon={Boxes} title="Sold in packs too" sub={f.pack_on && Number(f.pack_qty) > 1 ? `1 ${f.pack_name} = ${f.pack_qty} ${f.unit}` : `1 Box = 12 ${f.unit}`}
                           toggle={{ on: f.pack_on, set: (on) => setF({ ...f, pack_on: on }) }} disabled={multi && variants.length > 1} disabledHint="Packs work for products without sizes / colours">
                           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -843,7 +879,7 @@ export default function ProductForm({ open, onClose, onSaved, editId = null, don
                           <p className="mt-1.5 text-[11.5px] text-slate-500">Scanning the pack barcode at the POS adds {Number(f.pack_qty) > 1 ? f.pack_qty : 'the'} {f.unit}{f.pack_price !== '' ? ` for ${tk(f.pack_price)}` : ''}. Stock is always counted in {f.unit}.</p>
                         </OptionRow>
                       )}
-                      {kind === 'standard' && (
+                      {kind === 'standard' && (ps.feat.serial || f.track_serial) && (
                         <OptionRow open={openRow} onToggle={(k) => setOpenRow((o) => ({ ...o, [k]: !o[k] }))} k="serial" icon={Hash} title="Serial / IMEI for every piece" sub={f.track_serial ? `On${Number(f.warranty_months) > 0 ? ` · ${f.warranty_months} months warranty` : ''}` : 'Phones, electronics, warranty items'}
                           toggle={{ on: f.track_serial, set: (on) => setF({ ...f, track_serial: on }) }}>
                           <label className="block"><span className="mb-1 block text-[11.5px] font-semibold text-slate-500">Warranty (months)</span><input type="number" min="0" max="240" className="input-sm no-spin w-32" value={f.warranty_months} onChange={(e) => setF({ ...f, warranty_months: e.target.value })} placeholder="0 = none" /></label>

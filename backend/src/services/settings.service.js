@@ -46,6 +46,11 @@ const DEFAULTS = {
   track_expiry: '0', // expiry date + batch per variant (cosmetics, food, medicine)
   expiry_alert_days: '30',
   business_type: '',
+  // Shop profile switches for the product form ('' = follow the kind of shop; '1' on; '0' off)
+  feat_variants: '',
+  feat_serial: '',
+  feat_packs: '',
+  feat_weight: '',
   product_fields: '',        // extra fields on every product, comma separated: "Fabric, Origin, Model no"
   // Weighing-scale labels: <prefix><item code 5 digits><weight in grams or price 5 digits><check digit>
   scale_barcode: '0',

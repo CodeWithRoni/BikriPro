@@ -16,10 +16,11 @@ import Select from '../components/ui/Select';
 import { chooseDrawerPort, kickDrawer, serialSupported } from '../utils/drawer';
 import { SmsGatewayTab, SmsSettingsTab } from '../components/settings/SmsTabs';
 import { DatabaseTab, DriveTab } from '../components/settings/DatabaseTabs';
+import ShopProfile from '../components/settings/ShopProfile';
 
 // The SMS account, PIN, backup and reset stay with the admin, even for staff allowed into Shop Setup
 const ADMIN_TABS = ['sms', 'security', 'database', 'drive'];
-const TABS = [['shop', 'Shop info'], ['loyalty', 'Loyalty'], ['sms', 'SMS gateway'], ['smsfeatures', 'SMS settings'], ['owner', 'Owner alerts'], ['users', 'Users & permissions'], ['security', 'Security PIN'], ['database', 'Database'], ['drive', 'Google Drive']];
+const TABS = [['shop', 'Shop info'], ['profile', 'Shop profile'], ['loyalty', 'Loyalty'], ['sms', 'SMS gateway'], ['smsfeatures', 'SMS settings'], ['owner', 'Owner alerts'], ['users', 'Users & permissions'], ['security', 'Security PIN'], ['database', 'Database'], ['drive', 'Google Drive']];
 
 export default function Settings() {
   const dispatch = useDispatch();
@@ -50,6 +51,7 @@ export default function Settings() {
       <Tabs tabs={TABS.filter(([k]) => isAdmin || (k === 'users' ? canUsers : !ADMIN_TABS.includes(k)))} value={tab} onChange={setTab} />
       {tab === 'shop' && <ShopInfo s={s} bind={bind} toggle={toggle} save={save} onLogo={reload} />}
       {tab === 'shop' && <div className="mt-4"><ReceiptTill bind={bind} save={save} s={s} /></div>}
+      {tab === 'profile' && <ShopProfile />}
       {tab === 'loyalty' && (
         <Section icon={Gift} title="Customer loyalty points" onSave={() => save(['loyalty_enabled', 'loyalty_spend_per_point', 'loyalty_point_value', 'loyalty_min_redeem_points'])}>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="accent-ocean-600" {...toggle('loyalty_enabled')} /> Loyalty program enabled</label>

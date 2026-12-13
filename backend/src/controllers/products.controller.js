@@ -130,7 +130,7 @@ const VARIANT_COLS = `v.id AS variant_id, v.sku, v.barcode, v.size, v.color, v.e
   bp_item_stock(v.id, @BRANCH) AS stock_qty, v.low_stock_alert, v.reorder_qty,
   (SELECT pi.path FROM product_images pi WHERE pi.product_id = p.id AND pi.color IS NOT NULL AND pi.color = v.color ORDER BY pi.sort_order, pi.id LIMIT 1) AS variant_image`;
 const PRODUCT_COLS = `p.id AS product_id, p.name, p.image_path, p.is_favorite, p.unit, c.name AS category, b.name AS brand, p.category_id, p.brand_id,
-  p.kind, p.track_serial, p.warranty_months, p.pack_name, p.pack_qty, p.pack_price, p.pack_barcode`;
+  p.kind, p.track_serial, p.warranty_months, p.pack_name, p.pack_qty, p.pack_price, p.pack_barcode, p.custom`;
 
 /**
  * GET /products — variant-level list (one row per sellable SKU).

@@ -245,6 +245,8 @@ export default function POS() {
       }
       qty = serials.length;
     }
+    // pharmacy: medicine that needs a prescription — remind the cashier once per bill line
+    if (p.custom?.Prescription === 'Yes' && !cart.items.some((x) => x.variant_id === p.variant_id)) toast(`${p.name}: check the prescription`, { icon: '℞', duration: 4000 });
     if (p.kind === 'service') { rawDispatch({ type: 'add', product: p, qty }); setSelected(p.variant_id); return; }
     const inCart = n(cart.items.find((x) => x.variant_id === p.variant_id)?.qty);
     if (!allowNegative && inCart + n(qty) > n(p.stock_qty)) {
