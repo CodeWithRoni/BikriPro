@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Plus, Search, Pencil, BookOpen, Trash2, Gift, Download, Printer, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { Plus, Search, Pencil, BookOpen, Trash2, Gift, Download, Printer, SlidersHorizontal, ShieldCheck, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/client';
 import useApi from '../hooks/useApi';
@@ -69,11 +70,11 @@ export default function PartiesPage({ type, icon, title, subtitle }) {
             <thead><tr><th>Name</th><th>Phone</th><th>Address / Area</th>{type === 'customer' && <th className="text-right">Points</th>}<th className="text-right">{type === 'customer' ? 'Receivable' : 'Payable'}</th><th /></tr></thead>
             <tbody>{data?.data.map((p) => (
               <tr key={p.id}>
-                <td className="font-semibold">{p.name}{p.company && <div className="text-xs font-normal text-slate-500">{p.company}</div>}{p.dob && <div className="text-xs font-normal text-slate-500">DOB {fmtDate(p.dob)}</div>}</td>
+                <td className="font-semibold"><button type="button" className="text-left hover:text-ocean-600 hover:underline" onClick={() => setLedgerOf(p)}>{p.name}</button>{p.company && <div className="text-xs font-normal text-slate-500">{p.company}</div>}{p.dob && <div className="text-xs font-normal text-slate-500">DOB {fmtDate(p.dob)}</div>}</td>
                 <td>{p.phone || '—'}</td>
                 <td className="max-w-xs truncate text-slate-500">{[p.address, p.area].filter(Boolean).join(', ') || '—'}</td>
                 {type === 'customer' && <td className="text-right"><span className="inline-flex items-center gap-1 text-violet-600"><Gift className="h-3.5 w-3.5" />{num(p.loyalty_points)}</span></td>}
-                <td className={cls('text-right font-bold', p.balance > 0 ? 'text-rose-600' : p.balance < 0 ? 'text-emerald-600' : 'text-slate-400')}>{tk(p.balance)}</td>
+                <td className={cls('text-right font-bold', p.balance > 0 ? 'text-rose-600' : p.balance < 0 ? 'text-emerald-600' : 'text-slate-400')}>{tk(p.balance)}{type === 'customer' && p.credit_limit !== null && p.credit_limit !== undefined && <div className={cls('text-[11px] font-semibold', Number(p.balance) > Number(p.credit_limit) ? 'text-rose-600' : 'text-slate-400')}>limit {tk(p.credit_limit)}</div>}</td>
                 <td className="whitespace-nowrap text-right">
                   <button type="button" className="btn-ghost btn-sm text-ocean-600" onClick={() => setLedgerOf(p)}><BookOpen className="h-4 w-4" /> Ledger</button>
                   <button type="button" className="btn-ghost btn-sm" onClick={() => setForm({ open: true, id: p.id })}><Pencil className="h-4 w-4" /></button>
@@ -119,6 +120,7 @@ function Ledger({ type, party, onClose }) {
         <button type="button" className="btn-secondary" onClick={() => printNode(null, '@page { size: A4; margin: 12mm; }')}><Printer className="h-4 w-4" /> Print</button>
         <button type="button" className="btn-primary" onClick={() => setAdj({ effect: 'deduction', reason: type === 'customer' ? 'round_off' : 'rebate', amount: '', note: '', adj_date: todayStr() })}><SlidersHorizontal className="h-4 w-4" /> Adjustment</button>
       </>}>
+      {type === 'customer' && party && <CreditLimit party={data?.party ? { ...party, ...data.party, balance: party.balance } : party} />}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <DateRange from={from} to={to} onChange={(a, b) => { setFrom(a); setTo(b); }} />
         {(from || to) && <button type="button" className="chip" onClick={() => { setFrom(''); setTo(''); }}>All time</button>}
@@ -174,5 +176,57 @@ function Ledger({ type, party, onClose }) {
         )}
       </Modal>
     </Modal>
+  );
+}
+
+/**
+ * Customer popup: credit limit. The owner (admin) sets it; past it nobody else can sell to this customer on credit.
+ * Others see it read-only.
+ */
+function CreditLimit({ party }) {
+  const isAdmin = useSelector((st) => st.auth.user?.role) === 'admin';
+  const has = party.credit_limit !== null && party.credit_limit !== undefined;
+  const [limit, setLimit] = useState(has ? String(Number(party.credit_limit)) : '');
+  const [saved, setSaved] = useState(has ? Number(party.credit_limit) : null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { const h = party.credit_limit !== null && party.credit_limit !== undefined; setLimit(h ? String(Number(party.credit_limit)) : ''); setSaved(h ? Number(party.credit_limit) : null); }, [party.id, party.credit_limit]);
+  const owes = Math.max(Number(party.balance) || 0, 0);
+  const left = saved === null ? null : Math.max(saved - owes, 0);
+  const pct = saved ? Math.min(100, Math.round((owes / saved) * 100)) : saved === 0 ? 100 : 0;
+  const changed = (limit.trim() === '' ? null : Number(limit)) !== saved;
+  const save = async (value) => {
+    setBusy(true);
+    try {
+      const { data } = await api.put(`/customers/${party.id}/credit-limit`, { credit_limit: value });
+      const v = data.credit_limit === null ? null : Number(data.credit_limit);
+      setSaved(v); setLimit(v === null ? '' : String(v));
+      toast.success(v === null ? 'Credit limit removed' : `Credit limit set to ${tk(v)}`);
+    } catch (e) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mb-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ocean-50 text-ocean-600 dark:bg-ocean-900/30"><ShieldCheck className="h-[18px] w-[18px]" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="font-bold">Credit limit {saved === null ? <span className="font-normal text-slate-500">· no limit</span> : <span className="text-ocean-700 dark:text-ocean-300">{tk(saved)}</span>}</p>
+          <p className="text-xs text-slate-500">{saved === null ? 'Staff can sell on credit without a limit.' : `Owes ${tk(owes)} · ${left > 0 ? `${tk(left)} more allowed on credit` : 'limit reached — staff must take full payment'}. Only the owner can go past it.`}</p>
+        </div>
+        {isAdmin && (
+          <div className="flex items-center gap-2">
+            <label className="flex h-10 items-center rounded-xl border border-slate-200 bg-white px-3 focus-within:border-ocean-500 focus-within:ring-4 focus-within:ring-ocean-100 dark:border-slate-700 dark:bg-slate-900">
+              <span className="mr-1.5 text-slate-400">৳</span>
+              <input type="number" min="0" step="any" inputMode="decimal" aria-label="Credit limit" className="no-spin w-28 bg-transparent font-semibold outline-none placeholder:font-normal" placeholder="No limit" value={limit} onChange={(e) => setLimit(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && changed) save(limit.trim() === '' ? null : limit); }} />
+            </label>
+            <button type="button" className="btn-primary h-10" disabled={busy || !changed} onClick={() => save(limit.trim() === '' ? null : limit)}><Check className="h-4 w-4" /> Save</button>
+            {saved !== null && <button type="button" className="btn-ghost h-10 text-slate-500" disabled={busy} onClick={() => save(null)}>Remove</button>}
+          </div>
+        )}
+      </div>
+      {saved !== null && (
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <div className={cls('h-full rounded-full transition-all', pct >= 100 ? 'bg-rose-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')} style={{ width: `${pct}%` }} />
+        </div>
+      )}
+    </div>
   );
 }

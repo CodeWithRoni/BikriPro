@@ -75,3 +75,15 @@ curl -s -H "Authorization: Bearer $T" $B/notes; echo
 curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -XPOST $B/notes -d '{"id":'$N',"title":"x"}'; echo
 curl -s -H "Authorization: Bearer $T" -XDELETE $B/notes/$N; echo
 j -XPOST $B/notes -d '{"id":'$N',"title":"Order eggs","status":"done"}' | py 'print(d[0]["status"])'
+
+echo "== customer credit limit (owner only)"
+CL=$(j -XPOST $B/customers -d '{"name":"Limit Customer","phone":"01900000088"}' | py 'print(d["id"])')
+curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -XPUT $B/customers/$CL/credit-limit -d '{"credit_limit":5000}' | py 'print("cashier sets limit:", d.get("message"))'
+j -XPUT $B/customers/$CL/credit-limit -d '{"credit_limit":1500}' | py 'print("owner sets limit:", d["credit_limit"])'
+j $B/customers/$CL | py 'print("customer shows limit:", d["credit_limit"])'
+SALE='{"customer_id":'$CL',"items":[{"variant_id":1,"qty":1}],"payments":[],"next_payment_date":"2030-01-01"}'
+curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -XPOST $B/sales -d "$SALE" | py 'print("cashier 1st credit sale:", d.get("due_amount", d.get("message")))'
+curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -XPOST $B/sales -d "$SALE" | py 'print("cashier 2nd credit sale:", d.get("due_amount", d.get("message")))'
+j -XPOST $B/sales -d "$SALE" | py 'print("owner over the limit:", d.get("due_amount", d.get("message")))'
+j -XPUT $B/customers/$CL/credit-limit -d '{"credit_limit":""}' | py 'print("limit removed:", d["credit_limit"])'
+curl -s -H "Authorization: Bearer $T" -H 'Content-Type: application/json' -XPOST $B/sales -d "$SALE" | py 'print("cashier after removing:", d.get("due_amount", d.get("message")))'

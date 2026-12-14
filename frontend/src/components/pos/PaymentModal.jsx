@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { X, Plus, Trash2, Printer, Check, CalendarDays, MessageCircle, Coins, AlertTriangle } from 'lucide-react';
 import { Kbd, methodStyle } from './parts';
 import { Spinner } from '../ui';
@@ -43,6 +44,7 @@ export default function PaymentModal({
   sendSms, setSendSms, print, setPrint, onNote, settings,
 }) {
   const [active, setActive] = useState(0);
+  const isAdmin = useSelector((st) => st.auth.user?.role) === 'admin'; // may sell past a customer's credit limit
   const inputRef = useRef(null);
   const accList = [...accounts].sort((a, b) => (TYPE_ORDER[a.type] ?? 9) - (TYPE_ORDER[b.type] ?? 9) || a.id - b.id);
   const cashAcc = accList.find((a) => a.type === 'cash') || accList[0];
@@ -91,7 +93,13 @@ export default function PaymentModal({
   const oldTaken = Math.min(n(oldDue.amount), prevDue);
   const oldAcc = oldDue.account_id || payments.find((p) => n(p.amount) > 0)?.account_id || cashAcc?.id;
   const oldTooMuch = n(oldDue.amount) > prevDue + 0.009;
-  const blocked = busy || needsCustomer || (due && !dueDate) || !cart.items.length || oldTooMuch;
+  // credit limit set by the owner: past it only the owner (admin) can sell on credit
+  const rawLimit = !isWalkIn ? cart.customer?.credit_limit : null;
+  const limit = rawLimit === null || rawLimit === undefined || rawLimit === '' ? null : n(rawLimit);
+  const owesNow = Math.max(n(cart.customer?.balance), 0) - oldTaken;
+  const room = limit === null ? null : Math.max(Math.round((limit - owesNow) * 100) / 100, 0);
+  const overLimit = due && limit !== null && t.due > room + 0.009;
+  const blocked = busy || needsCustomer || (due && !dueDate) || !cart.items.length || oldTooMuch || (overLimit && !isAdmin);
 
   const Row = ({ k, v, tone }) => (
     <div className="flex items-center justify-between gap-3 text-[13px]">
@@ -211,6 +219,18 @@ export default function PaymentModal({
                 <button type="button" key={l} className={cls('chip', dueDate === addDays(d) && 'chip-active')} onClick={() => setDueDate(addDays(d))}>{l}</button>
               ))}
               {needsCustomer && <span className="ml-1 inline-flex items-center gap-1 text-xs font-semibold text-rose-600"><AlertTriangle className="h-3.5 w-3.5" /> Choose a customer to sell on credit</span>}
+            </div>
+          )}
+          {due && limit !== null && (
+            <div className={cls('mt-3 flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-[12.5px]', overLimit ? (isAdmin ? 'bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200' : 'bg-rose-50 text-rose-800 dark:bg-rose-900/20 dark:text-rose-200') : 'bg-slate-50 text-slate-600 dark:bg-slate-800/60 dark:text-slate-300')}>
+              <AlertTriangle className={cls('mt-0.5 h-4 w-4 shrink-0', !overLimit && 'text-slate-400')} />
+              <span>
+                <b>Credit limit {tk(limit)}</b> · owes {tk(Math.max(owesNow, 0))} · can take {tk(room)} more on credit.
+                {overLimit ? (isAdmin
+                  ? <> This bill leaves {tk(t.due)} due — <b>over the limit</b>, allowed because you are the owner.</>
+                  : <> This bill leaves {tk(t.due)} due — <b>take {tk(Math.round((t.due - room) * 100) / 100)} more</b>, or ask the owner.</>)
+                  : <> After this bill: {tk(Math.max(room - t.due, 0))} left.</>}
+              </span>
             </div>
           )}
 

@@ -87,6 +87,7 @@ r.delete('/products/:id/images/:imageId', need('products'), products.removeImage
 r.delete('/products/:id', need('products'), products.remove);
 
 // ---------- Customers & Suppliers ----------
+r.put('/customers/:id/credit-limit', customers.setCreditLimit); // admin only (checked inside)
 for (const [path, c, perm, alsoAdd] of [['customers', customers, 'customers', 'pos'], ['suppliers', suppliers, 'suppliers', 'purchase']]) {
   const w = [need(perm, alsoAdd)]; // the till may add a customer, a purchase a supplier
   r.get(`/${path}`, c.list);

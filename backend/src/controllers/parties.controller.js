@@ -9,7 +9,7 @@
  */
 import { query, one, transaction } from '../config/db.js';
 import { addRange, orderBy } from '../utils/filters.js';
-import { asyncHandler, requireFields, badRequest, notFound, paging, money, today } from '../utils/http.js';
+import { asyncHandler, requireFields, badRequest, notFound, paging, money, today, HttpError } from '../utils/http.js';
 import { logActivity } from '../utils/activity.js';
 
 const CONF = {
@@ -275,5 +275,20 @@ function build(type) {
 }
 
 export const customers = build('customer');
+
+/**
+ * PUT /customers/:id/credit-limit { credit_limit }  — admin only. Empty / null = no limit.
+ * Above the limit, nobody but the admin can sell to this customer on credit.
+ */
+customers.setCreditLimit = asyncHandler(async (req, res) => {
+  if (req.user.role !== 'admin') throw new HttpError(403, 'Only the shop owner (admin) can set a credit limit');
+  const raw = req.body?.credit_limit;
+  const limit = raw === null || raw === undefined || String(raw).trim() === '' ? null : money(raw);
+  if (limit !== null && (!Number.isFinite(limit) || limit < 0)) throw badRequest('Credit limit must be 0 or more');
+  const row = await one('UPDATE customers SET credit_limit = ? WHERE id = ? AND is_walk_in = false RETURNING id, name, credit_limit', [limit, req.params.id]);
+  if (!row) throw notFound('Customer not found');
+  await logActivity(req, 'customers', 'credit_limit', row.id, { credit_limit: limit });
+  res.json(row);
+});
 export const suppliers = build('supplier');
 export { allocateFifo };

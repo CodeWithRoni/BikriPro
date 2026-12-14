@@ -164,6 +164,18 @@ async function createSaleTx(conn, req, b, { exchange = null, online = false } = 
     if (due > 0) {
       if (!customer || customer.is_walk_in) throw badRequest('Credit (due) sale needs a registered customer');
       if (!b.next_payment_date) throw badRequest('Select the next payment date for the due amount');
+      // credit limit set by the owner: only the admin may go past it
+      if (!online && customer.credit_limit !== null && customer.credit_limit !== undefined && req.user?.role !== 'admin') {
+        const limit = money(customer.credit_limit);
+        const bal = await conn.one('SELECT COALESCE(balance, 0) AS balance FROM v_customer_balance WHERE customer_id = ?', [customer.id]);
+        const owes = money(Math.max(Number(bal?.balance || 0), 0));
+        if (money(owes + due) > limit + 0.001) {
+          const room = money(Math.max(limit - owes, 0));
+          throw badRequest(room > 0
+            ? `Credit limit ${limit} Tk: ${customer.name} already owes ${owes} Tk, so this bill can leave at most ${room} Tk due (now ${due} Tk). Take more payment, or ask the owner.`
+            : `Credit limit ${limit} Tk reached: ${customer.name} already owes ${owes} Tk. Take full payment, or ask the owner.`);
+        }
+      }
     }
 
     // ---- write invoice ----
