@@ -86,7 +86,7 @@ function Label({ item, show, shop, priceField, priceCaption, barcodeCaption, wid
         {show.barcodeCaption && barcodeCaption && <div style={text}>{barcodeCaption}</div>}
         <BarcodeSvg value={item.barcode || item.sku} height={small ? 18 : 26} displayValue={Boolean(show.barcodeNumber)} />
         {show.sku && item.sku && <div style={text}>{item.sku}</div>}
-        {prices.length > 0 && <b style={{ ...text, fontSize: small ? 8 : 9, marginTop: '0.5mm' }}>{prices.join(' · ')}</b>}
+        {prices.length > 0 && <b style={{ ...text, fontSize: small ? 8 : 9, marginTop: '1.2mm', lineHeight: 1.25 }}>{prices.join(' · ')}</b>}
       </div>
     </div>
   );
