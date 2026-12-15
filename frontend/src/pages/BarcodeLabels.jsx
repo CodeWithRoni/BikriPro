@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
 import JsBarcode from 'jsbarcode';
 import { Barcode as BarcodeIcon, Printer, Trash2, FileText, Ruler } from 'lucide-react';
@@ -42,7 +43,7 @@ function BarcodeSvg({ value, height, displayValue }) {
   useEffect(() => {
     if (!ref.current || !value) return;
     try {
-      JsBarcode(ref.current, value, { format: 'CODE128', displayValue, fontSize: 10, height, margin: 0, width: 1.3, textMargin: 1 });
+      JsBarcode(ref.current, value, { format: 'CODE128', displayValue, fontSize: 10, height, margin: 0, width: 1.3, textMargin: 2 });
     } catch { /* invalid characters */ }
   }, [value, height, displayValue]);
   return <svg ref={ref} style={{ maxWidth: '100%', height: 'auto', flexShrink: 0 }} />;
@@ -85,7 +86,7 @@ function Label({ item, show, shop, priceField, priceCaption, barcodeCaption, wid
         {show.barcodeCaption && barcodeCaption && <div style={text}>{barcodeCaption}</div>}
         <BarcodeSvg value={item.barcode || item.sku} height={small ? 18 : 26} displayValue={Boolean(show.barcodeNumber)} />
         {show.sku && item.sku && <div style={text}>{item.sku}</div>}
-        {prices.length > 0 && <b style={{ ...text, fontSize: small ? 8 : 9 }}>{prices.join(' · ')}</b>}
+        {prices.length > 0 && <b style={{ ...text, fontSize: small ? 8 : 9, marginTop: '0.5mm' }}>{prices.join(' · ')}</b>}
       </div>
     </div>
   );
@@ -180,7 +181,17 @@ export default function BarcodeLabels() {
     });
     sheet.style.removeProperty('display');
     if (oversized) return toast.error('Some content does not fit. Use a taller label or untick fields.');
-    printNode(null, mode === 'a4' ? '@page { size: A4; margin: 5mm; }' : `@page { size: ${dims.w}mm ${dims.h}mm; margin: 0; }`);
+    const page = mode === 'a4'
+      ? '@page { size: A4; margin: 5mm; }'
+      : `@page { size: ${dims.w}mm ${dims.h}mm; margin: 0; }`;
+    printNode(null, `
+      ${page}
+      @media print {
+        html, body { margin: 0; padding: 0; height: auto; }
+        body > :not(.barcode-print-sheet) { display: none !important; }
+        body > .barcode-print-sheet { position: static; width: auto; }
+      }
+    `);
   };
 
   const extraFields = EXTRA_FIELDS.filter(([key]) => show[key] || (key === 'discount' && show.discountAsPrice));
@@ -197,7 +208,7 @@ export default function BarcodeLabels() {
       <div>
         {labels.map((it, i) => (
           // eslint-disable-next-line react/no-array-index-key
-          <div key={i} style={{ pageBreakAfter: 'always', breakAfter: 'page' }}><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={printedCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
+          <div key={i} style={{ breakBefore: i > 0 ? 'page' : 'auto', breakInside: 'avoid' }}><Label item={it} show={show} shop={shop} priceField={priceField} priceCaption={printedCaption} barcodeCaption={barcodeCaption} widthMm={dims.w} heightMm={dims.h} /></div>
         ))}
       </div>
     )
@@ -303,7 +314,10 @@ export default function BarcodeLabels() {
           )}
         </div>
       </div>
-      <div ref={printable} className="print-area hidden print:block">{sheet}</div>
+      {createPortal(
+        <div ref={printable} className="barcode-print-sheet print-area hidden print:block">{sheet}</div>,
+        document.body,
+      )}
     </div>
   );
 }
